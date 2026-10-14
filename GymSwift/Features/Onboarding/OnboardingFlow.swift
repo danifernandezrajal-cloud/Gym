@@ -4,13 +4,19 @@ private enum WelcomeStage: Int, CaseIterable {
     case intro, profile, choice
 }
 
+private enum DemoPath: String, Identifiable {
+    case create, join
+    var id: String { rawValue }
+}
+
 struct OnboardingFlow: View {
     @Binding var demoName: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var nameFocused: Bool
     @State private var stage: WelcomeStage = .intro
     @State private var name = ""
-    @State private var selectedPath: String?
+    @State private var selectedPath: DemoPath?
+    @State private var previewSheet: DemoPath?
 
     private var validName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -67,6 +73,21 @@ struct OnboardingFlow: View {
         }
         .preferredColorScheme(.dark)
         .sensoryFeedback(.selection, trigger: stage)
+        .sensoryFeedback(.selection, trigger: selectedPath)
+        .sheet(item: $previewSheet) { path in
+            switch path {
+            case .create:
+                ChallengeSetupPreview {
+                    previewSheet = nil
+                    demoName = validName
+                }
+            case .join:
+                JoinChallengePreview {
+                    previewSheet = nil
+                    demoName = validName
+                }
+            }
+        }
     }
 
     private var intro: some View {
@@ -143,9 +164,9 @@ struct OnboardingFlow: View {
             Text("The real challenge flows require an account. Explore a sample group without publishing anything.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
-            pathCard(symbol: "person.2.fill", title: "Create a challenge",
+            pathCard(.create, symbol: "person.2.fill", title: "Create a challenge",
                      subtitle: "Set the commitment and invite your friends.")
-            pathCard(symbol: "number", title: "Join a challenge",
+            pathCard(.join, symbol: "number", title: "Join a challenge",
                      subtitle: "See the rules before you accept an invite.")
             Text("Preview only · no invite or commitment will be created")
                 .font(.caption)
@@ -155,8 +176,8 @@ struct OnboardingFlow: View {
         }
     }
 
-    private func pathCard(symbol: String, title: String, subtitle: String) -> some View {
-        Button { selectedPath = title } label: {
+    private func pathCard(_ path: DemoPath, symbol: String, title: String, subtitle: String) -> some View {
+        Button { selectedPath = path } label: {
             GymCard {
                 HStack(spacing: 16) {
                     Image(systemName: symbol)
@@ -174,6 +195,8 @@ struct OnboardingFlow: View {
                         .foregroundStyle(GymPalette.green)
                 }
             }
+            .overlay(RoundedRectangle(cornerRadius: 22)
+                .strokeBorder(selectedPath == path ? GymPalette.green.opacity(0.75) : .clear))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(title), preview")
@@ -190,9 +213,9 @@ struct OnboardingFlow: View {
                     move(to: .choice)
                 }
             case .choice:
-                PrimaryAction(title: selectedPath == nil ? "Choose a path" : "Explore sample challenge",
+                PrimaryAction(title: selectedPath == nil ? "Choose a path" : selectedPath == .create ? "Preview challenge setup" : "Preview invitation",
                               symbol: "arrow.right", enabled: selectedPath != nil) {
-                    demoName = validName
+                    previewSheet = selectedPath
                 }
             }
         }

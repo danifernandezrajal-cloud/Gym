@@ -4,7 +4,7 @@ A separate, native SwiftUI iOS implementation of Gym. It is a social gym account
 
 ## Current status
 
-This repository is a **native UI foundation and isolated demo**, not a complete or production-ready Gym service. It has an original dark onboarding, three-tab SwiftUI shell, Liquid Glass surfaces on iOS 26+ (material fallback on iOS 18–25), sample Madrid Grind progress/feed/leaderboard, accessibility labels, and deterministic rule tests. Demo data is explicitly marked as sample. The name entered during onboarding is saved locally under `gym_swift_demo_name`; no Supabase profile is created. Buttons for check-ins and nudges explain that nothing was uploaded or sent. No photo, message, invite, or payment is published. An app icon, real gym photography, Apple/Google sign-in, account deletion, actual challenge CRUD, RLS-aware storage/check-ins, and notifications are **not implemented**. Do not treat the sample leaderboard as real results.
+This repository is a **native UI foundation and isolated demo**, not a complete or production-ready Gym service. It has an original dark three-step onboarding, four-step challenge-creation preview, sample invite-code/rules preview (`MADRID24`), three-tab SwiftUI shell, Liquid Glass surfaces on iOS 26+ (material fallback on iOS 18–25), sample Madrid Grind progress/feed/leaderboard, accessibility labels, and deterministic rule tests. Demo data is explicitly marked as sample. The name entered during onboarding is saved locally under `gym_swift_demo_name`; no Supabase profile is created. Buttons for check-ins and nudges explain that nothing was uploaded or sent. No photo, message, invite, or payment is published. An app icon, real gym photography, Apple/Google sign-in, account deletion, actual challenge CRUD, RLS-aware storage/check-ins, and notifications are **not implemented**. Do not treat the sample leaderboard as real results.
 
 The older Expo/React Native application remains separate at `../Gym` when both repositories are checked out side-by-side; this project does not import Vita or copy its UI or assets. The product contract is in that repository's `PRODUCT_RULES.md`. Server calculations and RLS must be shared between both apps rather than implemented independently on clients.
 
@@ -32,9 +32,10 @@ xcodebuild -project GymSwift.xcodeproj -scheme GymSwift -destination 'platform=i
 - `GymSwift/App`: app entry and exactly three native tabs: Home, Challenge, You. Check-in is an action from Home.
 - `GymSwift/Design`: original dark palette, reusable cards/actions, accessible progress indicators, and conditional system glass.
 - `GymSwift/Features/Onboarding`: three short steps: value proposition, local name, create/join preview choices. Reduced motion is respected.
+- `GymSwift/Features/Challenge`: demo four-step rules review and invite-code preview. Neither creates a challenge nor records rule acceptance.
 - `GymSwift/Features/Home`, `Challenge`, `Profile`: clearly marked demo states; no fake network writes.
 - `GymSwift/Models`: sample fixtures and pure calendar/progress calculations. These are UI aids, not competition-authoritative server logic.
-- `GymSwiftTests` and `GymSwiftUITests`: pure-rule tests plus an end-to-end demo-onboarding UI test. The UI test's launch argument resets **only** the local preview name before the test.
+- `GymSwiftTests` and `GymSwiftUITests`: pure-rule tests plus create- and join-path demo-onboarding UI tests. The UI test's launch argument resets **only** the local preview name before the test.
 
 ## Backend and release roadmap
 

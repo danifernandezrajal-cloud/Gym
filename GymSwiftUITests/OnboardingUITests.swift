@@ -13,6 +13,11 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["6 weeks"].tap()
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["What's on the line?"].waitForExistence(timeout: 5))
+        let stake = app.textFields["Reward or forfeit description"]
+        XCTAssertTrue(stake.waitForExistence(timeout: 5))
+        stake.tap()
+        stake.typeText("Loser buys dinner")
+        if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         app.buttons["Continue"].tap()
 
         let challengeName = app.textFields["Challenge name"]

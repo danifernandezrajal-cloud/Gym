@@ -6,7 +6,12 @@ final class GymRulesTests: XCTestCase {
         var draft = ChallengeDraft()
         XCTAssertFalse(draft.isValid)
         draft.name = "Madrid Grind"
+        XCTAssertFalse(draft.isValid)
+        draft.stake = "Loser buys dinner"
         XCTAssertTrue(draft.isValid)
+        draft.stake = "   "
+        XCTAssertFalse(draft.isValid)
+        draft.stake = "Loser buys dinner"
         draft.weeklyTarget = 7
         XCTAssertFalse(draft.isValid)
         draft.weeklyTarget = 4

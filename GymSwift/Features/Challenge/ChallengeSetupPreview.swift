@@ -9,6 +9,7 @@ struct ChallengeSetupPreview: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var nameFocused: Bool
+    @FocusState private var stakeFocused: Bool
     @State private var step: SetupStep = .frequency
     @State private var draft = ChallengeDraft()
 
@@ -53,7 +54,9 @@ struct ChallengeSetupPreview: View {
                 .scrollIndicators(.hidden)
 
                 PrimaryAction(title: step == .review ? "Explore Madrid Grind sample" : "Continue",
-                              symbol: "arrow.right", enabled: step != .review || draft.isValid) {
+                              symbol: "arrow.right",
+                              enabled: step == .stakes ? !draft.stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                  : step != .review || draft.isValid) {
                     if step == .review { onExplore() }
                     else { move(1) }
                 }
@@ -103,8 +106,10 @@ struct ChallengeSetupPreview: View {
                 }
             }
             .pickerStyle(.segmented)
-            TextField("Loser buys dinner", text: $draft.stake, axis: .vertical)
-                .lineLimit(3...5)
+            TextField("Loser buys dinner", text: $draft.stake)
+                .submitLabel(.done)
+                .focused($stakeFocused)
+                .onSubmit { stakeFocused = false }
                 .font(.body)
                 .padding(18)
                 .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 17))
@@ -195,6 +200,7 @@ struct ChallengeSetupPreview: View {
 
     private func move(_ amount: Int) {
         nameFocused = false
+        stakeFocused = false
         let value = min(max(step.rawValue + amount, 0), SetupStep.allCases.count - 1)
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.28)) {
             step = SetupStep(rawValue: value) ?? .review

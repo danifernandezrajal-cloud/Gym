@@ -9,6 +9,7 @@ struct ChallengeDraft: Equatable {
 
     var isValid: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && (3...6).contains(weeklyTarget)
             && [4, 6, 8, 12].contains(durationWeeks)
     }

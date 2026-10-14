@@ -1,0 +1,15 @@
+.DS_Store
+DerivedData/
+.build/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+*.xcuserdatad/
+.env
+.env.*
+*.xcconfig.local
+*.p8
+*.p12
+*.mobileprovision
+simulator-*.png
+.UITests*.xcresult/

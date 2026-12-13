@@ -12,6 +12,7 @@
 		4C49953255BF0F0B183776FF /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8D69F52572D403BA20ED2DA /* HomeView.swift */; };
 		525DD032AC003F426D32235C /* OnboardingFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6732E02968BB1F9F7C2E256A /* OnboardingFlow.swift */; };
 		635A183D801829C463CC997A /* OnboardingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B98536B852B9896F73663E7 /* OnboardingUITests.swift */; };
+		5C2E7A11D0B94F3A8E6C1D21 /* ScreenshotTourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C2E7A11D0B94F3A8E6C1D22 /* ScreenshotTourUITests.swift */; };
 		6E04FB62211C81FA5E31C59D /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D938C95ADC064D7786342286 /* ProfileView.swift */; };
 		939F0D32F2CC2EA288F62F21 /* GymSwiftApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F70D12F28D2721828BF80339 /* GymSwiftApp.swift */; };
 		96DE2FCDAFD23D8E7692C049 /* GymDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6FB111941A7469E0DD13921 /* GymDesign.swift */; };
@@ -41,6 +42,7 @@
 /* Begin PBXFileReference section */
 		042FCD4EEE8EAF131835DEA1 /* GymSwiftTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GymSwiftTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0B98536B852B9896F73663E7 /* OnboardingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingUITests.swift; sourceTree = "<group>"; };
+		5C2E7A11D0B94F3A8E6C1D22 /* ScreenshotTourUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTourUITests.swift; sourceTree = "<group>"; };
 		11FECB40E94C697098908252 /* ChallengeSetupPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChallengeSetupPreview.swift; sourceTree = "<group>"; };
 		1BB8090809D92FF5ED93C429 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4A9B267B55099190A2C175F4 /* GymSwiftUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GymSwiftUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -160,6 +162,7 @@
 			isa = PBXGroup;
 			children = (
 				0B98536B852B9896F73663E7 /* OnboardingUITests.swift */,
+				5C2E7A11D0B94F3A8E6C1D22 /* ScreenshotTourUITests.swift */,
 			);
 			path = GymSwiftUITests;
 			sourceTree = "<group>";
@@ -314,6 +317,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				635A183D801829C463CC997A /* OnboardingUITests.swift in Sources */,
+				5C2E7A11D0B94F3A8E6C1D21 /* ScreenshotTourUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

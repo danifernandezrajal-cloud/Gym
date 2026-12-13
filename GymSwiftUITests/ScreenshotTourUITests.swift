@@ -30,11 +30,18 @@ final class ScreenshotTourUITests: XCTestCase {
         _ = name.waitForExistence(timeout: 8)
         snap(app, "name")
         name.tap()
+        let focusedName = app.textFields.matching(NSPredicate(
+            format: "label == %@ AND hasKeyboardFocus == 1", "Your name"
+        )).firstMatch
+        if !focusedName.waitForExistence(timeout: 3) { name.tap() }
+        _ = focusedName.waitForExistence(timeout: 5)
         name.typeText("Dani")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
-        app.buttons["Continue"].tap()
-
-        _ = app.buttons["Join a challenge, preview"].waitForExistence(timeout: 8)
+        let join = app.buttons["Join a challenge, preview"]
+        for _ in 0..<3 where !join.exists {
+            app.buttons["Continue"].firstMatch.tap()
+            _ = join.waitForExistence(timeout: 5)
+        }
         snap(app, "choice")
         app.buttons["Join a challenge, preview"].tap()
         app.buttons["Preview invitation"].tap()

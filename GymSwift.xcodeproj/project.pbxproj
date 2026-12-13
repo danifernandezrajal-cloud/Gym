@@ -15,6 +15,7 @@
 		6E04FB62211C81FA5E31C59D /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D938C95ADC064D7786342286 /* ProfileView.swift */; };
 		939F0D32F2CC2EA288F62F21 /* GymSwiftApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F70D12F28D2721828BF80339 /* GymSwiftApp.swift */; };
 		96DE2FCDAFD23D8E7692C049 /* GymDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6FB111941A7469E0DD13921 /* GymDesign.swift */; };
+		9DCC4CA6130218D8EEC72EB8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1BB8090809D92FF5ED93C429 /* Assets.xcassets */; };
 		B428A5AE0222727C23A7BA16 /* GymModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8722377CA24D959435854457 /* GymModels.swift */; };
 		CE1941179E789EA374F6C56B /* GymRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B14B42C90AA4456C13B09ED /* GymRulesTests.swift */; };
 		ED000D7991D91DD39335F1D1 /* ChallengeSetupPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11FECB40E94C697098908252 /* ChallengeSetupPreview.swift */; };
@@ -41,6 +42,7 @@
 		042FCD4EEE8EAF131835DEA1 /* GymSwiftTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GymSwiftTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0B98536B852B9896F73663E7 /* OnboardingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingUITests.swift; sourceTree = "<group>"; };
 		11FECB40E94C697098908252 /* ChallengeSetupPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChallengeSetupPreview.swift; sourceTree = "<group>"; };
+		1BB8090809D92FF5ED93C429 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4A9B267B55099190A2C175F4 /* GymSwiftUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GymSwiftUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6732E02968BB1F9F7C2E256A /* OnboardingFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlow.swift; sourceTree = "<group>"; };
 		7266DD075E818580ADEE9223 /* ChallengeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChallengeView.swift; sourceTree = "<group>"; };
@@ -49,7 +51,7 @@
 		9B14B42C90AA4456C13B09ED /* GymRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymRulesTests.swift; sourceTree = "<group>"; };
 		D6FB111941A7469E0DD13921 /* GymDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymDesign.swift; sourceTree = "<group>"; };
 		D938C95ADC064D7786342286 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
-		E24448BE97D6155A5725A899 /* GymSwift.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GymSwift.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E24448BE97D6155A5725A899 /* GymSwift.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GymSwift.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E8D69F52572D403BA20ED2DA /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		F70D12F28D2721828BF80339 /* GymSwiftApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymSwiftApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -110,6 +112,7 @@
 		8B5FFDA810C8F63280BC08C9 /* GymSwift */ = {
 			isa = PBXGroup;
 			children = (
+				1BB8090809D92FF5ED93C429 /* Assets.xcassets */,
 				A718A4D55CB83C88BE40C5AF /* App */,
 				4A29304119EC6E42E5027713 /* Design */,
 				F3E3EDB84890B5CAE99BB46F /* Features */,
@@ -197,6 +200,7 @@
 			buildConfigurationList = 7965DEF002046A021F981D57 /* Build configuration list for PBXNativeTarget "GymSwift" */;
 			buildPhases = (
 				4127E93C65C55164E498BEC3 /* Sources */,
+				DAC609A969A66B60527AB8D6 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -268,6 +272,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		DAC609A969A66B60527AB8D6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9DCC4CA6130218D8EEC72EB8 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		4127E93C65C55164E498BEC3 /* Sources */ = {
@@ -423,8 +438,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = XSRSF45KC6;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Gym Preview";
+				INFOPLIST_KEY_CFBundleDisplayName = allin;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -535,8 +551,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = XSRSF45KC6;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Gym Preview";
+				INFOPLIST_KEY_CFBundleDisplayName = allin;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (

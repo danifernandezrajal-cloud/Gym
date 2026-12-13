@@ -1,13 +1,40 @@
 import SwiftUI
 
 struct GymPalette {
-    static let background = Color(red: 0.035, green: 0.055, blue: 0.07)
-    static let surface = Color(red: 0.085, green: 0.115, blue: 0.13)
-    static let raised = Color(red: 0.12, green: 0.16, blue: 0.17)
-    static let line = Color.white.opacity(0.10)
-    static let muted = Color(red: 0.64, green: 0.70, blue: 0.71)
-    static let green = Color(red: 0.38, green: 0.90, blue: 0.56)
+    static let background = Color(red: 0.039, green: 0.071, blue: 0.078)
+    static let surface = Color(red: 0.077, green: 0.112, blue: 0.117)
+    static let raised = Color(red: 0.13, green: 0.18, blue: 0.18)
+    static let line = Color.white.opacity(0.09)
+    static let muted = Color(red: 0.68, green: 0.73, blue: 0.72)
+    static let green = Color(red: 0.376, green: 0.898, blue: 0.557)
     static let amber = Color(red: 1.00, green: 0.70, blue: 0.38)
+}
+
+enum BrandType {
+    static func display(_ size: CGFloat) -> Font {
+        .custom("AvenirNext-Heavy", size: size, relativeTo: .largeTitle)
+    }
+
+    static func title(_ size: CGFloat) -> Font {
+        .custom("AvenirNext-DemiBold", size: size, relativeTo: .title)
+    }
+}
+
+struct BrandWordmark: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            Image("BrandMark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 25, height: 25)
+            Text("allin")
+                .font(BrandType.display(23))
+                .tracking(-1.6)
+                .foregroundStyle(.white)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("allin")
+    }
 }
 
 extension View {
@@ -25,8 +52,10 @@ struct GymBackground: View {
     var body: some View {
         ZStack {
             GymPalette.background
-            RadialGradient(colors: [GymPalette.green.opacity(0.13), .clear], center: .topTrailing,
+            RadialGradient(colors: [GymPalette.green.opacity(0.10), .clear], center: .topTrailing,
                            startRadius: 40, endRadius: 420)
+            RadialGradient(colors: [GymPalette.amber.opacity(0.035), .clear], center: .bottomLeading,
+                           startRadius: 50, endRadius: 390)
         }
         .ignoresSafeArea()
     }
@@ -39,7 +68,9 @@ struct GymCard<Content: View>: View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
+            .background(LinearGradient(colors: [GymPalette.raised.opacity(0.72), GymPalette.surface],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 22))
             .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
     }
 }
@@ -56,7 +87,7 @@ struct PrimaryAction: View {
                 if let symbol { Image(systemName: symbol) }
                 Text(title)
             }
-            .font(.system(size: 16, weight: .bold))
+            .font(BrandType.title(16))
             .foregroundStyle(GymPalette.background)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 54)
@@ -106,8 +137,8 @@ struct ProgressPips: View {
 
 struct DemoBadge: View {
     var body: some View {
-        Text("DEMO · NOT LIVE")
-            .font(.system(size: 10, weight: .heavy, design: .rounded))
+        Text("PREVIEW · NOT LIVE")
+            .font(BrandType.title(10))
             .tracking(1.6)
             .foregroundStyle(GymPalette.green)
             .padding(.horizontal, 12)

@@ -1,10 +1,10 @@
-# GymSwift
+# allin
 
-A separate, native SwiftUI iOS implementation of Gym. It is a social gym accountability app: friends commit to weekly visits, prove attendance with photos, and agree on a social reward or forfeit. It is **not** an exercise, calorie, wearable, or nutrition tracker.
+A native SwiftUI prototype of allin, a social accountability app where friends challenge each other, commit to goals and put a social reward or forfeit on the line. This demo uses gym attendance and photo proof as its example, not exercise, calorie, wearable or nutrition tracking. No money is processed.
 
 ## Current status
 
-This repository is a **native UI foundation and isolated demo**, not a complete or production-ready Gym service. It has an original dark three-step onboarding, four-step challenge-creation preview, sample invite-code/rules preview (`MADRID24`), three-tab SwiftUI shell, Liquid Glass surfaces on iOS 26+ (material fallback on iOS 18–25), sample Madrid Grind progress/feed/leaderboard, accessibility labels, and deterministic rule tests. Demo data is explicitly marked as sample. The name entered during onboarding is saved locally under `gym_swift_demo_name`; no Supabase profile is created. Buttons for check-ins and nudges explain that nothing was uploaded or sent. No photo, message, invite, or payment is published. An app icon, real gym photography, Apple/Google sign-in, account deletion, actual challenge CRUD, RLS-aware storage/check-ins, and notifications are **not implemented**. Do not treat the sample leaderboard as real results.
+This repository is a **native UI foundation and isolated demo**, not a complete or production-ready service. The allin identity has a geometric A/I icon, a dark/green design system and a monthly-first four-week sample round. It has a three-step onboarding, four-step challenge-creation preview, sample invite-code/rules preview (`MADRID24`), three-tab SwiftUI shell, Liquid Glass on iOS 26+ (material fallback on iOS 18–25), sample Madrid Grind progress/feed/leaderboard, accessibility labels, and deterministic rule tests. Challenge first lists two sample crews, then opens the selected crew's details. Home's `+ Check in` preview lets you pick a sample challenge and select a photo from the library; the image is shown in memory only while the preview is open, and **no visit is recorded**. Challenge > History opens an illustrative month-end concept: sample final, champion history, attendance, countdown and a local next-round stake preview. Demo data is explicitly marked as sample. The name entered during onboarding is saved locally under `gym_swift_demo_name` to preserve existing previews; no Supabase profile is created. Buttons for check-ins and nudges explain that nothing was uploaded or sent. No photo, message, invite, or payment is published. Real photography, Apple/Google sign-in, account deletion, actual challenge CRUD, RLS-aware storage/check-ins, camera capture and notifications are **not implemented**. Do not treat the sample leaderboard or monthly champions as real results.
 
 The older Expo/React Native application remains separate at `../Gym` when both repositories are checked out side-by-side; this project does not import Vita or copy its UI or assets. The product contract is in that repository's `PRODUCT_RULES.md`. Server calculations and RLS must be shared between both apps rather than implemented independently on clients.
 
@@ -25,15 +25,16 @@ xcodebuild -project GymSwift.xcodeproj -scheme GymSwift -destination 'platform=i
 xcodebuild -project GymSwift.xcodeproj -scheme GymSwift -destination 'platform=iOS Simulator,name=iPhone 17 Pro' CODE_SIGNING_ALLOWED=NO test
 ```
 
-`GymSwift.xcodeproj` is generated **and tracked** so the repository opens in Xcode on a machine without XcodeGen. Regenerate it with `xcodegen generate` after adding Swift files or changing `project.yml`. The bundle identifier `com.danielfernandezrajal.gymswift` is deliberately different from the Expo app so both can be installed on one phone. Change it to one you own and select your Apple Team in Signing & Capabilities before installing on an iPhone. Simulator builds do not need developer signing. No camera or notification permission has been declared because those features are not installed yet.
+`GymSwift.xcodeproj` is generated **and tracked** so the repository opens in Xcode on a machine without XcodeGen. Regenerate it with `xcodegen generate` after adding Swift files or changing `project.yml`. The on-device display name is `allin`; the project/scheme, source folder, existing local demo key and bundle identifier `com.danielfernandezrajal.gymswift` remain unchanged to preserve the prototype's installation and stored name. The bundle identifier is deliberately different from the Expo app so both can be installed on one phone. Change it to one you own and select your Apple Team in Signing & Capabilities before installing on an iPhone. Simulator builds do not need developer signing. No camera or notification permission has been declared because those features are not installed yet.
 
 ## Design and code structure
 
 - `GymSwift/App`: app entry and exactly three native tabs: Home, Challenge, You. Check-in is an action from Home.
-- `GymSwift/Design`: original dark palette, reusable cards/actions, accessible progress indicators, and conditional system glass.
+- `GymSwift/Assets.xcassets`: original allin A/I icon and matching in-app mark (1024px, no text in icon).
+- `GymSwift/Design`: dark allin palette, typography, reusable cards/actions, accessible progress indicators and conditional system glass.
 - `GymSwift/Features/Onboarding`: three short steps: value proposition, local name, create/join preview choices. Reduced motion is respected.
 - `GymSwift/Features/Challenge`: demo four-step rules review and invite-code preview. Neither creates a challenge nor records rule acceptance.
-- `GymSwift/Features/Home`, `Challenge`, `Profile`: clearly marked demo states; no fake network writes.
+- `GymSwift/Features/Home`, `Challenge`, `Profile`: clearly marked demo states, including local photo selection, multiple sample challenge details and a monthly rematch concept separate from the eight-week sample; no fake network writes.
 - `GymSwift/Models`: sample fixtures and pure calendar/progress calculations. These are UI aids, not competition-authoritative server logic.
 - `GymSwiftTests` and `GymSwiftUITests`: pure-rule tests plus create- and join-path demo-onboarding UI tests. The UI test's launch argument resets **only** the local preview name before the test.
 

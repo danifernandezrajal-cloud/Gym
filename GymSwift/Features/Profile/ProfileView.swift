@@ -10,11 +10,12 @@ struct ProfileView: View {
             GymBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    BrandWordmark()
                     DemoBadge()
                     VStack(spacing: 12) {
                         PersonAvatar(name: name, size: 92)
-                        Text(name).font(.largeTitle.bold()).foregroundStyle(.white)
-                        Text("Your crew knows when you show up.")
+                        Text(name).font(BrandType.title(34)).foregroundStyle(.white)
+                        Text("The people make the commitment.")
                             .font(.subheadline)
                             .foregroundStyle(GymPalette.muted)
                     }
@@ -28,9 +29,9 @@ struct ProfileView: View {
                                 .tracking(1.2)
                                 .foregroundStyle(GymPalette.muted)
                             HStack(alignment: .top, spacing: 10) {
-                                stat("3", label: "Challenges")
-                                stat("2", label: "Wins")
-                                stat("94%", label: "Commitment")
+                                stat("2", label: "Crews")
+                                stat("1", label: "Round title")
+                                stat("11", label: "Visits")
                             }
                             Text("A week streak means consecutive weeks meeting the target, not gym visits on consecutive days.")
                                 .font(.caption)
@@ -50,10 +51,10 @@ struct ProfileView: View {
                                 .frame(width: 58, height: 58)
                                 .gymGlass(in: RoundedRectangle(cornerRadius: 15))
                             VStack(alignment: .leading, spacing: 5) {
-                                Text("Madrid Grind")
+                                Text("September round")
                                     .font(.headline)
                                     .foregroundStyle(.white)
-                                Text("Sample winner · 8 weeks")
+                                Text("Sample title · 4 weeks")
                                     .font(.subheadline)
                                     .foregroundStyle(GymPalette.muted)
                             }

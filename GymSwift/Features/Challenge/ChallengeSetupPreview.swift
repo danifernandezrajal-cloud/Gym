@@ -77,7 +77,7 @@ struct ChallengeSetupPreview: View {
 
     private var frequency: some View {
         VStack(alignment: .leading, spacing: 14) {
-            title("How often are we training?", subtitle: "One visit is one in-app photo check-in. No sets or workouts to log.")
+            title("How often will you show up?", subtitle: "For this sample, one gym visit is one photo check-in. No exercise logs.")
             ForEach([3, 4, 5, 6], id: \.self) { amount in
                 option("\(amount) times per week", selected: draft.weeklyTarget == amount) {
                     draft.weeklyTarget = amount
@@ -88,7 +88,7 @@ struct ChallengeSetupPreview: View {
 
     private var duration: some View {
         VStack(alignment: .leading, spacing: 14) {
-            title("How long is the challenge?", subtitle: "Choose a clear finish line for the whole crew.")
+            title("How long is the challenge?", subtitle: "Start with a four-week round, or preview a longer commitment.")
             ForEach([4, 6, 8, 12], id: \.self) { weeks in
                 option("\(weeks) weeks", selected: draft.durationWeeks == weeks) {
                     draft.durationWeeks = weeks
@@ -99,13 +99,25 @@ struct ChallengeSetupPreview: View {
 
     private var stakes: some View {
         VStack(alignment: .leading, spacing: 18) {
-            title("What's on the line?", subtitle: "A social promise, not a payment. Gym never handles money.")
-            Picker("Stake type", selection: $draft.stakeKind) {
+            title("What's on the line?", subtitle: "A social promise, not a payment. allin never handles money.")
+            HStack(spacing: 10) {
                 ForEach(StakeKind.allCases) { kind in
-                    Text(kind.rawValue).tag(kind)
+                    Button {
+                        draft.stakeKind = kind
+                    } label: {
+                        Text(kind.rawValue)
+                            .font(BrandType.title(16))
+                            .foregroundStyle(draft.stakeKind == kind ? GymPalette.background : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 48)
+                            .background(draft.stakeKind == kind ? GymPalette.green : GymPalette.surface,
+                                        in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(draft.stakeKind == kind ? .isSelected : [])
                 }
             }
-            .pickerStyle(.segmented)
+            .accessibilityLabel("Stake type")
             TextField("Loser buys dinner", text: $draft.stake)
                 .submitLabel(.done)
                 .focused($stakeFocused)
@@ -161,7 +173,7 @@ struct ChallengeSetupPreview: View {
     private func title(_ heading: String, subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Text(heading)
-                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .font(BrandType.title(34))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
             Text(subtitle)

@@ -28,7 +28,7 @@ struct JoinChallengePreview: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Text("Enter a code.")
-                            .font(.system(size: 38, weight: .bold, design: .rounded))
+                            .font(BrandType.title(38))
                             .foregroundStyle(.white)
                         Text("See the sample group's rules before you explore. No real membership is created.")
                             .font(.body)
@@ -86,7 +86,7 @@ struct JoinChallengePreview: View {
                 Text("Madrid Grind")
                     .font(.title2.bold())
                     .foregroundStyle(.white)
-                Text("4 people · 4 visits per week · 8 weeks")
+                Text("4 people · 4 visits per week · 4 weeks")
                     .font(.subheadline)
                     .foregroundStyle(GymPalette.muted)
                 HStack(spacing: -7) {

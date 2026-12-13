@@ -4,6 +4,8 @@ import XCTest
 final class GymRulesTests: XCTestCase {
     func testChallengeDraftRequiresANameAndAllowedCommitment() {
         var draft = ChallengeDraft()
+        XCTAssertEqual(draft.durationWeeks, 4)
+        XCTAssertEqual(DemoChallenge.madrid.durationWeeks, 4)
         XCTAssertFalse(draft.isValid)
         draft.name = "Madrid Grind"
         XCTAssertFalse(draft.isValid)
@@ -27,7 +29,10 @@ final class GymRulesTests: XCTestCase {
     }
 
     func testLeaderboardUsesVerifiedVisits() {
-        XCTAssertEqual(GymRules.ranked(DemoChallenge.madrid.members).map(\.name), ["Willy", "Dani", "Lucas", "Santi"])
+        XCTAssertEqual(GymRules.ranked(DemoChallenge.madrid.members, target: 4, weeks: 3).map(\.name),
+                       ["Willy", "Dani", "Lucas", "Santi"])
+        XCTAssertEqual(GymRules.ranked(DemoChallenge.earlyBirds.members, target: 3, weeks: 2).map(\.name),
+                       ["Dani", "Maria", "Alex"])
     }
 
     func testWeekBoundariesUseFixedChallengeTimezoneThroughDST() throws {

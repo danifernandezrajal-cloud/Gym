@@ -39,7 +39,6 @@ struct OnboardingFlow: View {
                         .accessibilityLabel("Go back")
                     }
                     Spacer()
-                    DemoBadge()
                 }
 
                 HStack(spacing: 6) {
@@ -132,7 +131,7 @@ struct OnboardingFlow: View {
                 .font(BrandType.title(36))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("A quick name is all you need for this preview. No account is created.")
+            Text("A quick name is all you need to get started.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
             PersonAvatar(name: validName.isEmpty ? "?" : validName, size: 100)
@@ -159,18 +158,13 @@ struct OnboardingFlow: View {
             Text("Start with\nyour people.")
                 .font(BrandType.title(38))
                 .foregroundStyle(.white)
-            Text("The real challenge flows require an account. Explore a sample group without publishing anything.")
+            Text("Create a challenge or join your friends.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
             pathCard(.create, symbol: "person.2.fill", title: "Create a challenge",
                      subtitle: "Set the commitment and invite your friends.")
             pathCard(.join, symbol: "number", title: "Join a challenge",
                      subtitle: "See the rules before you accept an invite.")
-            Text("Preview only · no invite or commitment will be created")
-                .font(.caption)
-                .foregroundStyle(GymPalette.muted)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
         }
     }
 
@@ -197,7 +191,7 @@ struct OnboardingFlow: View {
                 .strokeBorder(selectedPath == path ? GymPalette.green.opacity(0.75) : .clear))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(title), preview")
+        .accessibilityLabel(title)
     }
 
     private var footer: some View {
@@ -211,7 +205,7 @@ struct OnboardingFlow: View {
                     move(to: .choice)
                 }
             case .choice:
-                PrimaryAction(title: selectedPath == nil ? "Choose a path" : selectedPath == .create ? "Preview challenge setup" : "Preview invitation",
+                PrimaryAction(title: selectedPath == nil ? "Choose a path" : selectedPath == .create ? "Set up challenge" : "Enter invite code",
                               symbol: "arrow.right", enabled: selectedPath != nil) {
                     previewSheet = selectedPath
                 }

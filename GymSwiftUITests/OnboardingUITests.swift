@@ -5,8 +5,8 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         reachChoice(in: app)
 
-        app.buttons["Create a challenge, preview"].tap()
-        app.buttons["Preview challenge setup"].tap()
+        app.buttons["Create a challenge"].tap()
+        app.buttons["Set up challenge"].tap()
         XCTAssertTrue(app.staticTexts["How often will you show up?"].waitForExistence(timeout: 5))
         app.buttons["5 times per week"].tap()
         app.buttons["Continue"].tap()
@@ -26,10 +26,9 @@ final class OnboardingUITests: XCTestCase {
         challengeName.typeText("Morning Crew")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         XCTAssertTrue(app.staticTexts["5 visits per week"].exists)
-        app.buttons["Explore Madrid Grind sample"].tap()
+        app.buttons["Let's go"].tap()
 
         XCTAssertTrue(app.staticTexts["Madrid Grind"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Demo mode, no real workouts or challenges"].exists)
         XCTAssertTrue(app.buttons["Check in"].exists)
     }
 
@@ -37,9 +36,9 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         reachChoice(in: app)
 
-        app.buttons["Join a challenge, preview"].tap()
-        app.buttons["Preview invitation"].tap()
-        let explore = app.buttons["Explore Madrid Grind sample"]
+        app.buttons["Join a challenge"].tap()
+        app.buttons["Enter invite code"].tap()
+        let explore = app.buttons["Join Madrid Grind"]
         XCTAssertTrue(explore.waitForExistence(timeout: 5))
         XCTAssertFalse(explore.isEnabled)
         let code = app.textFields["Challenge code"]
@@ -55,13 +54,13 @@ final class OnboardingUITests: XCTestCase {
     func testMonthlyRematchPreviewDoesNotCreateAChallenge() {
         let app = XCUIApplication()
         reachChoice(in: app)
-        app.buttons["Join a challenge, preview"].tap()
-        app.buttons["Preview invitation"].tap()
+        app.buttons["Join a challenge"].tap()
+        app.buttons["Enter invite code"].tap()
         let code = app.textFields["Challenge code"]
         code.tap()
         code.typeText("MADRID24")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
-        app.buttons["Explore Madrid Grind sample"].tap()
+        app.buttons["Join Madrid Grind"].tap()
 
         app.tabBars.buttons["Challenge"].tap()
         XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 5))
@@ -70,7 +69,7 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Explore monthly rematch"].tap()
         XCTAssertTrue(app.staticTexts["Willy wins October!"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["3 days to the finish line"].exists)
-        let proposal = app.buttons["Preview November's rematch"]
+        let proposal = app.buttons["Propose November's rematch"]
         XCTAssertFalse(proposal.isEnabled)
         let stake = app.textFields["Next round social stake"]
         stake.tap()
@@ -79,20 +78,20 @@ final class OnboardingUITests: XCTestCase {
         app.swipeUp()
         XCTAssertTrue(proposal.isEnabled)
         proposal.tap()
-        XCTAssertTrue(app.alerts["Rematch preview only"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Your proposed stake: Winner picks brunch. No challenge was created and nobody was invited."].exists)
+        XCTAssertTrue(app.alerts["Not sent yet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Your proposed stake: Winner picks brunch. Sending rematch proposals to your crew is coming soon."].exists)
     }
 
     func testChallengeSelectionAndCheckInRequirePhoto() {
         let app = XCUIApplication()
         reachChoice(in: app)
-        app.buttons["Join a challenge, preview"].tap()
-        app.buttons["Preview invitation"].tap()
+        app.buttons["Join a challenge"].tap()
+        app.buttons["Enter invite code"].tap()
         let code = app.textFields["Challenge code"]
         code.tap()
         code.typeText("MADRID24")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
-        app.buttons["Explore Madrid Grind sample"].tap()
+        app.buttons["Join Madrid Grind"].tap()
 
         app.tabBars.buttons["Challenge"].tap()
         XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 5))
@@ -104,12 +103,11 @@ final class OnboardingUITests: XCTestCase {
 
         app.buttons["Check in"].tap()
         XCTAssertTrue(app.staticTexts["+ Check in"].waitForExistence(timeout: 5))
-        let preview = app.buttons["Preview check-in"]
+        let preview = app.buttons["Confirm check-in"]
         XCTAssertFalse(preview.isEnabled)
         app.buttons["Select Early Birds for check-in"].tap()
         XCTAssertFalse(preview.isEnabled)
         XCTAssertTrue(app.buttons["Choose a photo from your library"].exists)
-        XCTAssertTrue(app.staticTexts["Demo only · no photo is saved, uploaded or shared. No visit is counted."].exists)
     }
 
     private func reachChoice(in app: XCUIApplication) {

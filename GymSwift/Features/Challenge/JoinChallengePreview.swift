@@ -23,14 +23,13 @@ struct JoinChallengePreview: View {
                     }
                     .accessibilityLabel("Go back")
                     Spacer()
-                    DemoBadge()
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Text("Enter a code.")
                             .font(BrandType.title(38))
                             .foregroundStyle(.white)
-                        Text("See the sample group's rules before you explore. No real membership is created.")
+                        Text("See the group's rules before you join.")
                             .font(.body)
                             .foregroundStyle(GymPalette.muted)
                         TextField("Challenge code", text: $code)
@@ -51,7 +50,7 @@ struct JoinChallengePreview: View {
                             preview
                         } else {
                             GymCard {
-                                Text("Try MADRID24 to preview an example invitation.")
+                                Text("Enter the code your friend shared. Try MADRID24.")
                                     .font(.subheadline)
                                     .foregroundStyle(GymPalette.muted)
                             }
@@ -61,14 +60,9 @@ struct JoinChallengePreview: View {
                     .padding(.top, 26)
                 }
                 .scrollIndicators(.hidden)
-                PrimaryAction(title: "Explore Madrid Grind sample", symbol: "arrow.right", enabled: matchesSample) {
+                PrimaryAction(title: "Join Madrid Grind", symbol: "arrow.right", enabled: matchesSample) {
                     onExplore()
                 }
-                Text("Preview only · no rules have been accepted")
-                    .font(.caption)
-                    .foregroundStyle(GymPalette.muted)
-                    .frame(maxWidth: .infinity)
-                    .multilineTextAlignment(.center)
             }
             .padding(.horizontal, 22)
             .padding(.top, 20)
@@ -79,7 +73,7 @@ struct JoinChallengePreview: View {
     private var preview: some View {
         GymCard {
             VStack(alignment: .leading, spacing: 16) {
-                Text("INVITATION PREVIEW")
+                Text("INVITATION")
                     .font(.caption.bold())
                     .tracking(1.3)
                     .foregroundStyle(GymPalette.green)

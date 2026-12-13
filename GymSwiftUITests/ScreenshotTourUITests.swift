@@ -37,14 +37,14 @@ final class ScreenshotTourUITests: XCTestCase {
         _ = focusedName.waitForExistence(timeout: 5)
         name.typeText("Dani")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
-        let join = app.buttons["Join a challenge, preview"]
+        let join = app.buttons["Join a challenge"]
         for _ in 0..<3 where !join.exists {
             app.buttons["Continue"].firstMatch.tap()
             _ = join.waitForExistence(timeout: 5)
         }
         snap(app, "choice")
-        app.buttons["Join a challenge, preview"].tap()
-        app.buttons["Preview invitation"].tap()
+        app.buttons["Join a challenge"].tap()
+        app.buttons["Enter invite code"].tap()
         let code = app.textFields["Challenge code"]
         _ = code.waitForExistence(timeout: 5)
         code.tap()
@@ -52,7 +52,7 @@ final class ScreenshotTourUITests: XCTestCase {
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         _ = app.staticTexts["Madrid Grind"].waitForExistence(timeout: 5)
         snap(app, "join-invitation")
-        app.buttons["Explore Madrid Grind sample"].tap()
+        app.buttons["Join Madrid Grind"].tap()
 
         _ = app.buttons["Check in"].waitForExistence(timeout: 8)
         snap(app, "home")

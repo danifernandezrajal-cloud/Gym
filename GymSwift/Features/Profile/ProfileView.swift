@@ -11,7 +11,6 @@ struct ProfileView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     BrandWordmark()
-                    DemoBadge()
                     VStack(spacing: 12) {
                         PersonAvatar(name: name, size: 92)
                         Text(name).font(BrandType.title(34)).foregroundStyle(.white)
@@ -24,7 +23,7 @@ struct ProfileView: View {
 
                     GymCard {
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("SAMPLE STATS · NOT YOUR ACCOUNT")
+                            Text("YOUR STATS")
                                 .font(.caption.bold())
                                 .tracking(1.2)
                                 .foregroundStyle(GymPalette.muted)
@@ -54,14 +53,14 @@ struct ProfileView: View {
                                 Text("September round")
                                     .font(.headline)
                                     .foregroundStyle(.white)
-                                Text("Sample title · 4 weeks")
+                                Text("Round title · 4 weeks")
                                     .font(.subheadline)
                                     .foregroundStyle(GymPalette.muted)
                             }
                         }
                     }
 
-                    GlassAction(title: "Reset local demo", symbol: "arrow.counterclockwise") {
+                    GlassAction(title: "Start over", symbol: "arrow.counterclockwise") {
                         confirmReset = true
                     }
                 }
@@ -70,10 +69,10 @@ struct ProfileView: View {
                 .padding(.bottom, 30)
             }
         }
-        .confirmationDialog("Remove the name saved for this preview?", isPresented: $confirmReset) {
-            Button("Reset demo", role: .destructive, action: reset)
+        .confirmationDialog("Start over?", isPresented: $confirmReset) {
+            Button("Start over", role: .destructive, action: reset)
         } message: {
-            Text("This does not delete a Supabase account or any challenge.")
+            Text("Your name will be cleared from this device.")
         }
     }
 

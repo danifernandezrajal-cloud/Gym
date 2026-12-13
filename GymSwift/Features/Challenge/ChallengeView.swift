@@ -16,11 +16,10 @@ struct ChallengeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         BrandWordmark()
-                        DemoBadge()
                         Text("Your challenges")
                             .font(BrandType.title(34))
                             .foregroundStyle(.white)
-                        Text("Choose a crew to see its progress and rules. These are sample challenges.")
+                        Text("Choose a crew to see its progress and rules.")
                             .font(.subheadline)
                             .foregroundStyle(GymPalette.muted)
                         ForEach(DemoChallenge.all) { challenge in
@@ -84,7 +83,6 @@ private struct ChallengeDetailView: View {
                             .foregroundStyle(GymPalette.green)
                             .frame(minHeight: 44)
                     }
-                    DemoBadge()
                     Text(challenge.name)
                         .font(BrandType.title(34))
                         .foregroundStyle(.white)
@@ -105,7 +103,7 @@ private struct ChallengeDetailView: View {
                             ProgressView(value: Double(challenge.currentWeek), total: Double(challenge.durationWeeks))
                                 .tint(GymPalette.green)
                                 .accessibilityLabel("Week \(challenge.currentWeek) of \(challenge.durationWeeks)")
-                            Text("Team completion  ·  \(teamCompletion)% in this sample")
+                            Text("Team completion  ·  \(teamCompletion)%")
                                 .font(.caption)
                                 .foregroundStyle(GymPalette.muted)
                         }
@@ -172,14 +170,14 @@ private struct ChallengeDetailView: View {
                             .frame(width: 48, height: 48)
                             .background(GymPalette.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("PACESETTER · SAMPLE")
+                            Text("PACESETTER")
                                 .font(BrandType.title(10))
                                 .tracking(1.1)
                                 .foregroundStyle(GymPalette.amber)
                             Text(leader.name)
                                 .font(BrandType.title(24))
                                 .foregroundStyle(.white)
-                            Text("\(leader.verifiedTotal) sample visits")
+                            Text("\(leader.verifiedTotal) visits")
                                 .font(.caption)
                                 .foregroundStyle(GymPalette.muted)
                         }
@@ -252,9 +250,6 @@ private struct ChallengeDetailView: View {
                 rule("2 jokers per person", symbol: "shield")
                 rule("In-app photo proof", symbol: "camera")
                 rule(challenge.stake, symbol: "trophy")
-                Text("Rules are sample data. No commitment has been accepted.")
-                    .font(.caption)
-                    .foregroundStyle(GymPalette.muted)
             }
         }
     }
@@ -274,10 +269,10 @@ private struct ChallengeDetailView: View {
                         .font(.caption.bold())
                         .tracking(1.3)
                         .foregroundStyle(GymPalette.muted)
-                    Text("Week \(max(1, challenge.currentWeek - 1))  ·  sample recap")
+                    Text("Week \(max(1, challenge.currentWeek - 1))  ·  recap")
                         .font(.headline)
                         .foregroundStyle(.white)
-                    Text("The team kept showing up. Weekly recaps and transparent joker usage will live here when the challenge backend is ready.")
+                    Text("The team kept showing up. Weekly recaps and joker usage show up here.")
                         .font(.subheadline)
                         .foregroundStyle(GymPalette.muted)
                 }
@@ -314,26 +309,25 @@ private struct MonthlyLoopPreview: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
-                        DemoBadge()
                         Spacer()
                         Button("Close", systemImage: "xmark") { dismiss() }
                             .labelStyle(.iconOnly)
                             .foregroundStyle(.white)
                             .frame(width: 44, height: 44)
                             .gymGlass(in: Circle())
-                            .accessibilityLabel("Close monthly preview")
+                            .accessibilityLabel("Close monthly recap")
                     }
                     Text("The next round starts here.")
                         .font(BrandType.title(33))
                         .foregroundStyle(.white)
-                    Text("An illustrative end-of-month recap. Madrid Grind is a four-week sample round.")
+                    Text("End-of-month recap. Madrid Grind is a four-week round.")
                         .font(.subheadline)
                         .foregroundStyle(GymPalette.muted)
 
                     GymCard {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack {
-                                Text("\(round.month.uppercased()) · SAMPLE FINAL")
+                                Text("\(round.month.uppercased()) · FINAL")
                                     .font(.caption.bold())
                                     .tracking(1.3)
                                     .foregroundStyle(GymPalette.muted)
@@ -348,7 +342,7 @@ private struct MonthlyLoopPreview: View {
                                 Text("\(round.winner) wins \(round.month)!")
                                     .font(.title2.bold())
                                     .foregroundStyle(.white)
-                                Text("\(round.verifiedVisits)/\(round.targetVisits) sample photo check-ins")
+                                Text("\(round.verifiedVisits)/\(round.targetVisits) photo check-ins")
                                     .font(.subheadline)
                                     .foregroundStyle(GymPalette.muted)
                             }
@@ -374,7 +368,7 @@ private struct MonthlyLoopPreview: View {
 
                     GymCard {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("THE RIVALRY · SAMPLE HISTORY")
+                            Text("THE RIVALRY")
                                 .font(.caption.bold())
                                 .tracking(1.3)
                                 .foregroundStyle(GymPalette.muted)
@@ -390,7 +384,7 @@ private struct MonthlyLoopPreview: View {
                             }
                             .foregroundStyle(GymPalette.muted)
                             Divider().overlay(GymPalette.line)
-                            Text("Willy 12 · Dani 11 sample visits as round winners · 1 title each")
+                            Text("Willy 12 · Dani 11 visits as round winners · 1 title each")
                                 .font(.caption)
                                 .foregroundStyle(GymPalette.green)
                         }
@@ -400,7 +394,7 @@ private struct MonthlyLoopPreview: View {
 
                     GymCard {
                         VStack(alignment: .leading, spacing: 13) {
-                            Text("FINAL STRETCH · SAMPLE")
+                            Text("FINAL STRETCH")
                                 .font(.caption.bold())
                                 .tracking(1.3)
                                 .foregroundStyle(GymPalette.amber)
@@ -436,14 +430,11 @@ private struct MonthlyLoopPreview: View {
                                 .onChange(of: nextStake) { _, text in
                                     if text.count > 120 { nextStake = String(text.prefix(120)) }
                                 }
-                            PrimaryAction(title: "Preview November's rematch", symbol: "arrow.right",
+                            PrimaryAction(title: "Propose November's rematch", symbol: "arrow.right",
                                           enabled: !nextStake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
                                 stakeFocused = false
                                 showingNotice = true
                             }
-                            Text("Preview only · no proposal is saved, sent or accepted.")
-                                .font(.caption)
-                                .foregroundStyle(GymPalette.muted)
                         }
                     }
                 }
@@ -451,10 +442,10 @@ private struct MonthlyLoopPreview: View {
                 .padding(.vertical, 24)
             }
         }
-        .alert("Rematch preview only", isPresented: $showingNotice) {
+        .alert("Not sent yet", isPresented: $showingNotice) {
             Button("Got it", role: .cancel) {}
         } message: {
-            Text("Your proposed stake: \(nextStake.trimmingCharacters(in: .whitespacesAndNewlines)). No challenge was created and nobody was invited.")
+            Text("Your proposed stake: \(nextStake.trimmingCharacters(in: .whitespacesAndNewlines)). Sending rematch proposals to your crew is coming soon.")
         }
     }
 }

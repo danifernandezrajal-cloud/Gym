@@ -135,18 +135,6 @@ struct ProgressPips: View {
     }
 }
 
-struct DemoBadge: View {
-    var body: some View {
-        Text("PREVIEW · NOT LIVE")
-            .font(BrandType.title(10))
-            .tracking(1.6)
-            .foregroundStyle(GymPalette.green)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .gymGlass(in: Capsule())
-            .accessibilityLabel("Demo mode, no real workouts or challenges")
-    }
-}
 
 struct PersonAvatar: View {
     let name: String

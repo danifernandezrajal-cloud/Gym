@@ -24,11 +24,10 @@ struct HomeView: View {
                         PersonAvatar(name: name)
                     }
 
-                    DemoBadge()
 
                     HStack {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("FEATURED CHALLENGE · SAMPLE").font(.caption.bold()).tracking(1.1).foregroundStyle(GymPalette.muted)
+                            Text("FEATURED CHALLENGE").font(.caption.bold()).tracking(1.1).foregroundStyle(GymPalette.muted)
                             Text(challenge.name).font(.title2.bold()).foregroundStyle(.white)
                             Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks)  ·  4 days left")
                                 .font(.subheadline)
@@ -42,7 +41,7 @@ struct HomeView: View {
 
                     GymCard {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("MADRID GRIND · SAMPLE WEEK").font(.caption.bold()).tracking(1.3).foregroundStyle(GymPalette.muted)
+                            Text("MADRID GRIND · THIS WEEK").font(.caption.bold()).tracking(1.3).foregroundStyle(GymPalette.muted)
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text("3 / 4").font(.system(size: 40, weight: .heavy, design: .rounded)).foregroundStyle(.white)
                                 Text("visits").font(BrandType.title(18)).foregroundStyle(GymPalette.muted)
@@ -134,7 +133,7 @@ struct HomeView: View {
                     Image(systemName: "camera.viewfinder")
                         .font(.system(size: 38, weight: .ultraLight))
                         .foregroundStyle(GymPalette.green.opacity(0.8))
-                    Text("PHOTO PROOF · SAMPLE")
+                    Text("PHOTO PROOF")
                         .font(BrandType.title(10))
                         .tracking(2)
                         .foregroundStyle(GymPalette.muted)
@@ -172,14 +171,13 @@ private struct CheckInPreview: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
-                        DemoBadge()
                         Spacer()
                         Button("Close", systemImage: "xmark") { dismiss() }
                             .labelStyle(.iconOnly)
                             .foregroundStyle(.white)
                             .frame(width: 44, height: 44)
                             .gymGlass(in: Circle())
-                            .accessibilityLabel("Close check-in preview")
+                            .accessibilityLabel("Close check-in")
                     }
                     Text("+ Check in")
                         .font(.largeTitle.bold())
@@ -229,14 +227,14 @@ private struct CheckInPreview: View {
                                     .scaledToFit()
                                     .frame(maxWidth: .infinity)
                                     .frame(maxHeight: 230)
-                                    .accessibilityLabel("Selected photo preview")
+                                    .accessibilityLabel("Selected photo")
                             } else {
                                 Image(systemName: "photo.badge.plus")
                                     .font(.system(size: 38))
                                 Text("Choose a photo from your library")
                                     .font(.headline)
                             }
-                            Text(previewImage == nil ? "Photo stays on this screen only" : "Change photo")
+                            Text(previewImage == nil ? "Pick your gym photo" : "Change photo")
                                 .font(.caption)
                         }
                         .foregroundStyle(GymPalette.green)
@@ -252,13 +250,10 @@ private struct CheckInPreview: View {
                             .font(.caption)
                             .foregroundStyle(GymPalette.amber)
                     }
-                    PrimaryAction(title: "Preview check-in", symbol: "arrow.right",
+                    PrimaryAction(title: "Confirm check-in", symbol: "arrow.right",
                                   enabled: selectedChallenge != nil && previewImage != nil) {
                         showingNotice = true
                     }
-                    Text("Demo only · no photo is saved, uploaded or shared. No visit is counted.")
-                        .font(.caption)
-                        .foregroundStyle(GymPalette.muted)
                 }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 24)
@@ -277,10 +272,10 @@ private struct CheckInPreview: View {
                 if !Task.isCancelled { photoFailed = true }
             }
         }
-        .alert("Check-in preview only", isPresented: $showingNotice) {
+        .alert("Not saved yet", isPresented: $showingNotice) {
             Button("Got it", role: .cancel) {}
         } message: {
-            Text("Photo chosen for \(selectedChallenge?.name ?? "this challenge"). Nothing was saved or uploaded, and no visit was counted.")
+            Text("Photo chosen for \(selectedChallenge?.name ?? "this challenge"). Saving check-ins to your crew is coming soon.")
         }
     }
 }

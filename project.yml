@@ -4,9 +4,17 @@ options:
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
+configFiles:
+  Debug: Config/Supabase.xcconfig
+  Release: Config/Supabase.xcconfig
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift.git
+    from: 2.0.0
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: XSRSF45KC6
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
@@ -16,8 +24,13 @@ targets:
     platform: iOS
     sources:
       - GymSwift
+    dependencies:
+      - package: Supabase
+        product: Supabase
     settings:
       base:
+        INFOPLIST_FILE: Config/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/GymSwift.entitlements
         PRODUCT_BUNDLE_IDENTIFIER: com.danielfernandezrajal.gymswift
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES

@@ -100,13 +100,14 @@ struct JoinChallengePreview: View {
 }
 
 /// What friends see when they get the invite: who invited them, the rules and the stake,
-/// and the code. Codes are placeholders until the server issues real ones.
+/// and the code. Example challenges have no server code, so they show a placeholder.
 struct InviteCard: View {
     let challengeName: String
     let host: String
     let weeklyTarget: Int
     let weeks: Int
     let stake: String
+    var code: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -139,7 +140,7 @@ struct InviteCard: View {
                     .tracking(1.3)
                     .foregroundStyle(GymPalette.muted)
                 Spacer()
-                Text(GymRules.inviteCode(for: challengeName))
+                Text(code ?? GymRules.inviteCode(for: challengeName))
                     .font(.system(.title3, design: .monospaced).weight(.bold))
                     .foregroundStyle(GymPalette.ink)
             }
@@ -173,7 +174,7 @@ struct CrewLobby: View {
             SectionHeader(title: "Who's in", detail: others.isEmpty ? "Starts when a friend joins" : "\(others.count + 1) in")
             HStack(alignment: .top, spacing: 14) {
                 seat(name: "You") { MyAvatar(name: me, size: 50) }
-                ForEach(others, id: \.self) { name in
+                ForEach(Array(others.prefix(4).enumerated()), id: \.offset) { _, name in
                     seat(name: name) { PersonAvatar(name: name, size: 50) }
                 }
                 ForEach(0..<openSeats, id: \.self) { _ in
@@ -228,26 +229,49 @@ struct InviteSheet: View {
                             .font(BrandType.display(36))
                             .tracking(-1)
                             .foregroundStyle(GymPalette.ink)
-                        Text("New friends join from next week, with the same rules and stake.")
+                        Text(challenge.code == nil
+                             ? "New friends join from next week, with the same rules and stake."
+                             : "Friends see the rules before they're in. Nobody can join after day one.")
                             .font(.body)
                             .foregroundStyle(GymPalette.muted)
                             .fixedSize(horizontal: false, vertical: true)
                         InviteCard(challengeName: challenge.name, host: me,
                                    weeklyTarget: challenge.weeklyTarget, weeks: challenge.durationWeeks,
-                                   stake: challenge.stake)
+                                   stake: challenge.stake, code: challenge.code)
                         CrewLobby(me: me,
                                   others: challenge.members.filter { !$0.isMe }.map(\.name),
                                   openSeats: 0)
                     }
                 }
                 .scrollIndicators(.hidden)
-                PrimaryAction(title: "Share invite", symbol: "square.and.arrow.up") { showingNotice = true }
+                ShareInviteAction(challenge: challenge) { showingNotice = true }
             }
             .padding(.horizontal, 22)
             .padding(.top, 16)
             .padding(.bottom, 12)
         }
         .inviteNotice(isPresented: $showingNotice)
+    }
+}
+
+/// Shares the real code. Example challenges have none, so they explain that instead.
+struct ShareInviteAction: View {
+    let challenge: DemoChallenge?
+    let explain: () -> Void
+
+    var body: some View {
+        if let challenge, let code = challenge.code {
+            ShareLink(item: "Join \u{201C}\(challenge.name)\u{201D} on allin: \(challenge.weeklyTarget) gym visits a week for \(challenge.durationWeeks) weeks. At stake: \(challenge.stake). Your code: \(code)") {
+                Label("Share invite", systemImage: "square.and.arrow.up")
+                    .font(BrandType.title(17))
+                    .foregroundStyle(GymPalette.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 56)
+                    .background(GymPalette.ink, in: Capsule())
+            }
+        } else {
+            PrimaryAction(title: "Share invite", symbol: "square.and.arrow.up", action: explain)
+        }
     }
 }
 

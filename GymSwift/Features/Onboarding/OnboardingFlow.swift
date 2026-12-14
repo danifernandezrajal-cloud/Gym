@@ -1,9 +1,11 @@
+import AuthenticationServices
 import SwiftUI
 
 /// Onboarding, with as little friction as possible:
 /// welcome → see the invite (or set up a challenge) → "I'm in" → sign in with Apple or Google →
 /// name, and for a new challenge, inviting the crew. Sign-in asks only at the moment of commitment, after the person has seen the challenge.
-/// Until the backend exists, sign-in says so and lets the person keep exploring locally.
+/// With a real account the order differs: an invite can only be seen once signed in, so joining
+/// is sign in → name → code and rules → "I'm in". With example data, sign-in says it isn't available.
 private enum OnboardingStage: Int, CaseIterable {
     case welcome, signIn, profile, invite
 }
@@ -30,14 +32,22 @@ struct OnboardingFlow: View {
     @State private var signInAttempt: SignInProvider?
     @State private var draft = ChallengeDraft()
     @State private var showingInviteNotice = false
+    @EnvironmentObject private var account: Account
+    @Environment(\.authorizationController) private var authorization
+    @State private var busy = false
+    @State private var problem: String?
 
     private var validName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// A returning person skips the name step, so their saved name is the one to show.
+    private var myName: String { account.isLive ? account.name : validName }
 
     var body: some View {
         ZStack {
             GymBackground()
             VStack(alignment: .leading, spacing: 20) {
-                if stage != .welcome {
+                // A real challenge already exists at the invite step: going back would create another.
+                if stage != .welcome, !(account.isLive && stage == .invite) {
                     HStack {
                         Button {
                             nameFocused = false
@@ -79,13 +89,27 @@ struct OnboardingFlow: View {
         .sheet(item: $sheet) { path in
             switch path {
             case .join:
-                JoinChallengePreview { committed(to: .join) }
+                if account.isLive {
+                    JoinChallengeView(account: account) {
+                        sheet = nil
+                        account.enter()
+                    }
+                } else {
+                    JoinChallengePreview { committed(to: .join) }
+                }
             case .create:
                 ChallengeSetupPreview { created in
                     draft = created
                     committed(to: .create)
                 }
             }
+        }
+        .disabled(busy)
+        .overlay { if busy { ProgressView().controlSize(.large) } }
+        .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
         }
         .alert("Sign-in isn't available yet", isPresented: signInAlertShown, presenting: signInAttempt) { _ in
             Button("Keep exploring") { move(to: .profile) }
@@ -138,25 +162,27 @@ struct OnboardingFlow: View {
                 .foregroundStyle(GymPalette.muted)
                 .fixedSize(horizontal: false, vertical: true)
 
-            GymCard {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(chosenPath == .join ? "Madrid Grind" : draft.name)
-                            .font(BrandType.title(17))
-                            .foregroundStyle(GymPalette.ink)
-                        Text(chosenPath == .join ? "4 per week · Loser buys dinner" : "\(draft.weeklyTarget) per week · Invite friends right after")
-                            .font(.caption)
-                            .foregroundStyle(GymPalette.muted)
-                    }
-                    Spacer(minLength: 8)
-                    if chosenPath == .join {
-                        HStack(spacing: -8) {
-                            ForEach(DemoChallenge.madrid.members.prefix(4)) { member in
-                                PersonAvatar(name: member.name, size: 30)
-                                    .overlay(Circle().strokeBorder(GymPalette.surface, lineWidth: 2))
-                            }
+            if !account.isLive || chosenPath == .create {
+                GymCard {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(chosenPath == .join ? "Madrid Grind" : draft.name)
+                                .font(BrandType.title(17))
+                                .foregroundStyle(GymPalette.ink)
+                            Text(chosenPath == .join ? "4 per week · Loser buys dinner" : "\(draft.weeklyTarget) per week · Invite friends right after")
+                                .font(.caption)
+                                .foregroundStyle(GymPalette.muted)
                         }
-                        .accessibilityHidden(true)
+                        Spacer(minLength: 8)
+                        if chosenPath == .join {
+                            HStack(spacing: -8) {
+                                ForEach(DemoChallenge.madrid.members.prefix(4)) { member in
+                                    PersonAvatar(name: member.name, size: 30)
+                                        .overlay(Circle().strokeBorder(GymPalette.surface, lineWidth: 2))
+                                }
+                            }
+                            .accessibilityHidden(true)
+                        }
                     }
                 }
             }
@@ -175,9 +201,9 @@ struct OnboardingFlow: View {
                 .foregroundStyle(GymPalette.muted)
                 .fixedSize(horizontal: false, vertical: true)
             InviteCard(challengeName: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                       host: validName, weeklyTarget: draft.weeklyTarget,
-                       weeks: draft.durationWeeks, stake: draft.stake)
-            CrewLobby(me: validName, others: [], openSeats: 3)
+                       host: myName, weeklyTarget: draft.weeklyTarget,
+                       weeks: draft.durationWeeks, stake: draft.stake, code: account.created?.code)
+            CrewLobby(me: myName, others: [], openSeats: 3)
         }
         .inviteNotice(isPresented: $showingInviteNotice)
     }
@@ -189,7 +215,9 @@ struct OnboardingFlow: View {
                 .tracking(-1.2)
                 .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Your friends see your name and photo on the race. The photo is optional.")
+            Text(account.isLive
+                 ? "Your friends see your name on the race. Your photo is optional and stays on this iPhone for now."
+                 : "Your friends see your name and photo on the race. The photo is optional.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
             ProfilePhotoPicker(name: validName.isEmpty ? "?" : validName, size: 96)
@@ -219,15 +247,31 @@ struct OnboardingFlow: View {
         VStack(spacing: 12) {
             switch stage {
             case .welcome:
-                PrimaryAction(title: "Join with an invite", symbol: "envelope.open") { sheet = .join }
+                PrimaryAction(title: "Join with an invite", symbol: "envelope.open") {
+                    if account.isLive {
+                        chosenPath = .join
+                        continueLive()
+                    } else {
+                        sheet = .join
+                    }
+                }
                 GlassAction(title: "Start a challenge", symbol: "plus") { sheet = .create }
             case .signIn:
-                SignInButton(provider: .apple) { signInAttempt = .apple }
-                SignInButton(provider: .google) { signInAttempt = .google }
+                if account.isLive {
+                    SignInButton(provider: .apple) { run { try await signInWithApple() } }
+                } else {
+                    SignInButton(provider: .apple) { signInAttempt = .apple }
+                    SignInButton(provider: .google) { signInAttempt = .google }
+                }
             case .profile:
                 PrimaryAction(title: "Continue", symbol: "arrow.right", enabled: !validName.isEmpty) {
                     nameFocused = false
-                    if chosenPath == .create {
+                    if account.isLive {
+                        run {
+                            try await account.setName(validName)
+                            try await finishLive()
+                        }
+                    } else if chosenPath == .create {
                         move(to: .invite)
                     } else {
                         LocalChallenge.remove()
@@ -235,8 +279,13 @@ struct OnboardingFlow: View {
                     }
                 }
             case .invite:
-                PrimaryAction(title: "Share invite", symbol: "square.and.arrow.up") { showingInviteNotice = true }
-                GlassAction(title: "I'll invite them later", symbol: "clock") {
+                ShareInviteAction(challenge: account.created) { showingInviteNotice = true }
+                GlassAction(title: account.isLive ? "Go to my challenge" : "I'll invite them later",
+                            symbol: account.isLive ? "arrow.right" : "clock") {
+                    if account.isLive {
+                        account.enter()
+                        return
+                    }
                     LocalChallenge(draft: draft).save()
                     demoName = validName
                 }
@@ -247,7 +296,74 @@ struct OnboardingFlow: View {
     private func committed(to path: OnboardingPath) {
         sheet = nil
         chosenPath = path
-        move(to: .signIn)
+        if account.isLive { continueLive() } else { move(to: .signIn) }
+    }
+
+    // MARK: Real accounts
+
+    /// The next thing missing: the account, the name, or the challenge itself.
+    private func continueLive() {
+        if account.phase != .signedIn {
+            move(to: .signIn)
+        } else {
+            run { try await afterSignIn() }
+        }
+    }
+
+    private func signInWithApple() async throws {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-fake-backend") {
+            try await account.signIn(idToken: "", nonce: "", appleName: "")
+            return try await afterSignIn()
+        }
+        #endif
+        let attempt = AppleSignIn()
+        let result: ASAuthorizationResult
+        do {
+            result = try await authorization.performRequest(attempt.request)
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            return
+        }
+        guard case .appleID(let credential) = result,
+              let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) else {
+            throw ASAuthorizationError(.invalidResponse)
+        }
+        try await account.signIn(idToken: token, nonce: attempt.nonce,
+                                 appleName: credential.fullName?.givenName ?? "")
+        try await afterSignIn()
+    }
+
+    private func afterSignIn() async throws {
+        if account.hasSavedName {
+            try await finishLive()
+        } else {
+            if name.isEmpty { name = String(account.name.prefix(30)) }
+            move(to: .profile)
+        }
+    }
+
+    private func finishLive() async throws {
+        switch chosenPath {
+        case .join:
+            // Back on a new iPhone: their challenges are already here.
+            if account.hasChallenges {
+                account.enter()
+            } else {
+                move(to: .welcome)
+                sheet = .join
+            }
+        case .create:
+            try await account.create(draft)
+            move(to: .invite)
+        }
+    }
+
+    private func run(_ work: @escaping () async throws -> Void) {
+        busy = true
+        Task {
+            do { try await work() } catch { problem = BackendMessage.text(for: error) }
+            busy = false
+        }
     }
 
     private func move(to next: OnboardingStage) {

@@ -201,6 +201,76 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.alerts["Check-in isn't available yet"].waitForExistence(timeout: 5))
     }
 
+    // MARK: Real accounts, against a server in memory
+
+    func testRealJoinSignsInFirstThenShowsTheRulesForTheCode() {
+        let app = XCUIApplication()
+        app.launchArguments.append("-fake-backend")
+        app.launch()
+        app.buttons["Join with an invite"].tap()
+        signInForReal(in: app)
+
+        let code = app.textFields["Challenge code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 10))
+        code.tap()
+        code.typeText("WRONG222")
+        XCTAssertTrue(app.staticTexts["That code doesn't exist. Check it with your friend."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["I'm in"].isEnabled)
+        code.tap()
+        code.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "FR2END22")
+        XCTAssertTrue(app.staticTexts["LUCAS INVITED YOU"].waitForExistence(timeout: 10))
+        app.buttons["I'm in"].tap()
+
+        // Only the real challenge shows, with no example history.
+        XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Lucas"].exists)
+        XCTAssertFalse(app.staticTexts["Madrid Grind"].exists)
+
+        app.tabBars.buttons["You"].tap()
+        XCTAssertTrue(app.staticTexts["1 challenge starting soon"].waitForExistence(timeout: 10))
+        app.buttons["Sign out"].tap()
+        XCTAssertTrue(app.buttons["Join with an invite"].waitForExistence(timeout: 10))
+    }
+
+    func testRealCreateShowsTheServersCode() {
+        let app = XCUIApplication()
+        app.launchArguments.append("-fake-backend")
+        app.launch()
+        app.buttons["Start a challenge"].tap()
+        XCTAssertTrue(app.staticTexts["How often will you show up?"].waitForExistence(timeout: 10))
+        app.buttons["Continue"].tap()
+        app.buttons["Continue"].tap()
+        let stake = app.textFields["Reward or forfeit description"]
+        XCTAssertTrue(stake.waitForExistence(timeout: 10))
+        stake.tap()
+        stake.typeText("Loser buys dinner\n")
+        app.buttons["Continue"].tap()
+        let name = app.textFields["Challenge name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Night Crew\n")
+        app.buttons["Create challenge"].tap()
+        signInForReal(in: app)
+
+        XCTAssertTrue(app.staticTexts["NEWC2DE3"].waitForExistence(timeout: 10)
+                      || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'NEWC2DE3'")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Go back"].exists)
+        app.buttons["Go to my challenge"].tap()
+        XCTAssertTrue(app.buttons["Invite friends"].waitForExistence(timeout: 10))
+    }
+
+    private func signInForReal(in app: XCUIApplication) {
+        let apple = app.buttons["Continue with Apple"]
+        XCTAssertTrue(apple.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Continue with Google"].exists)
+        apple.tap()
+        let name = app.textFields["Your name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Dani\n")
+        app.buttons["Continue"].tap()
+    }
+
     private func joinSample(in app: XCUIApplication) {
         launchFresh(app)
         app.buttons["Join with an invite"].tap()

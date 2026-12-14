@@ -148,15 +148,17 @@ struct ChallengeSetupPreview: View {
                 VStack(alignment: .leading, spacing: 15) {
                     rule("\(draft.weeklyTarget) visits per week", "calendar")
                     rule("\(draft.durationWeeks) weeks", "clock")
-                    rule("At least 90% verified completion", "checkmark.seal")
-                    rule("2 jokers per person", "shield")
+                    if DemoChallenge.live == nil {
+                        rule("At least 90% verified completion", "checkmark.seal")
+                        rule("2 jokers per person", "shield")
+                    }
                     rule("In-app photo proof", "camera")
                     if !draft.stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         rule("\(draft.stakeKind.rawValue): \(draft.stake)", "trophy")
                     }
                 }
             }
-            Text("Friends see these rules before they join. They can't change once the round starts.")
+            Text("Friends see these rules before they join. \(DemoChallenge.live == nil ? "They can't change once the round starts." : "They can't change once you create it.")")
                 .font(.caption)
                 .foregroundStyle(GymPalette.muted)
         }

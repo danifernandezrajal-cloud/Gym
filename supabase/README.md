@@ -4,11 +4,11 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 
 ## Phases
 
-1. **Accounts and challenges**: database done; the app is not connected yet.
+1. **Accounts and challenges**: database done and the app uses it, through `GymSwift/Backend`.
 2. Check-ins: private photo, server time, one visit counts in every challenge.
 3. Crew: chat, reactions, nudges.
 4. Results: ranking, winner, who pays, rematch, all computed on the server.
-5. Notifications and account deletion from the app.
+5. Notifications. Account deletion works; still missing: revoking the Apple token and deleting stored photos.
 
 ## Rules in phase 1
 
@@ -28,6 +28,7 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 | `rpc/join_challenge` | The challenge id, or null if the code doesn't exist |
 | `rpc/leave_challenge`, `rpc/cancel_challenge` | Nothing; cancelling is for the creator |
 | `challenges?select=*,challenge_status,challenge_members(*,profiles(*))` | My challenges |
+| `rpc/delete_account` | Nothing; deletes the signed-in person |
 | `profiles` | Read; update your own `display_name` and `avatar_path` |
 | `avatars` bucket | Your photo goes in `<your user id>/` (2 MB; JPEG, PNG or HEIC) |
 
@@ -36,5 +37,5 @@ Errors to handle: `not_signed_in`, `invalid_timezone`, `too_many_attempts`, `cha
 
 ## Tests
 
-Run `tests/accounts_and_challenges.sql` in the SQL editor. It ends in an error on purpose so that
+Run each file in `tests/` in the SQL editor. They end in an error on purpose so that
 nothing is saved: `ALL_PASSED` means success, anything else is the check that failed.

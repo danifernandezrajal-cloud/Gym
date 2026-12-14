@@ -4,7 +4,11 @@ import SwiftUI
 struct ProfileView: View {
     let name: String
     let reset: () -> Void
+    @EnvironmentObject private var account: Account
     @State private var confirmReset = false
+    @State private var editingName = false
+    @State private var newName = ""
+    @State private var problem: String?
     @State private var showingNotifications = false
     @State private var showingDelete = false
     private let fresh = DemoChallenge.startedFresh
@@ -23,7 +27,7 @@ struct ProfileView: View {
                         Text(name)
                             .font(BrandType.display(32))
                             .foregroundStyle(GymPalette.ink)
-                        Text(fresh ? "1 challenge starting soon" : "\(DemoChallenge.all.count) active challenges")
+                        Text(summary)
                             .font(.subheadline)
                             .foregroundStyle(GymPalette.muted)
                     }
@@ -117,8 +121,16 @@ struct ProfileView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Notifications")
 
-                    GlassAction(title: "Change name", symbol: "arrow.counterclockwise") {
-                        confirmReset = true
+                    if account.isLive {
+                        GlassAction(title: "Change name", symbol: "pencil") {
+                            newName = name
+                            editingName = true
+                        }
+                        GlassAction(title: "Sign out", symbol: "rectangle.portrait.and.arrow.right", action: reset)
+                    } else {
+                        GlassAction(title: "Change name", symbol: "arrow.counterclockwise") {
+                            confirmReset = true
+                        }
                     }
 
                     Button("Delete account", role: .destructive) { showingDelete = true }
@@ -134,15 +146,44 @@ struct ProfileView: View {
         .sheet(isPresented: $showingNotifications) { NotificationSettingsView() }
         .sheet(isPresented: $showingDelete) {
             DeleteAccountView(name: name) {
-                LocalAccount.erase()
-                showingDelete = false
-                reset()
+                if account.isLive {
+                    try await account.deleteAccount()
+                } else {
+                    LocalAccount.erase()
+                    showingDelete = false
+                    reset()
+                }
             }
+        }
+        .alert("What should your crew call you?", isPresented: $editingName) {
+            TextField("Your name", text: $newName)
+            Button("Save") { saveName() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Your name wasn't changed", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
         }
         .confirmationDialog("Remove the name and photo saved on this iPhone?", isPresented: $confirmReset) {
             Button("Remove name and photo", role: .destructive, action: reset)
         } message: {
             Text("You'll go back to the start. No account or challenge is deleted.")
+        }
+    }
+
+    private var summary: String {
+        guard fresh else { return "\(DemoChallenge.all.count) active challenges" }
+        let active = DemoChallenge.all.count, soon = DemoChallenge.upcoming.count
+        if active > 0 { return active == 1 ? "1 active challenge" : "\(active) active challenges" }
+        return soon == 1 ? "1 challenge starting soon" : "\(soon) challenges starting soon"
+    }
+
+    private func saveName() {
+        let name = String(newName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
+        guard !name.isEmpty else { return }
+        Task {
+            do { try await account.setName(name) } catch { problem = BackendMessage.text(for: error) }
         }
     }
 
@@ -336,8 +377,7 @@ private struct KindToggle: View {
     }
 }
 
-/// Everything allin keeps about the person. Until accounts exist it all lives on this iPhone,
-/// so deleting the account erases it here; the server path will delete it there too.
+/// What allin keeps about the person on this iPhone. `Account` deletes what is on the server.
 enum LocalAccount {
     static let nameKey = "gym_swift_demo_name"
 
@@ -356,9 +396,11 @@ enum LocalAccount {
 /// Delete account: says plainly what goes and what friends keep, then asks once more.
 struct DeleteAccountView: View {
     let name: String
-    let delete: () -> Void
+    let delete: () async throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
+    @State private var deleting = false
+    @State private var problem: String?
     @FocusState private var typing: Bool
 
     private var confirmed: Bool { typed.trimmingCharacters(in: .whitespaces).uppercased() == "DELETE" }
@@ -434,7 +476,11 @@ struct DeleteAccountView: View {
 
                     Button(role: .destructive) {
                         typing = false
-                        delete()
+                        deleting = true
+                        Task {
+                            do { try await delete() } catch { problem = BackendMessage.text(for: error) }
+                            deleting = false
+                        }
                     } label: {
                         Text("Delete account")
                             .font(BrandType.title(17))
@@ -442,11 +488,14 @@ struct DeleteAccountView: View {
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .background(confirmed ? GymPalette.accent : GymPalette.soft, in: Capsule())
                     }
-                    .disabled(!confirmed)
+                    .disabled(!confirmed || deleting)
                     .accessibilityLabel("Delete account")
                     .accessibilityIdentifier("confirm-delete-account")
 
-                    Text("For now your account lives only on this iPhone, so this erases it here. Once accounts are live, it also deletes everything from allin's servers.")
+                    Text(problem.map { "Your account was not deleted. \($0)" }
+                         ?? (DemoChallenge.live == nil
+                             ? "For now your account lives only on this iPhone, so this erases it here. Once accounts are live, it also deletes everything from allin's servers."
+                             : "This deletes your account from allin's servers and from this iPhone. A challenge you created that hasn't started is cancelled for everyone."))
                         .font(.caption)
                         .foregroundStyle(GymPalette.muted)
                         .fixedSize(horizontal: false, vertical: true)

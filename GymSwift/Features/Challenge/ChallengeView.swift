@@ -46,14 +46,16 @@ struct RoundView: View {
                                     .foregroundStyle(GymPalette.ink)
                             }
                             Spacer()
-                            Button { showingInvite = true } label: {
-                                Image(systemName: "person.badge.plus")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(GymPalette.ink)
-                                    .frame(width: 44, height: 44)
-                                    .gymGlass(in: Circle())
+                            if challenge.canInvite {
+                                Button { showingInvite = true } label: {
+                                    Image(systemName: "person.badge.plus")
+                                        .font(.system(size: 18, weight: .semibold))
+                                        .foregroundStyle(GymPalette.ink)
+                                        .frame(width: 44, height: 44)
+                                        .gymGlass(in: Circle())
+                                }
+                                .accessibilityLabel("Invite friends to \(challenge.name)")
                             }
-                            .accessibilityLabel("Invite friends to \(challenge.name)")
                         }
                         picker
                         Picker("View", selection: $mode) {
@@ -654,6 +656,12 @@ struct ChallengeDetailView: View {
     }
 
     private var deal: [(symbol: String, title: String, detail: String)] {
+        // Real challenges don't have jokers or a completion bar yet, so they aren't promised.
+        let notLiveYet: Set = ["shield", "checkmark.seal"]
+        return allRules.filter { challenge.code == nil || !notLiveYet.contains($0.symbol) }
+    }
+
+    private var allRules: [(symbol: String, title: String, detail: String)] {
         [
             ("calendar", "\(challenge.weeklyTarget) visits a week",
              "Monday to Sunday. Extra visits don't carry over to the next week."),

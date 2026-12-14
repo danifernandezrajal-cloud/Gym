@@ -82,6 +82,11 @@ struct DemoChallenge: Identifiable {
     var startsIn = 0
     /// Seats still open for invited friends.
     var openSeats = 0
+    /// The server's invite code; nil in the example data.
+    var code: String?
+
+    /// Nobody joins a real challenge once it starts.
+    var canInvite: Bool { code == nil || isUpcoming }
 
     var isUpcoming: Bool { startsIn > 0 }
 
@@ -159,15 +164,21 @@ struct DemoChallenge: Identifiable {
     static let sampleActive: [DemoChallenge] = [.madrid, .earlyBirds]
     static let sampleUpcoming: [DemoChallenge] = [.morningCrew]
 
-    /// True once the person created their own challenge on this iPhone: the app then shows only
-    /// that one, waiting for friends, instead of the sample crews.
-    static var startedFresh: Bool { LocalChallenge.load() != nil }
+    /// The signed-in person's real challenges, set by `Account`; nil shows the example data.
+    static var live: [DemoChallenge]?
+
+    /// True when there is no example history to show: real accounts, or once the person created
+    /// their own challenge on this iPhone.
+    static var startedFresh: Bool { live != nil || LocalChallenge.load() != nil }
 
     /// Running challenges: visits count in all of them.
-    static var all: [DemoChallenge] { startedFresh ? [] : sampleActive }
+    static var all: [DemoChallenge] {
+        live?.filter { !$0.isUpcoming } ?? (startedFresh ? [] : sampleActive)
+    }
 
     /// Created but not started yet: visits don't count there until day one.
     static var upcoming: [DemoChallenge] {
+        if let live { return live.filter(\.isUpcoming) }
         if let local = LocalChallenge.load() {
             let me = UserDefaults.standard.string(forKey: "gym_swift_demo_name") ?? ""
             return [local.challenge(me: me.isEmpty ? "You" : me)]
@@ -260,7 +271,22 @@ struct DemoDay: Identifiable {
         .init(id: 5, label: "S", mark: .today),
         .init(id: 6, label: "S", mark: .upcoming)
     ]
-    static let daysLeft = 2
+
+    /// This week, Monday first. Real accounts have no visits until check-ins reach the server.
+    static var week: [DemoDay] {
+        guard DemoChallenge.live != nil else { return sampleWeek }
+        let today = todayIndex
+        return sampleWeek.map {
+            .init(id: $0.id, label: $0.label, mark: $0.id < today ? .rest : $0.id == today ? .today : .upcoming)
+        }
+    }
+
+    /// Days left this week, counting today.
+    static var daysLeft: Int { DemoChallenge.live == nil ? 2 : 7 - todayIndex }
+
+    private static var todayIndex: Int {
+        (Calendar(identifier: .gregorian).component(.weekday, from: .now) + 5) % 7
+    }
 }
 
 struct DemoStanding: Identifiable {

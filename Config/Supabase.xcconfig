@@ -1,0 +1,6 @@
+// Which Supabase project the app talks to. Values live in Supabase.xcconfig.local, which Git
+// ignores. Without that file the app still builds and runs with example data.
+// Copy Supabase.xcconfig.example to create it.
+SUPABASE_HOST =
+SUPABASE_PUBLISHABLE_KEY =
+#include? "Supabase.xcconfig.local"

@@ -3,6 +3,8 @@ import SwiftUI
 @main
 struct GymSwiftApp: App {
     @AppStorage("gym_swift_demo_name") private var demoName = ""
+    @StateObject private var account = Account.forLaunch()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         if ProcessInfo.processInfo.arguments.contains("-reset-demo-for-ui-tests") {
@@ -15,7 +17,9 @@ struct GymSwiftApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if demoName.isEmpty {
+                if account.isLive {
+                    live
+                } else if demoName.isEmpty {
                     OnboardingFlow(demoName: $demoName)
                 } else {
                     MainTabs(name: demoName) {
@@ -25,6 +29,43 @@ struct GymSwiftApp: App {
                     }
                 }
             }
+            .environmentObject(account)
+        }
+    }
+
+    @ViewBuilder
+    private var live: some View {
+        Group {
+            switch account.phase {
+            case .loading:
+                ZStack {
+                    GymBackground()
+                    BrandWordmark(height: 60)
+                }
+            case .failed:
+                ZStack {
+                    GymBackground()
+                    VStack(spacing: 20) {
+                        Text("Can't reach allin.")
+                            .font(BrandType.display(30))
+                            .foregroundStyle(GymPalette.ink)
+                        Text("Check your connection and try again.")
+                            .foregroundStyle(GymPalette.muted)
+                        PrimaryAction(title: "Try again", symbol: "arrow.clockwise") { Task { await account.retry() } }
+                    }
+                    .padding(24)
+                }
+            case .signedOut, .signedIn:
+                if account.isInside {
+                    MainTabs(name: account.name) { Task { await account.signOut() } }
+                        .id(account.revision)
+                } else {
+                    OnboardingFlow(demoName: $demoName)
+                }
+            }
+        }
+        .task(id: scenePhase) {
+            if scenePhase == .active { await account.refresh() }
         }
     }
 }

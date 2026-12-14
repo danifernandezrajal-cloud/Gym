@@ -11,7 +11,7 @@ struct HomeView: View {
     private let challenges = DemoChallenge.all
 
     private var urgent: DemoChallenge? { GymRules.mostUrgent(challenges) }
-    private var visitsThisWeek: Int { DemoDay.sampleWeek.filter { $0.mark == .visited }.count }
+    private var visitsThisWeek: Int { DemoDay.week.filter { $0.mark == .visited }.count }
     private var friends: [DemoMember] { GymRules.friends(in: challenges) }
     @State private var invitingTo: DemoChallenge?
 
@@ -52,7 +52,7 @@ struct HomeView: View {
     @ViewBuilder
     private func freshStart(_ challenge: DemoChallenge) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Your new challenge")
+            Text(challenge.members.count > 1 ? "Your next challenge" : "Your new challenge")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(GymPalette.muted)
             Text("\(challenge.name) \(GymRules.startLabel(daysUntilStart: challenge.startsIn).lowercased()).")
@@ -60,7 +60,9 @@ struct HomeView: View {
                 .tracking(-1)
                 .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("It's just you so far. Get at least one friend in before day one.")
+            Text(challenge.members.count > 1
+                 ? "\(challenge.members.count) of you are in. Friends can still join until day one."
+                 : "It's just you so far. Get at least one friend in before day one.")
                 .font(.subheadline)
                 .foregroundStyle(GymPalette.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -99,9 +101,11 @@ struct HomeView: View {
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Week \(DemoChallenge.madrid.currentWeek) of \(DemoChallenge.madrid.durationWeeks)")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(GymPalette.muted)
+            if let current = urgent ?? challenges.first {
+                Text("Week \(current.currentWeek) of \(current.durationWeeks)")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(GymPalette.muted)
+            }
             Group {
                 if let urgent, let me = urgent.me {
                     let missing = GymRules.remaining(weekCount: me.weekCount, target: urgent.weeklyTarget)
@@ -114,7 +118,7 @@ struct HomeView: View {
             .tracking(-1)
             .foregroundStyle(GymPalette.ink)
             .fixedSize(horizontal: false, vertical: true)
-            Text("\(DemoDay.daysLeft) days left this week.")
+            Text(DemoDay.daysLeft == 1 ? "Last day of the week." : "\(DemoDay.daysLeft) days left this week.")
                 .font(.subheadline)
                 .foregroundStyle(GymPalette.muted)
         }
@@ -126,7 +130,7 @@ struct HomeView: View {
             SectionHeader(title: "Your week",
                           detail: "\(visitsThisWeek) visits · count in every challenge")
             HStack(spacing: 0) {
-                ForEach(DemoDay.sampleWeek) { day in
+                ForEach(DemoDay.week) { day in
                     VStack(spacing: 7) {
                         dayDot(day.mark)
                         Text(day.label)
@@ -243,7 +247,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var lastCheckIn: some View {
-        if let post = DemoChallenge.madrid.posts.first {
+        if let post = challenges.first?.posts.first {
             VStack(alignment: .leading, spacing: 10) {
                 SectionHeader(title: "Latest check-in")
                 Button(action: openChat) {

@@ -1,0 +1,3 @@
+// Copy to Supabase.xcconfig.local. Use the publishable key, never a secret or service-role key.
+SUPABASE_HOST = your-project-ref.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_...

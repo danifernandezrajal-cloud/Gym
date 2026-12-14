@@ -25,16 +25,16 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 |---|---|
 | Pantallas | Hechas, con datos de ejemplo |
 | Base de datos, fase 1 (cuentas y retos) | Creada y probada en GymShift |
-| App: cuenta, crear reto, invitar, unirse y borrar cuenta | Hecho en código; sin probar aún con una cuenta real de Apple |
-| Entrar con Apple | Falta activar Apple en el panel de Supabase y probarlo en el iPhone |
+| App: cuenta, crear reto, invitar, unirse y borrar cuenta | Hecho. Crear un reto, probado en un iPhone real; unirse desde otro teléfono, sin probar |
+| Entrar con Apple | Funciona, probado en un iPhone real |
 | Entrar con Google | Sin empezar; el botón solo sale con datos de ejemplo |
 | Check-in, chat, resultados y avisos reales | Sin empezar |
 
 ## Siguiente paso
 
-Activar Apple en Supabase (Authentication → Sign In / Providers → Apple, con
-`com.danielfernandezrajal.gymswift` en Client IDs y sin clave secreta), desactivar Email y probar en un
-iPhone real: entrar, crear un reto y unirse desde otro teléfono. Hay cuenta de pago de Apple Developer.
+Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los métodos de
+acceso de Supabase. Después empezar la fase 2, el check-in con foto: conviene tenerla antes del lunes 21 de
+diciembre de 2026, cuando empieza el primer reto real.
 
 Después, por orden: check-in con foto, chat y reacciones, resultados y revancha, avisos.
 

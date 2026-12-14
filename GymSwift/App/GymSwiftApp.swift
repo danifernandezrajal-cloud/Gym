@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct GymSwiftApp: App {
     @AppStorage("gym_swift_demo_name") private var demoName = ""
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
     @StateObject private var account = Account.forLaunch()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -11,6 +12,7 @@ struct GymSwiftApp: App {
             UserDefaults.standard.removeObject(forKey: "gym_swift_demo_name")
             ProfilePhoto.remove()
             LocalChallenge.remove()
+            UserDefaults.standard.removeObject(forKey: Appearance.key)
         }
     }
 
@@ -30,6 +32,7 @@ struct GymSwiftApp: App {
                 }
             }
             .environmentObject(account)
+            .preferredColorScheme(appearance.scheme)
         }
     }
 
@@ -76,13 +79,14 @@ private enum MainTab: Hashable {
 private struct MainTabs: View {
     let name: String
     let reset: () -> Void
+    @EnvironmentObject private var account: Account
     @State private var selection: MainTab = .today
     @State private var showingCheckIn = false
     @State private var roundMode: RoundMode = .race
 
     var body: some View {
         Group {
-            if #available(iOS 26.0, *) {
+            if #available(iOS 26.1, *) {
                 TabView(selection: $selection) {
                     Tab("Today", systemImage: "sun.max.fill", value: MainTab.today) {
                         HomeView(name: name, checkIn: openCheckIn, openChat: openChat)
@@ -94,7 +98,8 @@ private struct MainTabs: View {
                         ProfileView(name: name, reset: reset)
                     }
                 }
-                .tabViewBottomAccessory {
+                // Only where it makes sense: not in You, and not before day one.
+                .tabViewBottomAccessory(isEnabled: selection != .you && !DemoChallenge.all.isEmpty) {
                     CheckInButton(action: openCheckIn)
                 }
             } else {

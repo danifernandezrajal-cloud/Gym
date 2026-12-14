@@ -4,7 +4,7 @@ Contexto compartido entre chats. Léelo antes de empezar y actualízalo al termi
 cambia lo que ya no sea cierto en vez de añadir un diario. El repo es público: nada de claves,
 contraseñas ni datos personales.
 
-_Última actualización: 14 de diciembre de 2026_
+_Última actualización: 15 de diciembre de 2026_
 
 ## Qué es
 
@@ -50,6 +50,10 @@ Después, por orden: chat y reacciones, resultados y revancha, avisos.
 - Las visitas de más no pasan a otra semana.
 - El servidor calcula horas, recuentos y ganadores; la app nunca.
 - Al borrar una cuenta, los amigos conservan los retos ya empezados y esa persona queda como anónima.
+
+- Poco texto en pantalla: cada dato una sola vez y sin párrafos explicativos. El onboarding gusta como está.
+- Antes del día uno no hay botón de check-in, y en You no sale nunca. You no enseña estadísticas a cero.
+- Apariencia System / Light / Dark en You; se guarda solo en el iPhone.
 
 ## Problemas conocidos
 

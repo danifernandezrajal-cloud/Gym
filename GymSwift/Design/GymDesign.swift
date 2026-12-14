@@ -30,6 +30,21 @@ struct GymPalette {
     }
 }
 
+/// Light, dark, or whatever the iPhone uses. Chosen in You and kept on this iPhone.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system = "System", light = "Light", dark = "Dark"
+    static let key = "appearance"
+
+    var id: Self { self }
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
 extension Color {
     init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in
@@ -189,7 +204,7 @@ struct GlassAction: View {
     }
 }
 
-/// The check-in button. On iOS 26 it lives in the tab bar's glass accessory; on earlier
+/// The check-in button. On iOS 26.1 it lives in the tab bar's glass accessory; on earlier
 /// versions it floats above the tab bar with a material background.
 struct CheckInButton: View {
     let action: () -> Void
@@ -207,19 +222,22 @@ struct CheckInButton: View {
 }
 
 extension View {
-    /// Adds the floating check-in button on iOS 18–25, where there is no tab bar accessory.
+    /// Adds the floating check-in button on versions before iOS 26.1, which can't hide the tab bar accessory in You.
     @ViewBuilder
     func checkInInset(_ action: @escaping () -> Void) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.1, *) {
             self
         } else {
             safeAreaInset(edge: .bottom) {
-                CheckInButton(action: action)
-                    .padding(.vertical, 6)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(GymPalette.line))
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 8)
+                // Nothing to check in to before day one.
+                if !DemoChallenge.all.isEmpty {
+                    CheckInButton(action: action)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(GymPalette.line))
+                        .padding(.horizontal, 22)
+                        .padding(.bottom, 8)
+                }
             }
         }
     }

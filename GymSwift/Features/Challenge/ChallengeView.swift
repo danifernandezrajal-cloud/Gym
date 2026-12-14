@@ -27,7 +27,7 @@ struct RoundView: View {
 
     private var eyebrow: String {
         challenge.isUpcoming
-            ? "\(GymRules.startLabel(daysUntilStart: challenge.startsIn)) · \(challenge.weeklyTarget) per week · \(challenge.durationWeeks) weeks"
+            ? "\(challenge.weeklyTarget) per week · \(challenge.durationWeeks) weeks"
             : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week"
     }
 
@@ -67,7 +67,7 @@ struct RoundView: View {
                         if mode == .chat {
                             ChallengeChat(challenge: challenge)
                         } else if challenge.isUpcoming {
-                            StartingLine(challenge: challenge, me: myName.isEmpty ? "Dani" : myName) {
+                            StartingLine(challenge: challenge) {
                                 showingInvite = true
                             }
                         } else {
@@ -1176,38 +1176,20 @@ private struct VerdictStoryCard: View {
     }
 }
 
-/// A challenge before its first day: when it starts, who is in, everyone lined up at zero,
-/// and the rules everyone accepted. Visits only count from day one.
+/// A challenge before its first day: when it starts and who is in, lined up at zero.
 private struct StartingLine: View {
     let challenge: DemoChallenge
-    let me: String
     let invite: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                Label(GymRules.startLabel(daysUntilStart: challenge.startsIn).uppercased(), systemImage: "clock")
-                    .font(.caption.weight(.bold))
-                    .tracking(1.2)
-                    .foregroundStyle(GymPalette.accent)
-                Text(challenge.startsIn == 1 ? "Day one is tomorrow." : "Day one is in \(challenge.startsIn) days.")
-                    .font(BrandType.display(28))
-                    .tracking(-0.6)
-                    .foregroundStyle(GymPalette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Visits count from then. Your first check-in could put you in the lead.")
-                    .font(.subheadline)
-                    .foregroundStyle(GymPalette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
+            Text(challenge.startsIn == 1 ? "Day one is tomorrow." : "Day one is in \(challenge.startsIn) days.")
+                .font(BrandType.title(20))
+                .foregroundStyle(GymPalette.accent)
 
             GymCard {
                 VStack(alignment: .leading, spacing: 4) {
-                    SectionHeader(title: challenge.stake, detail: "Everyone at 0%")
+                    SectionHeader(title: challenge.stake)
                         .padding(.bottom, 6)
                     ForEach(challenge.members) { member in
                         RaceLane(member: member, percent: 0, inDanger: false)
@@ -1215,30 +1197,9 @@ private struct StartingLine: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 12) {
-                CrewLobby(me: me,
-                          others: challenge.members.filter { !$0.isMe },
-                          openSeats: challenge.openSeats)
+            if challenge.canInvite {
                 GlassAction(title: "Invite friends", symbol: "person.badge.plus", action: invite)
             }
-
-            GymCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    SectionHeader(title: "The rules", detail: "Locked once it starts")
-                    rule("calendar", "\(challenge.weeklyTarget) visits a week, for \(challenge.durationWeeks) weeks")
-                    rule("camera", "One photo per visit, taken on the spot")
-                    rule("trophy", challenge.stake)
-                }
-            }
         }
-    }
-
-    private func rule(_ symbol: String, _ text: String) -> some View {
-        Label {
-            Text(text).foregroundStyle(GymPalette.ink)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(GymPalette.accent)
-        }
-        .font(.subheadline)
     }
 }

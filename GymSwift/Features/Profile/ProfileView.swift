@@ -11,10 +11,12 @@ struct ProfileView: View {
     @State private var problem: String?
     @State private var showingNotifications = false
     @State private var showingDelete = false
+    /// No past rounds yet, so no stats, trophies or rivalries to show.
     private let fresh = DemoChallenge.startedFresh
     @AppStorage(NotificationPrefs.quietFromKey) private var quietFrom = NotificationPrefs.defaultQuietFrom
     @AppStorage(NotificationPrefs.quietToKey) private var quietTo = NotificationPrefs.defaultQuietTo
     @AppStorage(NotificationPrefs.quietKey) private var quietOn = true
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some View {
         ZStack {
@@ -23,37 +25,30 @@ struct ProfileView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     BrandWordmark(height: 30)
                     VStack(spacing: 12) {
-                        ProfilePhotoPicker(name: name, size: 92)
+                        ProfilePhotoPicker(name: name, size: 128)
                         Text(name)
                             .font(BrandType.display(32))
                             .foregroundStyle(GymPalette.ink)
-                        Text(summary)
-                            .font(.subheadline)
-                            .foregroundStyle(GymPalette.muted)
+                        if !fresh {
+                            Text("\(DemoChallenge.all.count) active challenges")
+                                .font(.subheadline)
+                                .foregroundStyle(GymPalette.muted)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
 
+                    if fresh {
+                        myChallenges
+                    } else {
                     GymCard {
                         HStack(alignment: .top, spacing: 10) {
-                            stat(fresh ? "0" : "1", label: "Rounds won")
+                            stat("1", label: "Rounds won")
                             stat("0", label: "Stakes paid")
-                            stat(fresh ? "0" : "2", label: "Weeks in a row")
+                            stat("2", label: "Weeks in a row")
                         }
                     }
 
-                    if fresh {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionHeader(title: "Trophy case")
-                            Text("Win a round and the trophy lands here. Lose one and so does the bill.")
-                                .font(.subheadline)
-                                .foregroundStyle(GymPalette.muted)
-                                .padding(16)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .overlay(RoundedRectangle(cornerRadius: 16)
-                                    .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
-                        }
-                    } else {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "Trophy case")
                         GymCard {
@@ -94,49 +89,7 @@ struct ProfileView: View {
 
                     }
 
-                    Button { showingNotifications = true } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: "bell.fill")
-                                .font(.system(size: 18))
-                                .foregroundStyle(GymPalette.accent)
-                                .frame(width: 44, height: 44)
-                                .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 12))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Notifications")
-                                    .font(.headline)
-                                    .foregroundStyle(GymPalette.ink)
-                                Text(quietOn ? "Quiet \(GymRules.clock(quietFrom))–\(GymRules.clock(quietTo))" : "No quiet hours")
-                                    .font(.subheadline)
-                                    .foregroundStyle(GymPalette.muted)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(GymPalette.muted)
-                        }
-                        .padding(14)
-                        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-                        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Notifications")
-
-                    if account.isLive {
-                        GlassAction(title: "Change name", symbol: "pencil") {
-                            newName = name
-                            editingName = true
-                        }
-                        GlassAction(title: "Sign out", symbol: "rectangle.portrait.and.arrow.right", action: reset)
-                    } else {
-                        GlassAction(title: "Change name", symbol: "arrow.counterclockwise") {
-                            confirmReset = true
-                        }
-                    }
-
-                    Button("Delete account", role: .destructive) { showingDelete = true }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(GymPalette.accent)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                    settings
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
@@ -172,11 +125,106 @@ struct ProfileView: View {
         }
     }
 
-    private var summary: String {
-        guard fresh else { return "\(DemoChallenge.all.count) active challenges" }
-        let active = DemoChallenge.all.count, soon = DemoChallenge.upcoming.count
-        if active > 0 { return active == 1 ? "1 active challenge" : "\(active) active challenges" }
-        return soon == 1 ? "1 challenge starting soon" : "\(soon) challenges starting soon"
+    private var myChallenges: some View {
+        GymCard {
+            VStack(spacing: 0) {
+                ForEach(Array((DemoChallenge.all + DemoChallenge.upcoming).enumerated()), id: \.element.id) { index, challenge in
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(challenge.name)
+                                .font(BrandType.title(17))
+                                .foregroundStyle(GymPalette.ink)
+                            Text(challenge.stake)
+                                .font(.subheadline)
+                                .foregroundStyle(GymPalette.muted)
+                        }
+                        Spacer(minLength: 8)
+                        Text(challenge.isUpcoming ? GymRules.startLabel(daysUntilStart: challenge.startsIn)
+                             : "Week \(challenge.currentWeek) of \(challenge.durationWeeks)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(GymPalette.accent)
+                    }
+                    .padding(.vertical, index == 0 ? 0 : 12)
+                    .overlay(alignment: .top) { if index > 0 { divider } }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    /// Everything that isn't about the crew, in one list like the iPhone's own settings.
+    private var settings: some View {
+        VStack(spacing: 0) {
+            settingButton("Notifications", symbol: "bell.fill",
+                          detail: quietOn ? "Quiet \(GymRules.clock(quietFrom))–\(GymRules.clock(quietTo))" : nil) {
+                showingNotifications = true
+            }
+            divider
+            HStack(spacing: 12) {
+                settingLabel("Appearance", symbol: "circle.lefthalf.filled")
+                Spacer(minLength: 8)
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .tint(GymPalette.muted)
+            }
+            .frame(minHeight: 52)
+            divider
+            settingButton("Change name", symbol: "pencil") {
+                if account.isLive {
+                    newName = name
+                    editingName = true
+                } else {
+                    confirmReset = true
+                }
+            }
+            if account.isLive {
+                divider
+                settingButton("Sign out", symbol: "rectangle.portrait.and.arrow.right", action: reset)
+            }
+            divider
+            settingButton("Delete account", symbol: "trash", destructive: true) { showingDelete = true }
+        }
+        .padding(.horizontal, 16)
+        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
+    }
+
+    private var divider: some View {
+        Rectangle().fill(GymPalette.line).frame(height: 1)
+    }
+
+    private func settingLabel(_ title: String, symbol: String, destructive: Bool = false) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(destructive ? GymPalette.accent : GymPalette.muted)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            Text(title)
+                .foregroundStyle(destructive ? GymPalette.accent : GymPalette.ink)
+        }
+        .font(.body.weight(.medium))
+    }
+
+    private func settingButton(_ title: String, symbol: String, detail: String? = nil, destructive: Bool = false,
+                               action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                settingLabel(title, symbol: symbol, destructive: destructive)
+                Spacer(minLength: 8)
+                if let detail {
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(GymPalette.muted)
+                }
+            }
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     private func saveName() {
@@ -263,7 +311,7 @@ struct NotificationSettingsView: View {
                             .font(BrandType.display(36))
                             .tracking(-1)
                             .foregroundStyle(GymPalette.ink)
-                        Text("A few, and only ones worth it. At most 3 a day.")
+                        Text("At most 3 a day.")
                             .font(.body)
                             .foregroundStyle(GymPalette.muted)
                     }
@@ -281,20 +329,16 @@ struct NotificationSettingsView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Your reminder", detail: "For the danger zone")
+                        SectionHeader(title: "Danger zone reminder")
                         GymCard {
                             DatePicker("Remind me at", selection: minutes($reminder), displayedComponents: .hourAndMinute)
                                 .font(.headline)
                                 .foregroundStyle(GymPalette.ink)
                                 .tint(GymPalette.accent)
                         }
-                        Text("Pick when you usually go. If you're behind, that's when we'll tell you.")
-                            .font(.footnote)
-                            .foregroundStyle(GymPalette.muted)
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Quiet hours", detail: quietOn ? "\(GymRules.clock(quietFrom))–\(GymRules.clock(quietTo))" : "Off")
                         GymCard {
                             VStack(spacing: 12) {
                                 Toggle("Quiet hours", isOn: $quietOn)
@@ -309,12 +353,9 @@ struct NotificationSettingsView: View {
                             .foregroundStyle(GymPalette.ink)
                             .tint(GymPalette.accent)
                         }
-                        Text("Nothing arrives in quiet hours; it waits until they end. Nudges too.")
-                            .font(.footnote)
-                            .foregroundStyle(GymPalette.muted)
                     }
 
-                    Label("Notifications arrive with accounts. These choices are saved on this iPhone, and nothing is sent yet.",
+                    Label("Not sent yet. Your choices are saved.",
                           systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(GymPalette.muted)
@@ -366,9 +407,6 @@ private struct KindToggle: View {
                     Text("“\(kind.example)”")
                         .font(.footnote)
                         .foregroundStyle(GymPalette.ink.opacity(0.8))
-                    Text(kind.when)
-                        .font(.caption)
-                        .foregroundStyle(GymPalette.muted)
                 }
             }
         }

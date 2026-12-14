@@ -49,56 +49,35 @@ struct HomeView: View {
         }
     }
 
-    /// Nothing has started yet: the person created a challenge and is alone in it. Today is about
-    /// getting the crew in before day one, not about visits that don't count yet.
+    /// Nothing has started yet: a countdown, and getting the crew in before day one.
     @ViewBuilder
     private func freshStart(_ challenge: DemoChallenge) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(challenge.members.count > 1 ? "Your next challenge" : "Your new challenge")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(GymPalette.muted)
-            Text("\(challenge.name) \(GymRules.startLabel(daysUntilStart: challenge.startsIn).lowercased()).")
-                .font(BrandType.display(36))
-                .tracking(-1)
+        VStack(spacing: 4) {
+            Text(challenge.name)
+                .font(BrandType.title(20))
                 .foregroundStyle(GymPalette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(challenge.members.count > 1
-                 ? "\(challenge.members.count) of you are in. Friends can still join until day one."
-                 : "It's just you so far. Get at least one friend in before day one.")
+            Text(verbatim: "\(challenge.startsIn)")
+                .font(BrandType.display(150))
+                .tracking(-6)
+                .foregroundStyle(GymPalette.accent)
+                .contentTransition(.numericText())
+            Text(challenge.startsIn == 1 ? "day to go" : "days to go")
+                .font(BrandType.title(22))
+                .foregroundStyle(GymPalette.ink)
+            Text("\(challenge.weeklyTarget) per week · \(challenge.stake)")
                 .font(.subheadline)
                 .foregroundStyle(GymPalette.muted)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
         }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
 
         CrewLobby(me: name, others: challenge.members.filter { !$0.isMe }, openSeats: challenge.openSeats)
         PrimaryAction(title: "Invite friends", symbol: "person.badge.plus") { invitingTo = challenge }
 
-        challengeList
-
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "What happens next")
-            ForEach(Array(nextSteps(challenge).enumerated()), id: \.offset) { index, step in
-                HStack(alignment: .top, spacing: 12) {
-                    Text("\(index + 1)")
-                        .font(BrandType.display(17))
-                        .foregroundStyle(GymPalette.accent)
-                        .frame(width: 18, alignment: .leading)
-                    Text(step)
-                        .font(.subheadline)
-                        .foregroundStyle(GymPalette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
-    private func nextSteps(_ challenge: DemoChallenge) -> [String] {
-        [
-            "Friends join with your invite and see the rules first.",
-            "On day one the race starts: \(challenge.weeklyTarget) visits a week, one photo each.",
-            "After \(challenge.durationWeeks) weeks, the last one pays: \(challenge.stake.lowercased())."
-        ]
+        // The countdown already covers the only one.
+        if DemoChallenge.upcoming.count > 1 { challengeList }
     }
 
     private var headline: some View {
@@ -130,7 +109,7 @@ struct HomeView: View {
     private var week: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Your week",
-                          detail: "\(visitsThisWeek) visits · count in every challenge")
+                          detail: visitsThisWeek == 1 ? "1 visit" : "\(visitsThisWeek) visits")
             HStack(spacing: 0) {
                 ForEach(DemoDay.week) { day in
                     VStack(spacing: 7) {
@@ -403,7 +382,8 @@ struct CheckInSheet: View {
         .padding(.vertical, 20)
     }
 
-    /// No challenge has started, so a check-in wouldn't count anywhere yet.
+    /// No challenge is running, so a check-in wouldn't count. The button is hidden then; this
+    /// covers a round that ends with the camera open.
     private var notStartedYet: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
@@ -425,7 +405,7 @@ struct CheckInSheet: View {
                 .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let next = DemoChallenge.upcoming.first {
-                Text("\(next.name) \(GymRules.startLabel(daysUntilStart: next.startsIn).lowercased()). Check-ins count from day one, so save this one for then.")
+                Text("\(next.name) \(GymRules.startLabel(daysUntilStart: next.startsIn).lowercased()).")
                     .font(.body)
                     .foregroundStyle(GymPalette.muted)
                     .fixedSize(horizontal: false, vertical: true)

@@ -30,6 +30,7 @@ struct DemoMember: Identifiable {
     /// Verified visits per finished or current week, oldest first.
     var history: [Int] = []
     var wentToday = false
+    var avatarPath: String?
 
     var isMe: Bool { id == DemoChallenge.meID }
 
@@ -45,6 +46,7 @@ struct DemoPost: Identifiable {
     let time: String
     let reactions: String
     let caption: String
+    var photo: PhotoRef?
 }
 
 /// One entry in a challenge's chat. Every check-in photo is posted to the chat of each
@@ -58,6 +60,9 @@ struct DemoChatItem: Identifiable {
     let id: String
     let time: String
     let kind: Kind
+    /// Only real check-ins have a photo.
+    var photo: PhotoRef?
+    var avatarPath: String?
 }
 
 struct DemoReaction: Identifiable {
@@ -84,6 +89,8 @@ struct DemoChallenge: Identifiable {
     var openSeats = 0
     /// The server's invite code; nil in the example data.
     var code: String?
+    /// Days of this week the person went, 0 for Monday. Only real challenges fill it.
+    var myWeekdays: Set<Int> = []
 
     /// Nobody joins a real challenge once it starts.
     var canInvite: Bool { code == nil || isUpcoming }
@@ -272,12 +279,14 @@ struct DemoDay: Identifiable {
         .init(id: 6, label: "S", mark: .upcoming)
     ]
 
-    /// This week, Monday first. Real accounts have no visits until check-ins reach the server.
+    /// This week, Monday first.
     static var week: [DemoDay] {
         guard DemoChallenge.live != nil else { return sampleWeek }
         let today = todayIndex
+        let visited = Set(DemoChallenge.all.flatMap(\.myWeekdays))
         return sampleWeek.map {
-            .init(id: $0.id, label: $0.label, mark: $0.id < today ? .rest : $0.id == today ? .today : .upcoming)
+            .init(id: $0.id, label: $0.label, mark: visited.contains($0.id) ? .visited
+                  : $0.id < today ? .rest : $0.id == today ? .today : .upcoming)
         }
     }
 

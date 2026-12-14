@@ -17,10 +17,12 @@ struct RoundView: View {
     @State private var showingNudgeNotice = false
     @State private var showingVerdict = false
     @State private var showingInvite = false
+    @EnvironmentObject private var account: Account
     @AppStorage("gym_swift_demo_name") private var myName = ""
 
     private var challenge: DemoChallenge {
-        (DemoChallenge.all + DemoChallenge.upcoming).first { $0.id == selectedID } ?? .madrid
+        let mine = DemoChallenge.all + DemoChallenge.upcoming
+        return mine.first { $0.id == selectedID } ?? mine.first ?? .madrid
     }
 
     private var eyebrow: String {
@@ -81,6 +83,7 @@ struct RoundView: View {
                     .padding(.top, 12)
                     .padding(.bottom, 24)
                 }
+                .refreshable { await account.refresh() }
             }
             .navigationDestination(for: String.self) { id in
                 if let challenge = DemoChallenge.all.first(where: { $0.id == id }) {
@@ -158,7 +161,7 @@ struct RoundView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(DemoChallenge.all + DemoChallenge.upcoming) { item in
-                    let selected = item.id == selectedID
+                    let selected = item.id == challenge.id
                     Button {
                         selectedID = item.id
                     } label: {
@@ -291,7 +294,8 @@ struct ChallengeChat: View {
             ForEach(challenge.chat) { item in
                 switch item.kind {
                 case let .checkIn(person, visit, caption, reactions):
-                    checkInPost(person: person, visit: visit, caption: caption, reactions: reactions, time: item.time)
+                    checkInPost(person: person, visit: visit, caption: caption, reactions: reactions, time: item.time,
+                                photo: item.photo, avatarPath: item.avatarPath)
                 case let .message(person, text):
                     message(person: person, text: text, time: item.time)
                 case let .system(text, symbol, alert):
@@ -308,10 +312,11 @@ struct ChallengeChat: View {
     }
 
     private func checkInPost(person: String, visit: String, caption: String,
-                             reactions: [DemoReaction], time: String) -> some View {
+                             reactions: [DemoReaction], time: String,
+                             photo: PhotoRef?, avatarPath: String?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                PersonAvatar(name: person, size: 36)
+                PersonAvatar(name: person, size: 36, photoPath: avatarPath)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(person) checked in · \(visit)")
                         .font(.subheadline.weight(.semibold))
@@ -331,14 +336,20 @@ struct ChallengeChat: View {
                         .font(.system(size: 54))
                         .foregroundStyle(.white.opacity(0.18))
                 }
+                .overlay {
+                    if let photo { RemotePhoto(ref: photo) { Color.clear } }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay(alignment: .bottomLeading) {
                     PhotoStamp(text: time).padding(10)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Check-in photo from \(person), \(time)")
-            Text(caption)
-                .font(.subheadline)
-                .foregroundStyle(GymPalette.ink)
+            if !caption.isEmpty {
+                Text(caption)
+                    .font(.subheadline)
+                    .foregroundStyle(GymPalette.ink)
+            }
             HStack(spacing: 8) {
                 ForEach(reactions) { reaction in
                     Button {
@@ -502,7 +513,7 @@ private struct RaceLane: View {
                 if member.isMe {
                     MyAvatar(name: member.name, size: 34)
                 } else {
-                    PersonAvatar(name: member.name, size: 34)
+                    PersonAvatar(name: member.name, size: 34, photoPath: member.avatarPath)
                 }
             }
                 .overlay(Circle().strokeBorder(GymPalette.surface, lineWidth: 2.5))
@@ -1206,7 +1217,7 @@ private struct StartingLine: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 CrewLobby(me: me,
-                          others: challenge.members.filter { !$0.isMe }.map(\.name),
+                          others: challenge.members.filter { !$0.isMe },
                           openSeats: challenge.openSeats)
                 GlassAction(title: "Invite friends", symbol: "person.badge.plus", action: invite)
             }

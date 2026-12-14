@@ -264,6 +264,38 @@ final class OnboardingUITests: XCTestCase {
         tap(app.buttons["Go to my challenge"], until: app.buttons["Invite friends"])
     }
 
+    func testRealCheckInCountsOnceAndShowsInTheChat() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-fake-backend", "-fake-running"]
+        app.launch()
+        let shutter = app.buttons["Take photo"]
+        tap(app.buttons["Check in"].firstMatch, until: shutter)
+        let confirm = app.buttons["confirm-check-in"]
+        tap(shutter, until: confirm)
+        let done = app.buttons["Done"]
+        tap(confirm, until: done)
+        XCTAssertTrue(app.staticTexts["Checked in."].exists)
+        XCTAssertFalse(app.staticTexts["PREVIEW · NOTHING WAS COUNTED"].exists)
+
+        let post = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dani checked in · 1/4'")).firstMatch
+        let latest = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dani' AND label CONTAINS '1/4'")).firstMatch
+        tap(done, until: latest)
+
+        // One visit a day: the second time there is no camera.
+        let gotIt = app.buttons["Got it"]
+        tap(app.buttons["Check in"].firstMatch, until: gotIt)
+        XCTAssertTrue(app.staticTexts["You're done for today."].exists)
+        XCTAssertFalse(shutter.exists)
+        gotIt.tap()
+        XCTAssertTrue(gotIt.waitForNonExistence(timeout: 10))
+
+        tap(app.tabBars.buttons.element(boundBy: 1), until: app.buttons["Chat"])
+        tap(app.buttons["Chat"], until: post)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// Taps, and taps again only if the screen didn't move on: a tap that lands while an
     /// animation or the keyboard is finishing gets lost.
     private func tap(_ element: XCUIElement, until next: XCUIElement, line: UInt = #line) {

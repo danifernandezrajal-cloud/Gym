@@ -246,26 +246,49 @@ struct PersonAvatar: View {
     let name: String
     var size: CGFloat = 42
     var isMe = false
+    /// Where their photo is, when they have one.
+    var photoPath: String?
 
     var body: some View {
+        Group {
+            if let photoPath {
+                RemotePhoto(ref: .init(bucket: .avatars, path: photoPath)) { initial }
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else {
+                initial
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+    }
+
+    private var initial: some View {
         Text(String(name.prefix(1)).uppercased())
             .font(.system(size: size * 0.38, weight: .bold))
             .foregroundStyle(isMe ? GymPalette.background : GymPalette.ink)
             .frame(width: size, height: size)
             .background(isMe ? GymPalette.ink : GymPalette.tint(for: name), in: Circle())
-            .accessibilityLabel(name)
     }
 }
 
-/// The signed-in person's profile photo. Until accounts exist it is stored only on this iPhone
-/// (Application Support), resized, and never uploaded.
+/// The signed-in person's profile photo on this iPhone (Application Support), resized.
+/// `Account` keeps it in step with the server.
 enum ProfilePhoto {
     static let versionKey = "gym_swift_profile_photo_version"
+    static let needsUploadKey = "gym_swift_profile_photo_needs_upload"
     private static var cache: (version: Int, image: UIImage?)?
 
     private static var url: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("profile-photo.jpg")
+    }
+
+    static var version: Int { UserDefaults.standard.integer(forKey: versionKey) }
+    static var current: UIImage? { image(version: version) }
+    static var needsUpload: Bool {
+        get { UserDefaults.standard.bool(forKey: needsUploadKey) }
+        set { UserDefaults.standard.set(newValue, forKey: needsUploadKey) }
     }
 
     static func image(version: Int) -> UIImage? {
@@ -288,11 +311,13 @@ enum ProfilePhoto {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
         try data.write(to: url, options: .atomic)
+        needsUpload = true
         bumpVersion()
     }
 
     static func remove() {
         try? FileManager.default.removeItem(at: url)
+        needsUpload = false
         bumpVersion()
     }
 
@@ -326,6 +351,7 @@ struct MyAvatar: View {
 struct ProfilePhotoPicker: View {
     let name: String
     var size: CGFloat = 96
+    @EnvironmentObject private var account: Account
     @State private var selection: PhotosPickerItem?
     @State private var failed = false
     @State private var showingLibrary = false
@@ -369,6 +395,7 @@ struct ProfilePhotoPicker: View {
                 do {
                     try ProfilePhoto.save(image)
                     failed = false
+                    Task { await account.syncProfilePhoto() }
                 } catch {
                     failed = true
                 }
@@ -393,6 +420,7 @@ struct ProfilePhotoPicker: View {
                     return
                 }
                 try ProfilePhoto.save(image)
+                Task { await account.syncProfilePhoto() }
             } catch {
                 failed = true
             }

@@ -11,11 +11,14 @@ final class Account: ObservableObject {
     @Published private(set) var name = ""
     /// True once the person is done with onboarding: they have a name and a challenge.
     @Published private(set) var isInside = false
-    /// Changes when the challenges on screen are out of date.
-    @Published private(set) var revision = 0
+    /// Running and upcoming challenges. The screens read them through `DemoChallenge`.
+    @Published private var shown: [DemoChallenge] = [] {
+        didSet { DemoChallenge.live = shown }
+    }
 
     private let backend: Backend?
-    private var shown: [DemoChallenge] = []
+    private let photos = NSCache<NSString, UIImage>()
+    private var avatarPath: String?
 
     var isLive: Bool { backend != nil }
     var hasChallenges: Bool { !shown.isEmpty }
@@ -101,6 +104,41 @@ final class Account: ObservableObject {
 
     func enter() { isInside = true }
 
+    /// Counts today's visit. Once the server has it, a failed reload doesn't make it fail.
+    func checkIn(id: UUID, photo: UIImage, caption: String) async throws {
+        guard let backend, let data = photo.jpeg(maxPixels: 1600) else { throw CocoaError(.fileReadCorruptFile) }
+        try await backend.checkIn(id: id, photo: data, caption: caption)
+        try? await load()
+    }
+
+    func photo(_ ref: PhotoRef) async -> UIImage? {
+        let key = "\(ref.bucket.rawValue)/\(ref.path)" as NSString
+        if let image = photos.object(forKey: key) { return image }
+        guard let data = try? await backend?.photo(ref), let image = UIImage(data: data) else { return nil }
+        photos.setObject(image, forKey: key)
+        return image
+    }
+
+    /// Keeps the profile photo the same here and on the server. A new one that couldn't be
+    /// sent is sent the next time the app opens.
+    func syncProfilePhoto() async {
+        guard let backend, let me = backend.currentUserID else { return }
+        if let local = ProfilePhoto.current {
+            guard avatarPath == nil || ProfilePhoto.needsUpload, let data = local.jpeg(maxPixels: 640) else { return }
+            let version = ProfilePhoto.version
+            guard let path = try? await backend.setAvatar(data), backend.currentUserID == me else { return }
+            avatarPath = path
+            // Unless another one was chosen meanwhile.
+            if version == ProfilePhoto.version { ProfilePhoto.needsUpload = false }
+        } else if let avatarPath {
+            let image = await photo(.init(bucket: .avatars, path: avatarPath))
+            if let image, backend.currentUserID == me, ProfilePhoto.current == nil {
+                try? ProfilePhoto.save(image)
+                ProfilePhoto.needsUpload = false
+            }
+        }
+    }
+
     func signOut() async {
         try? await backend?.signOut()
         clear()
@@ -113,15 +151,13 @@ final class Account: ObservableObject {
 
     private func load() async throws {
         guard let backend, let me = backend.currentUserID else { return }
-        async let loadedName = backend.displayName()
+        async let loadedProfile = backend.profile()
         async let loaded = backend.challenges()
-        keepName(try await loadedName)
-        let challenges = try await loaded.compactMap { DemoChallenge(server: $0, me: me) }
-        if challenges != shown {
-            shown = challenges
-            DemoChallenge.live = challenges
-            revision += 1
-        }
+        let (profile, challenges) = try await (loadedProfile, loaded)
+        avatarPath = profile.avatarPath
+        keepName(profile.displayName)
+        shown = challenges.compactMap { DemoChallenge(server: $0, me: me) }
+        Task { await syncProfilePhoto() }
     }
 
     private func keepName(_ newName: String) {
@@ -135,7 +171,8 @@ final class Account: ObservableObject {
         hasSavedName = false
         shown = []
         created = nil
-        DemoChallenge.live = []
+        avatarPath = nil
+        photos.removeAllObjects()
         isInside = false
         phase = .signedOut
     }
@@ -154,36 +191,74 @@ extension DemoChallenge {
               let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: start).day
         else { return nil }
 
+        let currentWeek = server.status == .active ? min(max(-days, 0) / 7 + 1, server.durationWeeks) : 0
+        let today = calendar.dateComponents([.year, .month, .day], from: now)
+        let todayText = String(format: "%04d-%02d-%02d", today.year ?? 0, today.month ?? 0, today.day ?? 0)
+
         let members = server.members.sorted { $0.acceptedRulesAt < $1.acceptedRulesAt }
         let people = members.enumerated().map { index, member in
-            DemoMember(
+            let history = (0..<currentWeek).map { week in member.visits.filter { $0.week == week + 1 }.count }
+            return DemoMember(
                 id: member.userID == me ? Self.meID : member.userID?.uuidString ?? "former-\(index)",
                 name: member.userID == nil ? "Former member"
                     : member.profile.flatMap { $0.displayName.isEmpty ? nil : $0.displayName } ?? "New member",
-                weekCount: 0, verifiedTotal: 0)
+                weekCount: history.last ?? 0,
+                // Extra visits don't carry over to another week.
+                verifiedTotal: history.reduce(0) { $0 + min($1, server.weeklyTarget) },
+                history: history,
+                wentToday: member.visits.contains { $0.day == todayText },
+                avatarPath: member.profile?.avatarPath)
         }
+
+        var dated: [(date: Date, item: DemoChatItem)] = []
+        var posts: [(date: Date, post: DemoPost)] = []
+        for (member, person) in zip(members, people) {
+            dated.append((member.acceptedRulesAt, DemoChatItem(
+                id: person.id, time: Self.time(member.acceptedRulesAt),
+                kind: .system(text: person.isMe ? "You're in" : "\(person.name) is in", symbol: "person.badge.plus", alert: false))))
+            guard let userID = member.userID else { continue }
+            for visit in member.visits {
+                guard let checkIn = visit.checkIn else { continue }
+                let nth = member.visits.filter { $0.week == visit.week && $0.day <= visit.day }.count
+                let photo = PhotoRef(bucket: .checkIns, path: "\(userID.uuidString)/\(checkIn.id.uuidString).jpg".lowercased())
+                let time = Self.time(checkIn.checkedInAt)
+                let label = "\(nth)/\(server.weeklyTarget)"
+                dated.append((checkIn.checkedInAt, DemoChatItem(
+                    id: checkIn.id.uuidString, time: time,
+                    kind: .checkIn(person: person.name, visit: label, caption: checkIn.caption ?? "", reactions: []),
+                    photo: photo, avatarPath: person.avatarPath)))
+                posts.append((checkIn.checkedInAt, DemoPost(
+                    id: checkIn.id.uuidString, person: person.name, visit: label, time: time, reactions: "",
+                    caption: checkIn.caption ?? "", photo: photo)))
+            }
+        }
+        dated.sort { $0.date < $1.date }
+        posts.sort { $0.date > $1.date }
+
         self.init(
             id: server.id.uuidString, name: server.name,
-            currentWeek: server.status == .active ? min(max(-days, 0) / 7 + 1, server.durationWeeks) : 0,
+            currentWeek: currentWeek,
             durationWeeks: server.durationWeeks, weeklyTarget: server.weeklyTarget, stake: server.stake,
-            members: people, posts: [],
-            chat: zip(members, people).map { member, person in
-                DemoChatItem(id: person.id,
-                             time: member.acceptedRulesAt.formatted(.dateTime.weekday().hour().minute()),
-                             kind: .system(text: person.isMe ? "You're in" : "\(person.name) is in",
-                                           symbol: "person.badge.plus", alert: false))
-            },
+            members: people, posts: posts.prefix(1).map(\.post),
+            // Enough to catch up without loading every photo of a long round.
+            chat: dated.suffix(30).map(\.item),
             startsIn: server.status == .upcoming ? max(days, 1) : 0,
             openSeats: min(3, max(0, 8 - people.count)),
-            code: server.code)
+            code: server.code,
+            myWeekdays: Set(members.first { $0.userID == me }?.visits.filter { $0.week == currentWeek }
+                .compactMap { visit in
+                    let parts = visit.day.split(separator: "-").compactMap { Int($0) }
+                    guard parts.count == 3,
+                          let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+                          let offset = calendar.dateComponents([.day], from: start, to: day).day else { return nil }
+                    return offset % 7
+                } ?? []))
     }
-}
 
-extension DemoChallenge: Equatable {
-    /// Compares what the server can change.
-    static func == (a: Self, b: Self) -> Bool {
-        a.id == b.id && a.currentWeek == b.currentWeek && a.startsIn == b.startsIn
-            && a.members.map(\.id) == b.members.map(\.id) && a.members.map(\.name) == b.members.map(\.name)
+    private static func time(_ date: Date) -> String {
+        date.formatted(Calendar.current.isDateInToday(date)
+            ? .dateTime.hour().minute()
+            : .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
     }
 }
 

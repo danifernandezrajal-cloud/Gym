@@ -8,7 +8,8 @@ struct HomeView: View {
     let name: String
     let checkIn: () -> Void
     let openChat: () -> Void
-    private let challenges = DemoChallenge.all
+    @EnvironmentObject private var account: Account
+    private var challenges: [DemoChallenge] { DemoChallenge.all }
 
     private var urgent: DemoChallenge? { GymRules.mostUrgent(challenges) }
     private var visitsThisWeek: Int { DemoDay.week.filter { $0.mark == .visited }.count }
@@ -40,6 +41,7 @@ struct HomeView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 24)
             }
+            .refreshable { await account.refresh() }
         }
         .checkInInset(checkIn)
         .sheet(item: $invitingTo) { challenge in
@@ -69,7 +71,7 @@ struct HomeView: View {
         }
         .accessibilityElement(children: .combine)
 
-        CrewLobby(me: name, others: challenge.members.filter { !$0.isMe }.map(\.name), openSeats: challenge.openSeats)
+        CrewLobby(me: name, others: challenge.members.filter { !$0.isMe }, openSeats: challenge.openSeats)
         PrimaryAction(title: "Invite friends", symbol: "person.badge.plus") { invitingTo = challenge }
 
         challengeList
@@ -222,7 +224,7 @@ struct HomeView: View {
                 HStack(spacing: 14) {
                     ForEach(friends) { friend in
                         VStack(spacing: 6) {
-                            PersonAvatar(name: friend.name, size: 46)
+                            PersonAvatar(name: friend.name, size: 46, photoPath: friend.avatarPath)
                                 .opacity(friend.wentToday ? 1 : 0.5)
                                 .padding(3)
                                 .overlay {
@@ -263,11 +265,18 @@ struct HomeView: View {
                                 Image(systemName: "dumbbell.fill")
                                     .foregroundStyle(.white.opacity(0.22))
                             }
+                            .overlay {
+                                if let photo = post.photo {
+                                    RemotePhoto(ref: photo) { Color.clear }
+                                        .frame(width: 64, height: 64)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                                }
+                            }
                         VStack(alignment: .leading, spacing: 3) {
                             Text("\(post.person) checked in · \(post.visit)")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GymPalette.ink)
-                            Text("\(post.time) · \(post.caption)")
+                            Text(post.caption.isEmpty ? post.time : "\(post.time) · \(post.caption)")
                                 .font(.caption)
                                 .foregroundStyle(GymPalette.muted)
                                 .lineLimit(2)
@@ -287,7 +296,7 @@ struct HomeView: View {
 
 /// Check-in, camera only: one photo taken on the spot, with the rear camera or a selfie, flipped
 /// like the iPhone camera. Library photos never count as a check-in.
-/// Saving and sharing need the backend, so the final step says so and offers a clear preview.
+/// With example data nothing is saved, so the final step says so and offers a clear preview.
 struct CheckInSheet: View {
     private enum Phase { case camera, review, result }
 
@@ -300,14 +309,27 @@ struct CheckInSheet: View {
     @State private var caption = ""
     @State private var flash = false
     @State private var showingNotice = false
+    @EnvironmentObject private var account: Account
+    /// Belongs to the photo: sending the same one again can't count twice.
+    @State private var checkInID = UUID()
+    @State private var outcome: [CheckInOutcome] = []
+    @State private var sending = false
+    @State private var problem: String?
 
-    private let challenges = DemoChallenge.all
+    private var challenges: [DemoChallenge] { DemoChallenge.all }
+    /// Where a visit still counts today. Example data always has room for one more.
+    private var open: [DemoChallenge] {
+        account.isLive ? challenges.filter { $0.me?.wentToday == false } : challenges
+    }
 
     var body: some View {
         ZStack {
             if challenges.isEmpty {
                 GymBackground()
                 notStartedYet
+            } else if phase == .camera, open.isEmpty {
+                GymBackground()
+                doneForToday
             } else {
             switch phase {
             case .camera:
@@ -317,13 +339,14 @@ struct CheckInSheet: View {
                 review
             case .result:
                 GymBackground()
-                CheckInResult(outcome: GymRules.checkInOutcome(challenges)) { dismiss() }
+                CheckInResult(outcome: account.isLive ? outcome : GymRules.checkInOutcome(challenges),
+                              isPreview: !account.isLive) { dismiss() }
                     .transition(.opacity)
             }
             }
         }
         .animation(.smooth(duration: 0.3), value: phase)
-        .onAppear { if !challenges.isEmpty { camera.start() } }
+        .onAppear { if !open.isEmpty { camera.start() } }
         .onDisappear { camera.stop() }
         .alert("Check-in isn't available yet", isPresented: $showingNotice) {
             Button("See what happens next") { phase = .result }
@@ -331,6 +354,53 @@ struct CheckInSheet: View {
         } message: {
             Text("Your photo wasn't saved or shared, and no visit was counted.")
         }
+        .alert("Your check-in wasn't counted", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
+    }
+
+    private func send() {
+        guard account.isLive else {
+            showingNotice = true
+            return
+        }
+        guard let photo else { return }
+        let expected = GymRules.checkInOutcome(open)
+        sending = true
+        Task {
+            do {
+                try await account.checkIn(id: checkInID, photo: photo, caption: caption)
+                outcome = expected
+                phase = .result
+            } catch {
+                problem = BackendMessage.text(for: error)
+            }
+            sending = false
+        }
+    }
+
+    private var doneForToday: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Spacer()
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 34, weight: .semibold))
+                .foregroundStyle(GymPalette.accent)
+            Text("You're done for today.")
+                .font(BrandType.display(32))
+                .tracking(-0.8)
+                .foregroundStyle(GymPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Today's visit is already counted. One a day counts, so come back tomorrow.")
+                .font(.body)
+                .foregroundStyle(GymPalette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            PrimaryAction(title: "Got it", symbol: nil) { dismiss() }
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 20)
     }
 
     /// No challenge has started, so a check-in wouldn't count anywhere yet.
@@ -514,6 +584,7 @@ struct CheckInSheet: View {
 
     private func finishCapture(_ image: UIImage) {
         photo = image
+        checkInID = UUID()
         takenAt = .now
         camera.stop()
         phase = .review
@@ -560,12 +631,13 @@ struct CheckInSheet: View {
                     .font(.footnote)
                     .foregroundStyle(GymPalette.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                PrimaryAction(title: "Check in", symbol: "checkmark") {
+                PrimaryAction(title: sending ? "Sending…" : "Check in", symbol: "checkmark", enabled: !sending) {
                     captionFocused = false
-                    showingNotice = true
+                    send()
                 }
                 .accessibilityIdentifier("confirm-check-in")
             }
+            .disabled(sending)
             .padding(.horizontal, 22)
             .padding(.vertical, 20)
         }
@@ -574,7 +646,7 @@ struct CheckInSheet: View {
 }
 
 /// The check-in as friends will see it, with its time stamp.
-/// Once check-ins are live the stamp comes from the server, not the phone.
+/// The stamp friends see in the chat comes from the server, not the phone.
 private struct CheckInPhoto: View {
     let image: UIImage
     let takenAt: Date
@@ -595,10 +667,11 @@ private struct CheckInPhoto: View {
     }
 }
 
-/// What a check-in will feel like once it is live: each challenge's week moving on, who else
-/// went today and where the photo goes. Marked as a preview because nothing was counted.
+/// After a check-in: each challenge's week moving on, who else went today and where the photo
+/// goes. With example data it is marked as a preview, because nothing was counted.
 private struct CheckInResult: View {
     let outcome: [CheckInOutcome]
+    let isPreview: Bool
     let done: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
@@ -608,12 +681,14 @@ private struct CheckInResult: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text("PREVIEW · NOTHING WAS COUNTED")
-                    .font(.caption2.weight(.bold))
-                    .tracking(1.2)
-                    .foregroundStyle(GymPalette.muted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
+                if isPreview {
+                    Text("PREVIEW · NOTHING WAS COUNTED")
+                        .font(.caption2.weight(.bold))
+                        .tracking(1.2)
+                        .foregroundStyle(GymPalette.muted)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
+                }
 
                 ZStack {
                     Circle()
@@ -676,7 +751,7 @@ private struct CheckInResult: View {
                     HStack(spacing: 12) {
                         HStack(spacing: -10) {
                             ForEach(friendsToday) { friend in
-                                PersonAvatar(name: friend.name, size: 36)
+                                PersonAvatar(name: friend.name, size: 36, photoPath: friend.avatarPath)
                                     .overlay(Circle().strokeBorder(GymPalette.background, lineWidth: 2.5))
                             }
                         }
@@ -688,7 +763,7 @@ private struct CheckInResult: View {
                     .accessibilityElement(children: .combine)
                 }
 
-                Label("Your photo goes to \(outcome.count) chats", systemImage: "bubble.left.and.bubble.right")
+                Label(outcome.count == 1 ? "Your photo goes to 1 chat" : "Your photo goes to \(outcome.count) chats", systemImage: "bubble.left.and.bubble.right")
                     .font(.subheadline)
                     .foregroundStyle(GymPalette.muted)
 

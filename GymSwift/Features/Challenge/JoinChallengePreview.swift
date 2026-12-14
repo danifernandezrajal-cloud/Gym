@@ -166,7 +166,7 @@ private struct InviteStakeLabel: LabelStyle {
 /// Who is in so far, with open seats for the friends still to join.
 struct CrewLobby: View {
     let me: String
-    let others: [String]
+    let others: [DemoMember]
     let openSeats: Int
 
     var body: some View {
@@ -174,8 +174,8 @@ struct CrewLobby: View {
             SectionHeader(title: "Who's in", detail: others.isEmpty ? "Starts when a friend joins" : "\(others.count + 1) in")
             HStack(alignment: .top, spacing: 14) {
                 seat(name: "You") { MyAvatar(name: me, size: 50) }
-                ForEach(Array(others.prefix(4).enumerated()), id: \.offset) { _, name in
-                    seat(name: name) { PersonAvatar(name: name, size: 50) }
+                ForEach(Array(others.prefix(4).enumerated()), id: \.offset) { _, person in
+                    seat(name: person.name) { PersonAvatar(name: person.name, size: 50, photoPath: person.avatarPath) }
                 }
                 ForEach(0..<openSeats, id: \.self) { _ in
                     seat(name: "Waiting", muted: true) {
@@ -189,7 +189,7 @@ struct CrewLobby: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(others.isEmpty
                 ? "Only you so far. Waiting for friends to join."
-                : "You, \(others.joined(separator: ", ")) are in.")
+                : "You, \(others.map(\.name).joined(separator: ", ")) are in.")
         }
     }
 
@@ -239,7 +239,7 @@ struct InviteSheet: View {
                                    weeklyTarget: challenge.weeklyTarget, weeks: challenge.durationWeeks,
                                    stake: challenge.stake, code: challenge.code)
                         CrewLobby(me: me,
-                                  others: challenge.members.filter { !$0.isMe }.map(\.name),
+                                  others: challenge.members.filter { !$0.isMe },
                                   openSeats: 0)
                     }
                 }

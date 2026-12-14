@@ -7,7 +7,7 @@ protocol Backend {
     var currentUserID: UUID? { get }
     func signInWithApple(idToken: String, nonce: String) async throws
     func signOut() async throws
-    func displayName() async throws -> String
+    func profile() async throws -> ServerProfile
     func setDisplayName(_ name: String) async throws
     func challenges() async throws -> [ServerChallenge]
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws
@@ -15,21 +15,44 @@ protocol Backend {
     func previewInvite(code: String) async throws -> InvitePreview?
     /// False when the code doesn't exist.
     func joinChallenge(code: String) async throws -> Bool
+    /// Safe to repeat with the same id: it counts once.
+    func checkIn(id: UUID, photo: Data, caption: String) async throws
+    /// Replaces the profile photo and returns where it is.
+    func setAvatar(_ photo: Data) async throws -> String
+    func photo(_ ref: PhotoRef) async throws -> Data
     func deleteAccount() async throws
+}
+
+struct ServerProfile: Decodable, Equatable {
+    var displayName: String
+    var avatarPath: String?
+    enum CodingKeys: String, CodingKey { case displayName = "display_name", avatarPath = "avatar_path" }
 }
 
 struct ServerChallenge: Decodable, Equatable {
     struct Member: Decodable, Equatable {
-        struct Profile: Decodable, Equatable {
-            let displayName: String
-            enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+        struct Visit: Decodable, Equatable {
+            struct CheckIn: Decodable, Equatable {
+                let id: UUID
+                let checkedInAt: Date
+                let caption: String?
+                enum CodingKeys: String, CodingKey { case id, caption, checkedInAt = "checked_in_at" }
+            }
+            /// Local day in the challenge's timezone, "yyyy-MM-dd".
+            let day: String
+            let week: Int
+            /// Nil once the person deleted their account.
+            let checkIn: CheckIn?
+            enum CodingKeys: String, CodingKey { case day, week, checkIn = "check_ins" }
         }
         /// Nil once the person deleted their account.
         let userID: UUID?
         let acceptedRulesAt: Date
-        let profile: Profile?
+        let profile: ServerProfile?
+        var visits: [Visit]
         enum CodingKeys: String, CodingKey {
             case userID = "user_id", acceptedRulesAt = "accepted_rules_at", profile = "profiles"
+            case visits = "challenge_visits"
         }
     }
 
@@ -48,7 +71,7 @@ struct ServerChallenge: Decodable, Equatable {
     let startsOn: String
     let code: String
     let status: Status
-    let members: [Member]
+    var members: [Member]
 
     enum CodingKeys: String, CodingKey {
         case id, name, stake, timezone, code
@@ -58,7 +81,8 @@ struct ServerChallenge: Decodable, Equatable {
 
     static let columns = """
         id,name,weekly_target,duration_weeks,stake,timezone,starts_on,code,challenge_status,\
-        challenge_members(user_id,accepted_rules_at,profiles(display_name))
+        challenge_members(user_id,accepted_rules_at,profiles(display_name,avatar_path),\
+        challenge_visits(day,week,check_ins(id,checked_in_at,caption)))
         """
 }
 
@@ -96,6 +120,8 @@ enum BackendMessage {
         case "too_many_attempts": "Too many codes tried. Wait 15 minutes and try again."
         case "challenge_cancelled": "This challenge was cancelled. Ask your friend for a new one."
         case "challenge_already_started": "This challenge has already started, so nobody else can join."
+        case "already_checked_in_today": "You already checked in today. One visit a day counts."
+        case "no_active_challenge": "None of your challenges is running right now, so this visit can't count."
         case "challenge_full": "This challenge is full: 8 people are already in."
         default: "Something went wrong. Check your connection and try again."
         }
@@ -130,11 +156,9 @@ struct SupabaseBackend: Backend {
         try await client.auth.signOut(scope: .local)
     }
 
-    func displayName() async throws -> String {
-        struct Row: Decodable { let display_name: String }
-        let row: Row = try await client.from("profiles").select("display_name")
+    func profile() async throws -> ServerProfile {
+        try await client.from("profiles").select("display_name,avatar_path")
             .eq("id", value: userID()).single().execute().value
-        return row.display_name
     }
 
     func setDisplayName(_ name: String) async throws {
@@ -169,7 +193,59 @@ struct SupabaseBackend: Backend {
         return id != nil
     }
 
+    func checkIn(id: UUID, photo: Data, caption: String) async throws {
+        var uploadError: Error?
+        do {
+            try await upload(photo, to: .init(bucket: .checkIns, path: "\(folder())/\(id.uuidString.lowercased()).jpg"))
+        } catch {
+            // On a retry the photo may be there already. The server knows: it answers photo_missing.
+            uploadError = error
+        }
+        do {
+            try await client.rpc("check_in", params: ["p_id": id.uuidString, "p_caption": caption]).execute()
+        } catch let error as PostgrestError where error.message == "photo_missing" {
+            throw uploadError ?? error
+        }
+    }
+
+    func setAvatar(_ photo: Data) async throws -> String {
+        // A new name each time, so nobody keeps seeing the old photo.
+        let name = "\(UUID().uuidString.lowercased()).jpg"
+        let path = "\(try folder())/\(name)"
+        try await upload(photo, to: .init(bucket: .avatars, path: path))
+        try await client.from("profiles").update(["avatar_path": path])
+            .eq("id", value: userID()).select("id").single().execute()
+        try? await removePhotos(in: .avatars, except: name)
+        return path
+    }
+
+    func photo(_ ref: PhotoRef) async throws -> Data {
+        try await client.storage.from(ref.bucket.rawValue).download(path: ref.path)
+    }
+
+    private func upload(_ data: Data, to ref: PhotoRef) async throws {
+        try await client.storage.from(ref.bucket.rawValue)
+            .upload(ref.path, data: data, options: FileOptions(contentType: "image/jpeg"))
+    }
+
+    private func removePhotos(in bucket: PhotoRef.Bucket, except kept: String? = nil) async throws {
+        let files = client.storage.from(bucket.rawValue)
+        let folder = try folder()
+        while true {
+            let names = try await files.list(path: folder, options: SearchOptions(limit: 100))
+                .map(\.name).filter { $0 != kept }
+            if names.isEmpty { return }
+            let removed = try await files.remove(paths: names.map { "\(folder)/\($0)" })
+            if removed.isEmpty { throw URLError(.cannotRemoveFile) }
+        }
+    }
+
+    /// Postgres writes ids in lowercase and the access rules compare them as text.
+    private func folder() throws -> String { try userID().uuidString.lowercased() }
+
     func deleteAccount() async throws {
+        try await removePhotos(in: .checkIns)
+        try await removePhotos(in: .avatars)
         try await client.rpc("delete_account").execute()
         // The account is gone, so the server may refuse this; the session on the iPhone goes anyway.
         try? await client.auth.signOut(scope: .local)

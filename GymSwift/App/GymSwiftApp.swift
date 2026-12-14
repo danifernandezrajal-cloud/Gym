@@ -58,7 +58,6 @@ struct GymSwiftApp: App {
             case .signedOut, .signedIn:
                 if account.isInside {
                     MainTabs(name: account.name) { Task { await account.signOut() } }
-                        .id(account.revision)
                 } else {
                     OnboardingFlow(demoName: $demoName)
                 }

@@ -28,15 +28,16 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | App: cuenta, crear reto, invitar, unirse y borrar cuenta | Hecho. Crear un reto, probado en un iPhone real; unirse desde otro teléfono, sin probar |
 | Entrar con Apple | Funciona, probado en un iPhone real |
 | Entrar con Google | Sin empezar; el botón solo sale con datos de ejemplo |
-| Check-in, chat, resultados y avisos reales | Sin empezar |
+| Check-in con foto (fase 2) y foto de perfil compartida | Hecho; base de datos y app probadas por separado. Falta probarlo en un iPhone real |
+| Mensajes, reacciones, resultados y avisos reales | Sin empezar |
 
 ## Siguiente paso
 
 Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los métodos de
-acceso de Supabase. Después empezar la fase 2, el check-in con foto: conviene tenerla antes del lunes 21 de
-diciembre de 2026, cuando empieza el primer reto real.
+acceso de Supabase. El lunes 21 de diciembre de 2026 empieza el primer reto real: ese día, hacer el primer
+check-in de verdad y comprobar que el amigo ve la foto. Hasta entonces la app no deja hacer check-in.
 
-Después, por orden: check-in con foto, chat y reacciones, resultados y revancha, avisos.
+Después, por orden: chat y reacciones, resultados y revancha, avisos.
 
 ## Decisiones tomadas
 
@@ -45,7 +46,8 @@ Después, por orden: check-in con foto, chat y reacciones, resultados y revancha
 - Unirse es aceptar las reglas. Nadie entra, sale ni cancela una vez empezado.
 - Hay que iniciar sesión para ver una invitación: en la app se entra con Apple y luego se mete el código.
 - Los comodines y el mínimo del 90% no se muestran en los retos reales: el servidor aún no los tiene.
-- Una visita cuenta en todos los retos de la persona.
+- Una visita cuenta en todos los retos de la persona, como mucho una al día. La foto no se puede cambiar después.
+- Las visitas de más no pasan a otra semana.
 - El servidor calcula horas, recuentos y ganadores; la app nunca.
 - Al borrar una cuenta, los amigos conservan los retos ya empezados y esa persona queda como anónima.
 
@@ -54,7 +56,6 @@ Después, por orden: check-in con foto, chat y reacciones, resultados y revancha
 - Los tests de interfaz que usan datos de ejemplo fallan a veces: tocan un botón mientras el teclado aún se
   cierra y el toque se pierde. Es cosa del test, no de la app; al repetirlos pasan.
 - Con un reto en marcha, la app aún no deja crear otro ni unirse a otro.
-- La foto de perfil se queda en el iPhone; todavía no se sube.
 - Un reto terminado o que no llegó a empezar desaparece de la app hasta que haya resultados.
 - Antes de publicar en la App Store: al borrar la cuenta hay que revocar también el acceso de Apple.
 

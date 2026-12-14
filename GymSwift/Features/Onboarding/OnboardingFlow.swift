@@ -215,9 +215,7 @@ struct OnboardingFlow: View {
                 .tracking(-1.2)
                 .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(account.isLive
-                 ? "Your friends see your name on the race. Your photo is optional and stays on this iPhone for now."
-                 : "Your friends see your name and photo on the race. The photo is optional.")
+            Text("Your friends see your name and photo on the race. The photo is optional.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
             ProfilePhotoPicker(name: validName.isEmpty ? "?" : validName, size: 96)

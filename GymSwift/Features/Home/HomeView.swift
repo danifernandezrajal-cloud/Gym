@@ -6,6 +6,7 @@ import PhotosUI
 struct HomeView: View {
     let name: String
     let checkIn: () -> Void
+    let openChat: () -> Void
     private let challenges = DemoChallenge.all
 
     private var urgent: DemoChallenge? { GymRules.mostUrgent(challenges) }
@@ -164,26 +165,32 @@ struct HomeView: View {
         if let post = DemoChallenge.madrid.posts.first {
             VStack(alignment: .leading, spacing: 10) {
                 SectionHeader(title: "Latest check-in")
-                HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(GymPalette.raised)
-                        .frame(width: 64, height: 64)
-                        .overlay {
-                            Image(systemName: "photo")
+                Button(action: openChat) {
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(GymPalette.raised)
+                            .frame(width: 64, height: 64)
+                            .overlay {
+                                Image(systemName: "photo")
+                                    .foregroundStyle(GymPalette.muted)
+                            }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("\(post.person) checked in · \(post.visit)")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(GymPalette.ink)
+                            Text("\(post.time) · \(post.caption)")
+                                .font(.caption)
                                 .foregroundStyle(GymPalette.muted)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
                         }
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(post.person) checked in · \(post.visit)")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(GymPalette.ink)
-                        Text("\(post.time) · \(post.caption)")
-                            .font(.caption)
+                        Spacer(minLength: 0)
+                        Image(systemName: "bubble.left.and.bubble.right")
                             .foregroundStyle(GymPalette.muted)
-                            .lineLimit(2)
                     }
                 }
-                .accessibilityElement(children: .combine)
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(post.person) checked in, \(post.visit). Open the chat")
             }
         }
     }

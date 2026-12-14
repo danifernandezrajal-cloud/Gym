@@ -11,8 +11,15 @@ private enum ChallengeSection: String, CaseIterable, Identifiable {
 /// "Round": the race of one challenge. Pick a challenge at the top; each friend is a token on
 /// a lane moving towards 100% of the target. The last place is marked as in danger with a
 /// dashed line, so it reads without relying on colour alone.
+enum RoundMode: String, CaseIterable, Identifiable {
+    case race = "Race"
+    case chat = "Chat"
+    var id: String { rawValue }
+}
+
 struct RoundView: View {
     let checkIn: () -> Void
+    @Binding var mode: RoundMode
     @State private var selectedID = DemoChallenge.all.first?.id ?? ""
     @State private var showingNudgeNotice = false
 
@@ -30,27 +37,23 @@ struct RoundView: View {
                             Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GymPalette.muted)
-                            Text("The race")
+                            Text(mode == .race ? "The race" : "The chat")
                                 .font(BrandType.display(36))
                                 .tracking(-1)
                                 .foregroundStyle(GymPalette.ink)
                         }
                         picker
-                        race
-                        weekByWeek
-                        NavigationLink(value: challenge.id) {
-                            HStack {
-                                Text("Rules & history")
-                                    .font(.subheadline.weight(.semibold))
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                            }
-                            .foregroundStyle(GymPalette.ink)
-                            .padding(16)
-                            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 16))
-                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(GymPalette.line))
+                        Picker("View", selection: $mode) {
+                            ForEach(RoundMode.allCases) { Text($0.rawValue).tag($0) }
                         }
-                        .accessibilityLabel("Rules and history for \(challenge.name)")
+                        .pickerStyle(.segmented)
+                        if mode == .chat {
+                            ChallengeChat(challenge: challenge)
+                        } else {
+                            race
+                            weekByWeek
+                            rulesLink
+                        }
                     }
                     .padding(.horizontal, 22)
                     .padding(.top, 12)
@@ -66,11 +69,28 @@ struct RoundView: View {
             .checkInInset(checkIn)
         }
         .sensoryFeedback(.selection, trigger: selectedID)
+        .sensoryFeedback(.selection, trigger: mode)
         .alert("Nudges aren't available yet", isPresented: $showingNudgeNotice) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("No notification was sent.")
         }
+    }
+
+    private var rulesLink: some View {
+        NavigationLink(value: challenge.id) {
+            HStack {
+                Text("Rules & history")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Image(systemName: "chevron.right")
+            }
+            .foregroundStyle(GymPalette.ink)
+            .padding(16)
+            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(GymPalette.line))
+        }
+        .accessibilityLabel("Rules and history for \(challenge.name)")
     }
 
     private var picker: some View {
@@ -187,6 +207,157 @@ struct RoundView: View {
             }
         }
         .font(.caption.weight(.semibold))
+    }
+}
+
+/// A challenge's chat: check-in photos as posts, friends' messages and short game notes.
+/// Posting, reacting and replying need the backend, so they say they are not available yet.
+struct ChallengeChat: View {
+    let challenge: DemoChallenge
+    @State private var draft = ""
+    @State private var showingNotice = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(challenge.chat) { item in
+                switch item.kind {
+                case let .checkIn(person, visit, caption, reactions):
+                    checkInPost(person: person, visit: visit, caption: caption, reactions: reactions, time: item.time)
+                case let .message(person, text):
+                    message(person: person, text: text, time: item.time)
+                case let .system(text, symbol, alert):
+                    systemNote(text: text, symbol: symbol, alert: alert)
+                }
+            }
+            composer
+        }
+        .alert("Chat isn't available yet", isPresented: $showingNotice) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Nothing was posted or sent.")
+        }
+    }
+
+    private func checkInPost(person: String, visit: String, caption: String,
+                             reactions: [DemoReaction], time: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                PersonAvatar(name: person, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(person) checked in · \(visit)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(GymPalette.ink)
+                    Text(time)
+                        .font(.caption)
+                        .foregroundStyle(GymPalette.muted)
+                }
+            }
+            RoundedRectangle(cornerRadius: 16)
+                .fill(GymPalette.raised)
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .overlay {
+                    Image(systemName: "photo")
+                        .font(.system(size: 30))
+                        .foregroundStyle(GymPalette.muted)
+                }
+                .accessibilityLabel("Check-in photo from \(person)")
+            Text(caption)
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.ink)
+            HStack(spacing: 8) {
+                ForEach(reactions) { reaction in
+                    Button {
+                        showingNotice = true
+                    } label: {
+                        Text("\(reaction.emoji) \(reaction.count)")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(GymPalette.ink)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
+                            .background(GymPalette.raised, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(reaction.emoji) \(reaction.count)")
+                }
+                Button {
+                    showingNotice = true
+                } label: {
+                    Image(systemName: "face.smiling")
+                        .foregroundStyle(GymPalette.muted)
+                        .frame(width: 36, height: 36)
+                        .overlay(Circle().strokeBorder(GymPalette.soft))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add a reaction")
+            }
+        }
+        .padding(14)
+        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
+    }
+
+    private func message(person: String, text: String, time: String) -> some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            PersonAvatar(name: person, size: 30)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(person)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(GymPalette.muted)
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundStyle(GymPalette.ink)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(GymPalette.line))
+                Text(time)
+                    .font(.caption2)
+                    .foregroundStyle(GymPalette.muted)
+            }
+            Spacer(minLength: 40)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func systemNote(text: String, symbol: String, alert: Bool) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(alert ? GymPalette.accent : GymPalette.muted)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .overlay(Capsule().strokeBorder(alert ? GymPalette.accent : GymPalette.soft,
+                                            style: StrokeStyle(lineWidth: 1.2, dash: alert ? [4, 3] : [])))
+            .frame(maxWidth: .infinity)
+    }
+
+    private var composer: some View {
+        HStack(spacing: 8) {
+            TextField("Message \(challenge.name)", text: $draft)
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.ink)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(GymPalette.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(GymPalette.line))
+                .submitLabel(.send)
+                .onSubmit { send() }
+            Button(action: send) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(GymPalette.background)
+                    .frame(width: 44, height: 44)
+                    .background(draft.trimmingCharacters(in: .whitespaces).isEmpty ? GymPalette.soft : GymPalette.ink,
+                                in: Circle())
+            }
+            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            .accessibilityLabel("Send message")
+        }
+        .padding(.top, 4)
+    }
+
+    private func send() {
+        guard !draft.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        showingNotice = true
     }
 }
 

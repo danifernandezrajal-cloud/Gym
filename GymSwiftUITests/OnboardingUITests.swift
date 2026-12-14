@@ -79,6 +79,24 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.alerts["Rematch preview only"].waitForExistence(timeout: 5))
     }
 
+    func testLatestCheckInOpensTheChallengeChat() {
+        let app = XCUIApplication()
+        joinSample(in: app)
+
+        let latest = app.buttons["Willy checked in, 4/4. Open the chat"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        latest.tap()
+        XCTAssertTrue(app.staticTexts["The chat"].waitForExistence(timeout: 5))
+        let field = app.textFields["Message Madrid Grind"]
+        app.swipeUp()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Send message"].isEnabled)
+        field.tap()
+        field.typeText("On my way")
+        app.buttons["Send message"].tap()
+        XCTAssertTrue(app.alerts["Chat isn't available yet"].waitForExistence(timeout: 5))
+    }
+
     func testCheckInNeedsAPhotoAndCountsForEveryChallenge() {
         let app = XCUIApplication()
         joinSample(in: app)

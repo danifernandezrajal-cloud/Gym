@@ -47,6 +47,25 @@ struct DemoPost: Identifiable {
     let caption: String
 }
 
+/// One entry in a challenge's chat. Every check-in photo is posted to the chat of each
+/// challenge the person is in; the game itself posts short system notes.
+struct DemoChatItem: Identifiable {
+    enum Kind {
+        case checkIn(person: String, visit: String, caption: String, reactions: [DemoReaction])
+        case message(person: String, text: String)
+        case system(text: String, symbol: String, alert: Bool)
+    }
+    let id: String
+    let time: String
+    let kind: Kind
+}
+
+struct DemoReaction: Identifiable {
+    let emoji: String
+    let count: Int
+    var id: String { emoji }
+}
+
 struct DemoChallenge: Identifiable {
     let id: String
     let name: String
@@ -56,6 +75,7 @@ struct DemoChallenge: Identifiable {
     let stake: String
     let members: [DemoMember]
     let posts: [DemoPost]
+    var chat: [DemoChatItem] = []
 
     /// The signed-in person in the sample data. Their visits count in every challenge they belong to.
     static let meID = "dani"
@@ -74,6 +94,17 @@ struct DemoChallenge: Identifiable {
         posts: [
             .init(id: "willy-4", person: "Willy", visit: "4/4", time: "18 min ago", reactions: "4 cheers", caption: "Last one for the week. Who’s next?"),
             .init(id: "lucas-2", person: "Lucas", visit: "2/4", time: "Yesterday", reactions: "3 cheers", caption: "Made it in before work.")
+        ],
+        chat: [
+            .init(id: "m1", time: "Monday", kind: .system(text: "Week 3 started · 4 visits each", symbol: "flag.checkered", alert: false)),
+            .init(id: "m2", time: "Yesterday 7:42", kind: .checkIn(person: "Lucas", visit: "2/4", caption: "Made it in before work.",
+                                                              reactions: [.init(emoji: "💪", count: 3)])),
+            .init(id: "m3", time: "Yesterday 21:10", kind: .message(person: "Santi", text: "Tomorrow for sure 😅")),
+            .init(id: "m4", time: "18 min ago", kind: .checkIn(person: "Willy", visit: "4/4", caption: "Last one for the week. Who’s next?",
+                                                          reactions: [.init(emoji: "💪", count: 4), .init(emoji: "🔥", count: 2),
+                                                                      .init(emoji: "🤨", count: 1)])),
+            .init(id: "m5", time: "15 min ago", kind: .system(text: "Santi is in the danger zone: 3 visits to go", symbol: "exclamationmark.triangle", alert: true)),
+            .init(id: "m6", time: "12 min ago", kind: .message(person: "Lucas", text: "Santi, see you there at 7?"))
         ]
     )
 
@@ -85,7 +116,13 @@ struct DemoChallenge: Identifiable {
             .init(id: "maria", name: "Maria", weekCount: 2, verifiedTotal: 5, history: [3, 2], wentToday: true),
             .init(id: "alex", name: "Alex", weekCount: 1, verifiedTotal: 3, history: [2, 1])
         ],
-        posts: []
+        posts: [],
+        chat: [
+            .init(id: "e1", time: "Monday", kind: .system(text: "Week 2 started · 3 visits each", symbol: "flag.checkered", alert: false)),
+            .init(id: "e2", time: "This morning", kind: .checkIn(person: "Maria", visit: "2/3", caption: "6:45 and done.",
+                                                            reactions: [.init(emoji: "💪", count: 2), .init(emoji: "☀️", count: 1)])),
+            .init(id: "e3", time: "This morning", kind: .message(person: "Alex", text: "Respect. I’m going tonight."))
+        ]
     )
 
     static let all: [DemoChallenge] = [.madrid, .earlyBirds]

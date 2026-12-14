@@ -192,6 +192,17 @@ struct DemoMonthlyRound {
     ]
 }
 
+struct CheckInOutcome: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let before: Int
+    let after: Int
+    let target: Int
+
+    var completesWeek: Bool { before < target && after >= target }
+    var wasAlreadyDone: Bool { before >= target }
+}
+
 enum GymRules {
     static func completionPercent(verified: Int, target: Int, weeks: Int) -> Int {
         guard target > 0, weeks > 0 else { return 0 }
@@ -214,6 +225,18 @@ enum GymRules {
         standings.sorted {
             if $0.visits != $1.visits { return $0.visits > $1.visits }
             return $0.id < $1.id
+        }
+    }
+
+    /// What one more visit today does in each challenge: the week count before and after,
+    /// capped at the target, and whether that visit completes the week.
+    static func checkInOutcome(_ challenges: [DemoChallenge]) -> [CheckInOutcome] {
+        challenges.compactMap { challenge in
+            guard let me = challenge.me else { return nil }
+            let before = min(max(me.weekCount, 0), challenge.weeklyTarget)
+            let after = min(before + 1, challenge.weeklyTarget)
+            return CheckInOutcome(id: challenge.id, name: challenge.name, before: before,
+                                  after: after, target: challenge.weeklyTarget)
         }
     }
 

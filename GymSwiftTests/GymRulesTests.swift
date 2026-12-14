@@ -43,6 +43,17 @@ final class GymRulesTests: XCTestCase {
         XCTAssertEqual(tied.map(\.id), ["a", "b"])
     }
 
+    func testOneCheckInCompletesOrKeepsEachWeekWithoutOvercounting() {
+        let outcome = GymRules.checkInOutcome(DemoChallenge.all)
+        XCTAssertEqual(outcome.map(\.id), ["madrid", "early-birds"])
+        XCTAssertEqual(outcome[0].before, 3)
+        XCTAssertEqual(outcome[0].after, 4)
+        XCTAssertTrue(outcome[0].completesWeek)
+        XCTAssertEqual(outcome[1].after, 3)
+        XCTAssertTrue(outcome[1].wasAlreadyDone)
+        XCTAssertFalse(outcome[1].completesWeek)
+    }
+
     func testRemainingVisitsNeverGoNegative() {
         XCTAssertEqual(GymRules.remaining(weekCount: 3, target: 4), 1)
         XCTAssertEqual(GymRules.remaining(weekCount: 5, target: 4), 0)

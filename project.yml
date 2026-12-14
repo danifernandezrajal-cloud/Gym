@@ -22,6 +22,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: allin
+        INFOPLIST_KEY_NSCameraUsageDescription: allin uses the camera to take your check-in photo at the gym.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
   GymSwiftTests:

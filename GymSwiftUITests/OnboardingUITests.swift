@@ -107,7 +107,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["One photo counts in all your challenges: Madrid Grind · Early Birds."]
             .waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["confirm-check-in"].isEnabled)
-        XCTAssertTrue(app.buttons["Choose photo"].exists)
+        XCTAssertTrue(app.buttons["Choose from library"].exists)
     }
 
     private func joinSample(in app: XCUIApplication) {

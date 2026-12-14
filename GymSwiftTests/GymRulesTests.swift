@@ -32,7 +32,7 @@ final class GymRulesTests: XCTestCase {
         XCTAssertEqual(GymRules.ranked(DemoChallenge.madrid.members, target: 4, weeks: 3).map(\.name),
                        ["Willy", "Dani", "Lucas", "Santi"])
         XCTAssertEqual(GymRules.ranked(DemoChallenge.earlyBirds.members, target: 3, weeks: 2).map(\.name),
-                       ["Dani", "María", "Álex"])
+                       ["Dani", "Maria", "Alex"])
     }
 
     func testRemainingVisitsNeverGoNegative() {

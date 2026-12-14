@@ -8,7 +8,7 @@ private enum ChallengeSection: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// "Ronda": the race of one challenge. Pick a challenge at the top; each friend is a token on
+/// "Round": the race of one challenge. Pick a challenge at the top; each friend is a token on
 /// a lane moving towards 100% of the target. The last place is marked as in danger with a
 /// dashed line, so it reads without relying on colour alone.
 struct RoundView: View {
@@ -27,10 +27,10 @@ struct RoundView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Semana \(challenge.currentWeek) de \(challenge.durationWeeks) · \(challenge.weeklyTarget) por semana")
+                            Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GymPalette.muted)
-                            Text("La carrera")
+                            Text("The race")
                                 .font(BrandType.display(36))
                                 .tracking(-1)
                                 .foregroundStyle(GymPalette.ink)
@@ -40,7 +40,7 @@ struct RoundView: View {
                         weekByWeek
                         NavigationLink(value: challenge.id) {
                             HStack {
-                                Text("Reglas e historial")
+                                Text("Rules & history")
                                     .font(.subheadline.weight(.semibold))
                                 Spacer()
                                 Image(systemName: "chevron.right")
@@ -50,7 +50,7 @@ struct RoundView: View {
                             .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 16))
                             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(GymPalette.line))
                         }
-                        .accessibilityLabel("Reglas e historial de \(challenge.name)")
+                        .accessibilityLabel("Rules and history for \(challenge.name)")
                     }
                     .padding(.horizontal, 22)
                     .padding(.top, 12)
@@ -66,10 +66,10 @@ struct RoundView: View {
             .checkInInset(checkIn)
         }
         .sensoryFeedback(.selection, trigger: selectedID)
-        .alert("Los toques aún no están disponibles", isPresented: $showingNudgeNotice) {
-            Button("Vale", role: .cancel) {}
+        .alert("Nudges aren't available yet", isPresented: $showingNudgeNotice) {
+            Button("OK", role: .cancel) {}
         } message: {
-            Text("No se ha enviado ninguna notificación.")
+            Text("No notification was sent.")
         }
     }
 
@@ -95,7 +95,7 @@ struct RoundView: View {
                 }
             }
         }
-        .accessibilityLabel("Tus retos")
+        .accessibilityLabel("Your challenges")
     }
 
     private var ranked: [DemoMember] {
@@ -106,7 +106,7 @@ struct RoundView: View {
         let members = ranked
         return GymCard {
             VStack(alignment: .leading, spacing: 4) {
-                SectionHeader(title: challenge.stake, detail: "Meta 100%")
+                SectionHeader(title: challenge.stake, detail: "Goal 100%")
                     .padding(.bottom, 6)
                 ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
                     RaceLane(member: member,
@@ -119,19 +119,19 @@ struct RoundView: View {
                         Circle()
                             .strokeBorder(GymPalette.accent, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
                             .frame(width: 14, height: 14)
-                        Text("**\(last.isMe ? "Tú estás" : "\(last.name) está")** en zona de peligro: \(missing == 1 ? "necesita 1 visita" : "necesita \(missing) visitas").")
+                        Text("**\(last.isMe ? "You're" : "\(last.name) is")** in the danger zone: \(missing == 1 ? "1 visit" : "\(missing) visits") to go.")
                             .font(.footnote)
                             .foregroundStyle(GymPalette.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if !last.isMe {
-                            Button("Toque") { showingNudgeNotice = true }
+                            Button("Nudge") { showingNudgeNotice = true }
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GymPalette.ink)
                                 .padding(.horizontal, 14)
                                 .frame(minHeight: 44)
                                 .gymGlass(in: Capsule())
-                                .accessibilityLabel("Dar un toque a \(last.name)")
+                                .accessibilityLabel("Nudge \(last.name)")
                         }
                     }
                     .padding(.top, 8)
@@ -143,11 +143,11 @@ struct RoundView: View {
 
     private var weekByWeek: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Semana a semana",
-                          detail: (1...challenge.durationWeeks).map { "S\($0)" }.joined(separator: " · "))
+            SectionHeader(title: "Week by week",
+                          detail: (1...challenge.durationWeeks).map { "W\($0)" }.joined(separator: " · "))
             ForEach(ranked) { member in
                 HStack(spacing: 10) {
-                    Text(member.isMe ? "Tú" : member.name)
+                    Text(member.isMe ? "You" : member.name)
                         .font(.footnote.weight(member.isMe ? .bold : .medium))
                         .foregroundStyle(GymPalette.ink)
                         .frame(width: 52, alignment: .leading)
@@ -183,7 +183,7 @@ struct RoundView: View {
                 Color.clear
                     .frame(maxWidth: .infinity, minHeight: 30)
                     .overlay(shape.strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
-                    .accessibilityLabel("Por jugar")
+                    .accessibilityLabel("Not played yet")
             }
         }
         .font(.caption.weight(.semibold))
@@ -197,7 +197,7 @@ private struct RaceLane: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(member.isMe ? "Tú" : member.name)
+            Text(member.isMe ? "You" : member.name)
                 .font(.footnote.weight(member.isMe ? .bold : .medium))
                 .foregroundStyle(GymPalette.ink)
                 .frame(width: 48, alignment: .leading)
@@ -238,7 +238,7 @@ private struct RaceLane: View {
         }
         .frame(height: 44)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(member.isMe ? "Tú" : member.name), \(percent)%\(inDanger ? ", en zona de peligro" : "")")
+        .accessibilityLabel("\(member.isMe ? "You" : member.name), \(percent)%\(inDanger ? ", in the danger zone" : "")")
     }
 
     @ViewBuilder
@@ -292,7 +292,7 @@ struct ChallengeDetailView: View {
                     Button {
                         dismiss()
                     } label: {
-                        Label("Volver", systemImage: "chevron.left")
+                        Label("Back", systemImage: "chevron.left")
                             .font(.subheadline.bold())
                             .foregroundStyle(GymPalette.accent)
                             .frame(minHeight: 44)

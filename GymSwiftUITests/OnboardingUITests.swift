@@ -28,8 +28,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["5 visits per week"].exists)
         app.buttons["Explore Madrid Grind sample"].tap()
 
-        XCTAssertTrue(app.staticTexts["Tus retos"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Fichar"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Check in"].firstMatch.exists)
     }
 
     func testJoinPreviewRequiresSampleCodeAndShowsRules() {
@@ -48,21 +48,21 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Madrid Grind"].waitForExistence(timeout: 5))
         XCTAssertTrue(explore.isEnabled)
         explore.tap()
-        XCTAssertTrue(app.buttons["Fichar"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testRoundSwitchesChallengeAndOpensRematchPreview() {
         let app = XCUIApplication()
         joinSample(in: app)
 
-        app.tabBars.buttons["Ronda"].tap()
-        XCTAssertTrue(app.staticTexts["La carrera"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Reglas e historial de Madrid Grind"].exists)
+        app.tabBars.buttons["Round"].tap()
+        XCTAssertTrue(app.staticTexts["The race"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Rules and history for Madrid Grind"].exists)
         app.buttons["Early Birds"].tap()
-        XCTAssertTrue(app.buttons["Reglas e historial de Early Birds"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Rules and history for Early Birds"].waitForExistence(timeout: 5))
         app.buttons["Madrid Grind"].tap()
 
-        app.buttons["Reglas e historial de Madrid Grind"].tap()
+        app.buttons["Rules and history for Madrid Grind"].tap()
         app.buttons["History"].tap()
         app.buttons["Explore monthly rematch"].tap()
         XCTAssertTrue(app.staticTexts["Willy wins October!"].waitForExistence(timeout: 5))
@@ -83,11 +83,11 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         joinSample(in: app)
 
-        app.buttons["Fichar"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Una foto y cuenta en todos tus retos: Madrid Grind · Early Birds."]
+        app.buttons["Check in"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["One photo counts in all your challenges: Madrid Grind · Early Birds."]
             .waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["confirm-check-in"].isEnabled)
-        XCTAssertTrue(app.buttons["Elegir foto"].exists)
+        XCTAssertTrue(app.buttons["Choose photo"].exists)
     }
 
     private func joinSample(in app: XCUIApplication) {
@@ -100,7 +100,7 @@ final class OnboardingUITests: XCTestCase {
         code.typeText("MADRID24")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         app.buttons["Explore Madrid Grind sample"].tap()
-        XCTAssertTrue(app.staticTexts["Tus retos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 5))
     }
 
     private func reachChoice(in app: XCUIApplication) {

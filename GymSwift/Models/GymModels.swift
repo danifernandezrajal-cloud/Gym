@@ -64,7 +64,7 @@ struct DemoChallenge: Identifiable {
 
     static let madrid = DemoChallenge(
         id: "madrid", name: "Madrid Grind", currentWeek: 3, durationWeeks: 4,
-        weeklyTarget: 4, stake: "El último paga la cena",
+        weeklyTarget: 4, stake: "Loser buys dinner",
         members: [
             .init(id: "willy", name: "Willy", weekCount: 4, verifiedTotal: 12, history: [4, 4, 4], wentToday: true),
             .init(id: "dani", name: "Dani", weekCount: 3, verifiedTotal: 11, history: [4, 4, 3]),
@@ -72,18 +72,18 @@ struct DemoChallenge: Identifiable {
             .init(id: "santi", name: "Santi", weekCount: 1, verifiedTotal: 7, history: [3, 3, 1])
         ],
         posts: [
-            .init(id: "willy-4", person: "Willy", visit: "4/4", time: "Hace 18 min", reactions: "4 ánimos", caption: "La última de la semana. ¿Quién es el siguiente?"),
-            .init(id: "lucas-2", person: "Lucas", visit: "2/4", time: "Ayer", reactions: "3 ánimos", caption: "Antes del curro.")
+            .init(id: "willy-4", person: "Willy", visit: "4/4", time: "18 min ago", reactions: "4 cheers", caption: "Last one for the week. Who’s next?"),
+            .init(id: "lucas-2", person: "Lucas", visit: "2/4", time: "Yesterday", reactions: "3 cheers", caption: "Made it in before work.")
         ]
     )
 
     static let earlyBirds = DemoChallenge(
         id: "early-birds", name: "Early Birds", currentWeek: 2, durationWeeks: 4,
-        weeklyTarget: 3, stake: "El ganador elige el próximo plan",
+        weeklyTarget: 3, stake: "Winner picks the next group outing",
         members: [
             .init(id: "dani", name: "Dani", weekCount: 3, verifiedTotal: 6, history: [3, 3]),
-            .init(id: "maria", name: "María", weekCount: 2, verifiedTotal: 5, history: [3, 2], wentToday: true),
-            .init(id: "alex", name: "Álex", weekCount: 1, verifiedTotal: 3, history: [2, 1])
+            .init(id: "maria", name: "Maria", weekCount: 2, verifiedTotal: 5, history: [3, 2], wentToday: true),
+            .init(id: "alex", name: "Alex", weekCount: 1, verifiedTotal: 3, history: [2, 1])
         ],
         posts: []
     )
@@ -100,13 +100,13 @@ struct DemoDay: Identifiable {
     let mark: Mark
 
     static let sampleWeek: [DemoDay] = [
-        .init(id: 0, label: "L", mark: .visited),
-        .init(id: 1, label: "M", mark: .rest),
-        .init(id: 2, label: "X", mark: .visited),
-        .init(id: 3, label: "J", mark: .rest),
-        .init(id: 4, label: "V", mark: .visited),
+        .init(id: 0, label: "M", mark: .visited),
+        .init(id: 1, label: "T", mark: .rest),
+        .init(id: 2, label: "W", mark: .visited),
+        .init(id: 3, label: "T", mark: .rest),
+        .init(id: 4, label: "F", mark: .visited),
         .init(id: 5, label: "S", mark: .today),
-        .init(id: 6, label: "D", mark: .upcoming)
+        .init(id: 6, label: "S", mark: .upcoming)
     ]
     static let daysLeft = 2
 }

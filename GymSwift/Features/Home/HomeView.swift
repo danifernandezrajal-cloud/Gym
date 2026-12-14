@@ -1,7 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-/// "Hoy": what the signed-in person needs right now. Visits belong to the person, so the week
+/// "Today": what the signed-in person needs right now. Visits belong to the person, so the week
 /// is shown once and counts in every challenge they are in.
 struct HomeView: View {
     let name: String
@@ -39,22 +39,22 @@ struct HomeView: View {
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Semana \(DemoChallenge.madrid.currentWeek) de \(DemoChallenge.madrid.durationWeeks)")
+            Text("Week \(DemoChallenge.madrid.currentWeek) of \(DemoChallenge.madrid.durationWeeks)")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(GymPalette.muted)
             Group {
                 if let urgent, let me = urgent.me {
                     let missing = GymRules.remaining(weekCount: me.weekCount, target: urgent.weeklyTarget)
-                    Text("\(missing == 1 ? "Te falta 1" : "Te faltan \(missing)") para \(urgent.name).")
+                    Text("\(missing) more for \(urgent.name).")
                 } else {
-                    Text("Semana cumplida en todos tus retos.")
+                    Text("Week done in every challenge.")
                 }
             }
             .font(BrandType.display(36))
             .tracking(-1)
             .foregroundStyle(GymPalette.ink)
             .fixedSize(horizontal: false, vertical: true)
-            Text("Quedan \(DemoDay.daysLeft) días para cerrar la semana.")
+            Text("\(DemoDay.daysLeft) days left this week.")
                 .font(.subheadline)
                 .foregroundStyle(GymPalette.muted)
         }
@@ -63,8 +63,8 @@ struct HomeView: View {
 
     private var week: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Tu semana",
-                          detail: "\(visitsThisWeek) visitas · cuentan en todos tus retos")
+            SectionHeader(title: "Your week",
+                          detail: "\(visitsThisWeek) visits · count in every challenge")
             HStack(spacing: 0) {
                 ForEach(DemoDay.sampleWeek) { day in
                     VStack(spacing: 7) {
@@ -77,7 +77,7 @@ struct HomeView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(visitsThisWeek) visitas esta semana")
+            .accessibilityLabel("\(visitsThisWeek) visits this week")
         }
     }
 
@@ -96,7 +96,7 @@ struct HomeView: View {
     private var challengeList: some View {
         GymCard {
             VStack(alignment: .leading, spacing: 0) {
-                SectionHeader(title: "Tus retos")
+                SectionHeader(title: "Your challenges")
                     .padding(.bottom, 4)
                 ForEach(Array(challenges.enumerated()), id: \.element.id) { index, challenge in
                     let done = challenge.me?.weekCount ?? 0
@@ -130,8 +130,8 @@ struct HomeView: View {
 
     private var today: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Hoy han ido",
-                          detail: "\(friends.filter(\.wentToday).count) de \(friends.count)")
+            SectionHeader(title: "Went today",
+                          detail: "\(friends.filter(\.wentToday).count) of \(friends.count)")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     ForEach(friends) { friend in
@@ -152,7 +152,7 @@ struct HomeView: View {
                                 .foregroundStyle(friend.wentToday ? GymPalette.ink : GymPalette.muted)
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(friend.wentToday ? "\(friend.name) ha ido hoy" : "\(friend.name) no ha ido hoy")
+                        .accessibilityLabel(friend.wentToday ? "\(friend.name) went today" : "\(friend.name) hasn't gone today")
                     }
                 }
             }
@@ -163,7 +163,7 @@ struct HomeView: View {
     private var lastCheckIn: some View {
         if let post = DemoChallenge.madrid.posts.first {
             VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(title: "Último fichaje")
+                SectionHeader(title: "Latest check-in")
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: 14)
                         .fill(GymPalette.raised)
@@ -174,7 +174,7 @@ struct HomeView: View {
                         }
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(post.person) ha fichado · \(post.visit)")
+                        Text("\(post.person) checked in · \(post.visit)")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GymPalette.ink)
                         Text("\(post.time) · \(post.caption)")
@@ -205,17 +205,17 @@ struct CheckInSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
                         Spacer()
-                        Button("Cerrar", systemImage: "xmark") { dismiss() }
+                        Button("Close", systemImage: "xmark") { dismiss() }
                             .labelStyle(.iconOnly)
                             .foregroundStyle(GymPalette.ink)
                             .frame(width: 44, height: 44)
                             .gymGlass(in: Circle())
-                            .accessibilityLabel("Cerrar")
+                            .accessibilityLabel("Close")
                     }
-                    Text("Fichar")
+                    Text("Check in")
                         .font(BrandType.display(36))
                         .foregroundStyle(GymPalette.ink)
-                    Text("Una foto y cuenta en todos tus retos: \(DemoChallenge.all.map(\.name).joined(separator: " · ")).")
+                    Text("One photo counts in all your challenges: \(DemoChallenge.all.map(\.name).joined(separator: " · ")).")
                         .font(.subheadline)
                         .foregroundStyle(GymPalette.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -229,15 +229,15 @@ struct CheckInSheet: View {
                                     .frame(maxWidth: .infinity)
                                     .frame(maxHeight: 260)
                                     .clipShape(RoundedRectangle(cornerRadius: 14))
-                                    .accessibilityLabel("Foto elegida")
+                                    .accessibilityLabel("Chosen photo")
                             } else {
                                 Image(systemName: "camera")
                                     .font(.system(size: 34, weight: .regular))
-                                Text("Elegir foto")
+                                Text("Choose photo")
                                     .font(.headline)
                             }
                             if previewImage != nil {
-                                Text("Cambiar foto").font(.caption)
+                                Text("Change photo").font(.caption)
                             }
                         }
                         .foregroundStyle(GymPalette.ink)
@@ -248,14 +248,14 @@ struct CheckInSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 20)
                             .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
                     }
-                    .accessibilityLabel(previewImage == nil ? "Elegir foto" : "Cambiar foto")
+                    .accessibilityLabel(previewImage == nil ? "Choose photo" : "Change photo")
 
                     if photoFailed {
-                        Text("No se ha podido abrir esta foto. Prueba con otra.")
+                        Text("Couldn't open this photo. Try another one.")
                             .font(.caption)
                             .foregroundStyle(GymPalette.accent)
                     }
-                    PrimaryAction(title: "Fichar", symbol: "checkmark", enabled: previewImage != nil) {
+                    PrimaryAction(title: "Check in", symbol: "checkmark", enabled: previewImage != nil) {
                         showingNotice = true
                     }
                     .accessibilityIdentifier("confirm-check-in")
@@ -277,10 +277,10 @@ struct CheckInSheet: View {
                 if !Task.isCancelled { photoFailed = true }
             }
         }
-        .alert("Fichar aún no está disponible", isPresented: $showingNotice) {
-            Button("Vale", role: .cancel) {}
+        .alert("Check-in isn't available yet", isPresented: $showingNotice) {
+            Button("OK", role: .cancel) {}
         } message: {
-            Text("La foto no se ha guardado ni compartido y no se ha contado ninguna visita.")
+            Text("Your photo wasn't saved or shared, and no visit was counted.")
         }
     }
 }

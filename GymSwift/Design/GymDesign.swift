@@ -127,7 +127,7 @@ struct GymCard<Content: View>: View {
     }
 }
 
-/// Small section header used across screens ("Tu semana", "Hoy han ido"…).
+/// Small section header used across screens ("Your week", "Went today"…).
 struct SectionHeader: View {
     let title: String
     var detail: String? = nil
@@ -194,13 +194,13 @@ struct CheckInButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label("Fichar", systemImage: "camera.fill")
+            Label("Check in", systemImage: "camera.fill")
                 .font(BrandType.title(17))
                 .foregroundStyle(GymPalette.ink)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 44)
         }
-        .accessibilityLabel("Fichar")
+        .accessibilityLabel("Check in")
     }
 }
 
@@ -236,7 +236,7 @@ struct ProgressPips: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(completed) de \(target) visitas esta semana")
+        .accessibilityLabel("\(completed) of \(target) visits this week")
     }
 }
 

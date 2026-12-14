@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Tú": the person's standing with their friends: rounds won, stakes paid, rivalries.
+/// "You": the person's standing with their friends: rounds won, stakes paid, rivalries.
 struct ProfileView: View {
     let name: String
     let reset: () -> Void
@@ -17,7 +17,7 @@ struct ProfileView: View {
                         Text(name)
                             .font(BrandType.display(32))
                             .foregroundStyle(GymPalette.ink)
-                        Text("\(DemoChallenge.all.count) retos activos")
+                        Text("\(DemoChallenge.all.count) active challenges")
                             .font(.subheadline)
                             .foregroundStyle(GymPalette.muted)
                     }
@@ -26,14 +26,14 @@ struct ProfileView: View {
 
                     GymCard {
                         HStack(alignment: .top, spacing: 10) {
-                            stat("1", label: "Rondas ganadas")
-                            stat("0", label: "Castigos pagados")
-                            stat("2", label: "Semanas seguidas")
+                            stat("1", label: "Rounds won")
+                            stat("0", label: "Stakes paid")
+                            stat("2", label: "Weeks in a row")
                         }
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Palmarés")
+                        SectionHeader(title: "Trophy case")
                         GymCard {
                             HStack(spacing: 14) {
                                 Image(systemName: "trophy.fill")
@@ -42,10 +42,10 @@ struct ProfileView: View {
                                     .frame(width: 52, height: 52)
                                     .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 14))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("Ronda de septiembre")
+                                    Text("September round")
                                         .font(.headline)
                                         .foregroundStyle(GymPalette.ink)
-                                    Text("Madrid Grind · 11 de 12 visitas")
+                                    Text("Madrid Grind · 11 of 12 visits")
                                         .font(.subheadline)
                                         .foregroundStyle(GymPalette.muted)
                                 }
@@ -54,7 +54,7 @@ struct ProfileView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Rivalidades")
+                        SectionHeader(title: "Rivalries")
                         GymCard {
                             HStack(spacing: 12) {
                                 PersonAvatar(name: "Willy", size: 40)
@@ -70,7 +70,7 @@ struct ProfileView: View {
                         }
                     }
 
-                    GlassAction(title: "Cambiar de nombre", symbol: "arrow.counterclockwise") {
+                    GlassAction(title: "Change name", symbol: "arrow.counterclockwise") {
                         confirmReset = true
                     }
                 }
@@ -79,10 +79,10 @@ struct ProfileView: View {
                 .padding(.bottom, 24)
             }
         }
-        .confirmationDialog("¿Borrar el nombre guardado en este iPhone?", isPresented: $confirmReset) {
-            Button("Borrar nombre", role: .destructive, action: reset)
+        .confirmationDialog("Remove the name saved on this iPhone?", isPresented: $confirmReset) {
+            Button("Remove name", role: .destructive, action: reset)
         } message: {
-            Text("Volverás al inicio. No se borra ninguna cuenta ni ningún reto.")
+            Text("You'll go back to the start. No account or challenge is deleted.")
         }
     }
 

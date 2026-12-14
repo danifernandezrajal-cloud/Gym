@@ -37,13 +37,13 @@ private struct MainTabs: View {
         Group {
             if #available(iOS 26.0, *) {
                 TabView(selection: $selection) {
-                    Tab("Hoy", systemImage: "sun.max.fill", value: MainTab.today) {
+                    Tab("Today", systemImage: "sun.max.fill", value: MainTab.today) {
                         HomeView(name: name, checkIn: openCheckIn)
                     }
-                    Tab("Ronda", systemImage: "flag.checkered", value: MainTab.round) {
+                    Tab("Round", systemImage: "flag.checkered", value: MainTab.round) {
                         RoundView(checkIn: openCheckIn)
                     }
-                    Tab("Tú", systemImage: "person.crop.circle.fill", value: MainTab.you) {
+                    Tab("You", systemImage: "person.crop.circle.fill", value: MainTab.you) {
                         ProfileView(name: name, reset: reset)
                     }
                 }
@@ -53,13 +53,13 @@ private struct MainTabs: View {
             } else {
                 TabView(selection: $selection) {
                     HomeView(name: name, checkIn: openCheckIn)
-                        .tabItem { Label("Hoy", systemImage: "sun.max.fill") }
+                        .tabItem { Label("Today", systemImage: "sun.max.fill") }
                         .tag(MainTab.today)
                     RoundView(checkIn: openCheckIn)
-                        .tabItem { Label("Ronda", systemImage: "flag.checkered") }
+                        .tabItem { Label("Round", systemImage: "flag.checkered") }
                         .tag(MainTab.round)
                     ProfileView(name: name, reset: reset)
-                        .tabItem { Label("Tú", systemImage: "person.crop.circle.fill") }
+                        .tabItem { Label("You", systemImage: "person.crop.circle.fill") }
                         .tag(MainTab.you)
                 }
             }

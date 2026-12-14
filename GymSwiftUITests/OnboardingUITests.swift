@@ -53,7 +53,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForExistence(timeout: 5))
     }
 
-    func testRoundSwitchesChallengeAndOpensRematchPreview() {
+    func testRoundSwitchesChallengeAndOpensTheVerdict() {
         let app = XCUIApplication()
         joinSample(in: app)
 
@@ -64,21 +64,21 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Rules and history for Early Birds"].waitForExistence(timeout: 5))
         app.buttons["Madrid Grind"].tap()
 
-        app.buttons["Rules and history for Madrid Grind"].tap()
-        app.buttons["History"].tap()
-        app.buttons["Explore monthly rematch"].tap()
-        XCTAssertTrue(app.staticTexts["Willy wins October!"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["3 days to the finish line"].exists)
-        let proposal = app.buttons["Preview November's rematch"]
-        XCTAssertFalse(proposal.isEnabled)
-        let stake = app.textFields["Next round social stake"]
-        stake.tap()
-        stake.typeText("Winner picks brunch")
-        if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
+        app.buttons["See October's verdict"].tap()
+        XCTAssertTrue(app.staticTexts["Willy wins October."].waitForExistence(timeout: 5))
+        let proposal = app.buttons["Propose November rematch"]
         app.swipeUp()
+        XCTAssertFalse(proposal.isEnabled)
+        app.buttons["Loser buys coffee for a week"].tap()
         XCTAssertTrue(proposal.isEnabled)
         proposal.tap()
-        XCTAssertTrue(app.alerts["Rematch preview only"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts["Rematch isn't available yet"].waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+        app.buttons["Close verdict"].tap()
+
+        app.buttons["Rules and history for Madrid Grind"].tap()
+        app.buttons["History"].tap()
+        XCTAssertTrue(app.buttons["See October's verdict"].waitForExistence(timeout: 5))
     }
 
     func testLatestCheckInOpensTheChallengeChat() {

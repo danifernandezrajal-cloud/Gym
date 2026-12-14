@@ -35,6 +35,14 @@ final class GymRulesTests: XCTestCase {
                        ["Dani", "Maria", "Alex"])
     }
 
+    func testRoundVerdictPutsTheWinnerFirstAndWhoPaysLast() {
+        let table = GymRules.finalStandings(Array(DemoMonthlyRound.october.standings.reversed()))
+        XCTAssertEqual(table.first?.name, DemoMonthlyRound.october.winner)
+        XCTAssertEqual(table.last?.name, "Santi")
+        let tied = GymRules.finalStandings([.init(id: "b", name: "B", visits: 5), .init(id: "a", name: "A", visits: 5)])
+        XCTAssertEqual(tied.map(\.id), ["a", "b"])
+    }
+
     func testRemainingVisitsNeverGoNegative() {
         XCTAssertEqual(GymRules.remaining(weekCount: 3, target: 4), 1)
         XCTAssertEqual(GymRules.remaining(weekCount: 5, target: 4), 0)

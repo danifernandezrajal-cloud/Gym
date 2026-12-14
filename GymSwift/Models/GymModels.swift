@@ -148,21 +148,48 @@ struct DemoDay: Identifiable {
     static let daysLeft = 2
 }
 
+struct DemoStanding: Identifiable {
+    let id: String
+    let name: String
+    let visits: Int
+
+    var isMe: Bool { id == DemoChallenge.meID }
+}
+
+/// A finished monthly round: the final table, the stake that was on the line and who pays it.
 struct DemoMonthlyRound {
     let month: String
     let winner: String
     let verifiedVisits: Int
     let targetVisits: Int
     let consequence: String
+    var challengeName = "Madrid Grind"
+    var stake = "Loser buys dinner"
+    var nextMonth = "November"
+    var standings: [DemoStanding] = []
 
     static let october = DemoMonthlyRound(
         month: "October", winner: "Willy", verifiedVisits: 12,
-        targetVisits: 12, consequence: "Santi buys dinner"
+        targetVisits: 12, consequence: "Santi buys dinner",
+        standings: [
+            .init(id: "willy", name: "Willy", visits: 12),
+            .init(id: "dani", name: "Dani", visits: 11),
+            .init(id: "lucas", name: "Lucas", visits: 9),
+            .init(id: "santi", name: "Santi", visits: 7)
+        ]
     )
     static let september = DemoMonthlyRound(
         month: "September", winner: "Dani", verifiedVisits: 11,
         targetVisits: 12, consequence: "Winner picks the next outing"
     )
+
+    /// Stake ideas offered for the rematch. Social only: no money.
+    static let stakeIdeas = [
+        "Loser buys dinner",
+        "Loser buys coffee for a week",
+        "Winner picks the next outing",
+        "Loser posts the winner's pick as profile photo"
+    ]
 }
 
 enum GymRules {
@@ -178,6 +205,14 @@ enum GymRules {
             let right = $1.rate(target: target, weeks: weeks)
             if left != right { return left > right }
             if $0.verifiedTotal != $1.verifiedTotal { return $0.verifiedTotal > $1.verifiedTotal }
+            return $0.id < $1.id
+        }
+    }
+
+    /// Final table of a round: most verified visits first; ties keep a stable order by id.
+    static func finalStandings(_ standings: [DemoStanding]) -> [DemoStanding] {
+        standings.sorted {
+            if $0.visits != $1.visits { return $0.visits > $1.visits }
             return $0.id < $1.id
         }
     }

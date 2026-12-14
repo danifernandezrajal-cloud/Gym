@@ -22,6 +22,7 @@ struct RoundView: View {
     @Binding var mode: RoundMode
     @State private var selectedID = DemoChallenge.all.first?.id ?? ""
     @State private var showingNudgeNotice = false
+    @State private var showingVerdict = false
 
     private var challenge: DemoChallenge {
         DemoChallenge.all.first { $0.id == selectedID } ?? .madrid
@@ -50,6 +51,9 @@ struct RoundView: View {
                         if mode == .chat {
                             ChallengeChat(challenge: challenge)
                         } else {
+                            if challenge.id == DemoChallenge.madrid.id {
+                                verdictBanner
+                            }
                             race
                             weekByWeek
                             rulesLink
@@ -70,11 +74,47 @@ struct RoundView: View {
         }
         .sensoryFeedback(.selection, trigger: selectedID)
         .sensoryFeedback(.selection, trigger: mode)
+        .fullScreenCover(isPresented: $showingVerdict) {
+            VerdictView(round: .october)
+        }
         .alert("Nudges aren't available yet", isPresented: $showingNudgeNotice) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("No notification was sent.")
         }
+    }
+
+    private var verdictBanner: some View {
+        let round = DemoMonthlyRound.october
+        return Button { showingVerdict = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "trophy.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(GymPalette.accent)
+                    .frame(width: 46, height: 46)
+                    .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(round.month) is over")
+                        .font(BrandType.title(17))
+                        .foregroundStyle(GymPalette.ink)
+                    Text("\(round.winner) won · \(round.consequence)")
+                        .font(.caption)
+                        .foregroundStyle(GymPalette.muted)
+                }
+                Spacer(minLength: 8)
+                Text("Verdict")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(GymPalette.background)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 34)
+                    .background(GymPalette.ink, in: Capsule())
+            }
+            .padding(14)
+            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("See \(round.month)'s verdict")
     }
 
     private var rulesLink: some View {
@@ -534,8 +574,8 @@ struct ChallengeDetailView: View {
             }
         }
         .sensoryFeedback(.selection, trigger: section)
-        .sheet(isPresented: $showingMonthlyLoop) {
-            MonthlyLoopPreview()
+        .fullScreenCover(isPresented: $showingMonthlyLoop) {
+            VerdictView(round: .october)
         }
     }
 
@@ -671,13 +711,13 @@ struct ChallengeDetailView: View {
             if challenge.id == DemoChallenge.madrid.id {
                 GymCard {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("ONE MONTH. THEN A REMATCH.", systemImage: "arrow.triangle.2.circlepath")
+                        Label("OCTOBER IS OVER", systemImage: "trophy")
                             .font(.headline)
                             .foregroundStyle(GymPalette.accent)
-                    Text("A round ends with a recap, a rivalry to remember, and a new social stake to choose together.")
+                        Text("Willy won. Santi buys dinner. Then a rematch with a new stake.")
                             .font(.subheadline)
                             .foregroundStyle(GymPalette.muted)
-                        GlassAction(title: "Explore monthly rematch", symbol: "arrow.right") {
+                        GlassAction(title: "See October's verdict", symbol: "arrow.right") {
                             showingMonthlyLoop = true
                         }
                     }
@@ -687,18 +727,31 @@ struct ChallengeDetailView: View {
     }
 }
 
-private struct MonthlyLoopPreview: View {
+private enum VerdictNotice: String, Identifiable {
+    case proof, share, rematch
+    var id: String { rawValue }
+}
+
+/// The end of a monthly round: the winner is revealed, the final table shows who pays, the
+/// stake is called out, a story card is ready to share, and the rematch is one tap away.
+/// Proof, sharing and the rematch need the backend, so they say so instead of pretending.
+struct VerdictView: View {
+    let round: DemoMonthlyRound
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var stakeFocused: Bool
+    @State private var revealed = false
     @State private var nextStake = ""
-    @State private var showingNotice = false
-    private let round = DemoMonthlyRound.october
+    @State private var notice: VerdictNotice?
+
+    private var table: [DemoStanding] { GymRules.finalStandings(round.standings) }
+    private var loser: DemoStanding? { table.count > 1 ? table.last : nil }
 
     var body: some View {
         ZStack {
             GymBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 26) {
                     HStack {
                         Spacer()
                         Button("Close", systemImage: "xmark") { dismiss() }
@@ -706,140 +759,318 @@ private struct MonthlyLoopPreview: View {
                             .foregroundStyle(GymPalette.ink)
                             .frame(width: 44, height: 44)
                             .gymGlass(in: Circle())
-                            .accessibilityLabel("Close monthly preview")
+                            .accessibilityLabel("Close verdict")
                     }
-                    Text("The next round starts here.")
-                        .font(BrandType.title(33))
-                        .foregroundStyle(GymPalette.ink)
-                    Text("An illustrative end-of-month recap..")
-                        .font(.subheadline)
-                        .foregroundStyle(GymPalette.muted)
-
-                    GymCard {
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Text("\(round.month.uppercased()) · FINAL")
-                                    .font(.caption.bold())
-                                    .tracking(1.3)
-                                    .foregroundStyle(GymPalette.muted)
-                                Spacer()
-                                Image(systemName: "trophy.fill")
-                                    .foregroundStyle(GymPalette.accent)
-                            }
-                            VStack(spacing: 7) {
-                                Image(systemName: "crown.fill")
-                                    .font(.system(size: 38))
-                                    .foregroundStyle(GymPalette.accent)
-                                Text("\(round.winner) wins \(round.month)!")
-                                    .font(.title2.bold())
-                                    .foregroundStyle(GymPalette.ink)
-                                Text("\(round.verifiedVisits)/\(round.targetVisits) photo check-ins")
-                                    .font(.subheadline)
-                                    .foregroundStyle(GymPalette.muted)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            VStack(alignment: .leading, spacing: 7) {
-                                Text("THE SOCIAL STAKE")
-                                    .font(.caption.bold())
-                                    .tracking(1.3)
-                                    .foregroundStyle(GymPalette.muted)
-                                Text(round.consequence)
-                                    .font(.headline)
-                                    .foregroundStyle(GymPalette.ink)
-                                Text("November is your chance for revenge.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(GymPalette.muted)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14)
-                            .background(GymPalette.background, in: RoundedRectangle(cornerRadius: 14))
-                        }
-                    }
-
-                    GymCard {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("THE RIVALRY")
-                                .font(.caption.bold())
-                                .tracking(1.3)
-                                .foregroundStyle(GymPalette.muted)
-                            HStack {
-                                Text("October")
-                                Spacer()
-                                Text("Willy · 12/12")
-                            }
-                            HStack {
-                                Text("September")
-                                Spacer()
-                                Text("\(DemoMonthlyRound.september.winner) · 11/12")
-                            }
-                            .foregroundStyle(GymPalette.muted)
-                            Divider().overlay(GymPalette.line)
-                            Text("Willy 12 · Dani 11 visits as round winners · 1 title each")
-                                .font(.caption)
-                                .foregroundStyle(GymPalette.accent)
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(GymPalette.ink)
-                    }
-
-                    GymCard {
-                        VStack(alignment: .leading, spacing: 13) {
-                            Text("FINAL STRETCH")
-                                .font(.caption.bold())
-                                .tracking(1.3)
-                                .foregroundStyle(GymPalette.accent)
-                            Text("3 days to the finish line")
-                                .font(.headline)
-                                .foregroundStyle(GymPalette.ink)
-                            Text("The end-of-round countdown would appear while a monthly challenge is active. This is not a live timer.")
-                                .font(.subheadline)
-                                .foregroundStyle(GymPalette.muted)
-                        }
-                    }
-
-                    GymCard {
-                        VStack(alignment: .leading, spacing: 13) {
-                            Text("PROPOSE NOVEMBER")
-                                .font(.caption.bold())
-                                .tracking(1.3)
-                                .foregroundStyle(GymPalette.accent)
-                            Text("Same crew, new promise.")
-                                .font(.title3.bold())
-                                .foregroundStyle(GymPalette.ink)
-                            Text("Pick a different social reward or forfeit for the rematch. Everyone would review the new rules before joining.")
-                                .font(.subheadline)
-                                .foregroundStyle(GymPalette.muted)
-                            TextField("e.g. Winner picks the next group outing", text: $nextStake)
-                                .submitLabel(.done)
-                                .focused($stakeFocused)
-                                .onSubmit { stakeFocused = false }
-                                .padding(15)
-                                .foregroundStyle(GymPalette.ink)
-                                .background(GymPalette.background, in: RoundedRectangle(cornerRadius: 14))
-                                .accessibilityLabel("Next round social stake")
-                                .onChange(of: nextStake) { _, text in
-                                    if text.count > 120 { nextStake = String(text.prefix(120)) }
-                                }
-                            PrimaryAction(title: "Preview November's rematch", symbol: "arrow.right",
-                                          enabled: !nextStake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-                                stakeFocused = false
-                                showingNotice = true
-                            }
-                            Text("Preview only · no proposal is saved, sent or accepted.")
-                                .font(.caption)
-                                .foregroundStyle(GymPalette.muted)
-                        }
-                    }
+                    hero
+                    standings
+                    stakeCard
+                    shareCard
+                    rematch
                 }
                 .padding(.horizontal, 22)
-                .padding(.vertical, 24)
+                .padding(.vertical, 20)
             }
         }
-        .alert("Rematch preview only", isPresented: $showingNotice) {
-            Button("Got it", role: .cancel) {}
-        } message: {
-            Text("Your proposed stake: \(nextStake.trimmingCharacters(in: .whitespacesAndNewlines)). No challenge was created and nobody was invited.")
+        .sensoryFeedback(.success, trigger: revealed)
+        .onAppear {
+            if reduceMotion {
+                revealed = true
+            } else {
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.7).delay(0.15)) { revealed = true }
+            }
         }
+        .alert(item: $notice) { notice in
+            switch notice {
+            case .proof:
+                Alert(title: Text("Proof isn't available yet"),
+                      message: Text("Nothing was uploaded."),
+                      dismissButton: .cancel(Text("OK")))
+            case .share:
+                Alert(title: Text("Sharing arrives with real results"),
+                      message: Text("Nothing was shared."),
+                      dismissButton: .cancel(Text("OK")))
+            case .rematch:
+                Alert(title: Text("Rematch isn't available yet"),
+                      message: Text("Your proposed stake: \(nextStake.trimmingCharacters(in: .whitespacesAndNewlines)). Nobody was invited and no challenge was created."),
+                      dismissButton: .cancel(Text("OK")))
+            }
+        }
+    }
+
+    private var hero: some View {
+        VStack(spacing: 14) {
+            Text("\(round.challengeName.uppercased()) · \(round.month.uppercased()) FINAL")
+                .font(.caption.weight(.bold))
+                .tracking(1.4)
+                .foregroundStyle(GymPalette.muted)
+            ZStack(alignment: .top) {
+                PersonAvatar(name: round.winner, size: 120)
+                    .padding(6)
+                    .overlay(Circle().strokeBorder(GymPalette.accent, lineWidth: 3))
+                    .padding(.top, 26)
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 34))
+                    .foregroundStyle(GymPalette.accent)
+                    .rotationEffect(.degrees(revealed ? -8 : -30))
+                    .offset(x: 34)
+                    .opacity(revealed ? 1 : 0)
+            }
+            .scaleEffect(revealed ? 1 : 0.6)
+            .opacity(revealed ? 1 : 0)
+            .accessibilityHidden(true)
+            Text("\(round.winner) wins \(round.month).")
+                .font(BrandType.display(40))
+                .tracking(-1.2)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(GymPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(round.verifiedVisits == round.targetVisits
+                 ? "\(round.verifiedVisits) of \(round.targetVisits) visits · a perfect month"
+                 : "\(round.verifiedVisits) of \(round.targetVisits) visits")
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.muted)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var standings: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Final table", detail: "\(round.targetVisits) visits to hit")
+            GymCard {
+                VStack(spacing: 0) {
+                    ForEach(Array(table.enumerated()), id: \.element.id) { index, row in
+                        let pays = row.id == loser?.id
+                        let percent = GymRules.completionPercent(verified: row.visits, target: round.targetVisits, weeks: 1)
+                        HStack(spacing: 12) {
+                            Text("\(index + 1)")
+                                .font(BrandType.display(17))
+                                .foregroundStyle(index == 0 ? GymPalette.accent : GymPalette.muted)
+                                .frame(width: 18)
+                            if row.isMe {
+                                MyAvatar(name: row.name, size: 36)
+                            } else {
+                                PersonAvatar(name: row.name, size: 36)
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.isMe ? "You" : row.name)
+                                    .font(.subheadline.weight(row.isMe ? .bold : .semibold))
+                                    .foregroundStyle(GymPalette.ink)
+                                Text(index == 0 ? "Winner" : pays ? "Pays up" : "\(row.visits)/\(round.targetVisits) visits")
+                                    .font(.caption.weight(pays || index == 0 ? .semibold : .regular))
+                                    .foregroundStyle(pays || index == 0 ? GymPalette.accent : GymPalette.muted)
+                            }
+                            Spacer()
+                            Text(verbatim: "\(percent)%")
+                                .font(BrandType.title(17))
+                                .foregroundStyle(pays ? GymPalette.accent : GymPalette.ink)
+                        }
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, pays ? 8 : 0)
+                        .background {
+                            if pays {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(GymPalette.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                            }
+                        }
+                        .opacity(revealed ? 1 : 0)
+                        .offset(y: revealed ? 0 : 12)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.35).delay(0.35 + Double(index) * 0.08),
+                                   value: revealed)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var stakeCard: some View {
+        if let loser {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("THE STAKE · \(round.stake.uppercased())")
+                    .font(.caption.weight(.bold))
+                    .tracking(1.3)
+                    .foregroundStyle(GymPalette.muted)
+                HStack(spacing: 14) {
+                    PersonAvatar(name: loser.name, size: 52)
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(GymPalette.accent, style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
+                    Text(round.consequence)
+                        .font(BrandType.display(26))
+                        .tracking(-0.6)
+                        .foregroundStyle(GymPalette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text("When it's paid, post a photo as proof. It goes to the chat.")
+                    .font(.subheadline)
+                    .foregroundStyle(GymPalette.muted)
+                GlassAction(title: "Post proof it's paid", symbol: "camera") { notice = .proof }
+            }
+            .padding(18)
+            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
+        }
+    }
+
+    private var shareCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Share the result", detail: "Story format")
+            VerdictStoryCard(round: round, table: table)
+                .frame(width: 220, height: 391)
+                .frame(maxWidth: .infinity)
+            GlassAction(title: "Share to stories", symbol: "square.and.arrow.up") { notice = .share }
+        }
+    }
+
+    private var rematch: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Same crew, \(round.nextMonth)?")
+                .font(BrandType.display(28))
+                .tracking(-0.8)
+                .foregroundStyle(GymPalette.ink)
+            Text("Pick the next stake. Everyone sees the rules before they're in.")
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.muted)
+            FlowChips(items: DemoMonthlyRound.stakeIdeas, selected: nextStake) { idea in
+                nextStake = idea
+                stakeFocused = false
+            }
+            TextField("Or write your own", text: $nextStake)
+                .submitLabel(.done)
+                .focused($stakeFocused)
+                .onSubmit { stakeFocused = false }
+                .foregroundStyle(GymPalette.ink)
+                .padding(15)
+                .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(GymPalette.line))
+                .accessibilityLabel("Next round social stake")
+                .onChange(of: nextStake) { _, text in
+                    if text.count > 120 { nextStake = String(text.prefix(120)) }
+                }
+            PrimaryAction(title: "Propose \(round.nextMonth) rematch", symbol: "arrow.triangle.2.circlepath",
+                          enabled: !nextStake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                stakeFocused = false
+                notice = .rematch
+            }
+        }
+    }
+}
+
+/// Stake idea chips that wrap onto as many lines as needed.
+private struct FlowChips: View {
+    let items: [String]
+    let selected: String
+    let pick: (String) -> Void
+
+    var body: some View {
+        WrapLayout(spacing: 8) {
+            ForEach(items, id: \.self) { item in
+                let isOn = item == selected
+                Button { pick(item) } label: {
+                    Text(item)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(isOn ? GymPalette.background : GymPalette.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 40)
+                        .background(isOn ? GymPalette.ink : Color.clear, in: Capsule())
+                        .overlay(Capsule().strokeBorder(isOn ? Color.clear : GymPalette.soft, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+    }
+}
+
+private struct WrapLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: min(widest, width), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+/// The 9:16 card people would post to their stories. Always ink and paper with the red dot,
+/// whatever the appearance, so it looks the same everywhere it is shared.
+private struct VerdictStoryCard: View {
+    let round: DemoMonthlyRound
+    let table: [DemoStanding]
+    private let ink = Color(light: 0x1A1714, dark: 0x1A1714)
+    private let paper = Color(light: 0xF4F1EA, dark: 0xF4F1EA)
+    private let red = Color(light: 0xFF5A36, dark: 0xFF5A36)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(round.challengeName) · \(round.month)")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(paper.opacity(0.7))
+            Spacer(minLength: 0)
+            Image(systemName: "crown.fill")
+                .font(.system(size: 22))
+                .foregroundStyle(red)
+            Text("\(round.winner)\nwins.")
+                .font(.system(size: 34, weight: .heavy))
+                .tracking(-1)
+                .foregroundStyle(paper)
+                .lineSpacing(-4)
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(Array(table.enumerated()), id: \.element.id) { index, row in
+                    HStack {
+                        Text("\(index + 1)  \(row.name)")
+                        Spacer()
+                        Text("\(row.visits)/\(round.targetVisits)")
+                    }
+                    .font(.system(size: 11, weight: index == 0 ? .bold : .medium))
+                    .foregroundStyle(index == table.count - 1 ? red : paper)
+                }
+            }
+            .padding(.top, 4)
+            Text(round.consequence)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(ink)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(red, in: Capsule())
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Text("allin")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(paper)
+                Circle().fill(red).frame(width: 6, height: 6)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(ink, in: RoundedRectangle(cornerRadius: 22))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Story card: \(round.winner) wins \(round.month). \(round.consequence).")
     }
 }

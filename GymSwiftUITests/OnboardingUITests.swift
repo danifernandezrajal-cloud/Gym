@@ -117,6 +117,25 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Bring someone in."].waitForExistence(timeout: 5))
     }
 
+    func testNotificationSettingsAreChosenPerKindWithQuietHours() {
+        let app = XCUIApplication()
+        joinSample(in: app)
+
+        app.tabBars.buttons["You"].tap()
+        let row = app.buttons["Notifications"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Danger zone"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Nudges"].exists)
+
+        let quiet = app.switches["Quiet hours"]
+        XCTAssertTrue(quiet.waitForExistence(timeout: 5))
+        let wasOn = (quiet.value as? String) == "1"
+        quiet.tap()
+        XCTAssertNotEqual((quiet.value as? String) == "1", wasOn)
+        quiet.tap()
+    }
+
     func testLatestCheckInOpensTheChallengeChat() {
         let app = XCUIApplication()
         joinSample(in: app)

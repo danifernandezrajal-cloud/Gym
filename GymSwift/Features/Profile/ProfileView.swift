@@ -5,6 +5,10 @@ struct ProfileView: View {
     let name: String
     let reset: () -> Void
     @State private var confirmReset = false
+    @State private var showingNotifications = false
+    @AppStorage(NotificationPrefs.quietFromKey) private var quietFrom = NotificationPrefs.defaultQuietFrom
+    @AppStorage(NotificationPrefs.quietToKey) private var quietTo = NotificationPrefs.defaultQuietTo
+    @AppStorage(NotificationPrefs.quietKey) private var quietOn = true
 
     var body: some View {
         ZStack {
@@ -70,6 +74,33 @@ struct ProfileView: View {
                         }
                     }
 
+                    Button { showingNotifications = true } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "bell.fill")
+                                .font(.system(size: 18))
+                                .foregroundStyle(GymPalette.accent)
+                                .frame(width: 44, height: 44)
+                                .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Notifications")
+                                    .font(.headline)
+                                    .foregroundStyle(GymPalette.ink)
+                                Text(quietOn ? "Quiet \(GymRules.clock(quietFrom))–\(GymRules.clock(quietTo))" : "No quiet hours")
+                                    .font(.subheadline)
+                                    .foregroundStyle(GymPalette.muted)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(GymPalette.muted)
+                        }
+                        .padding(14)
+                        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+                        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Notifications")
+
                     GlassAction(title: "Change name", symbol: "arrow.counterclockwise") {
                         confirmReset = true
                     }
@@ -79,6 +110,7 @@ struct ProfileView: View {
                 .padding(.bottom, 24)
             }
         }
+        .sheet(isPresented: $showingNotifications) { NotificationSettingsView() }
         .confirmationDialog("Remove the name and photo saved on this iPhone?", isPresented: $confirmReset) {
             Button("Remove name and photo", role: .destructive, action: reset)
         } message: {
@@ -98,5 +130,180 @@ struct ProfileView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Notification preferences, kept on this iPhone. Few and worth it: friends at the gym and
+/// reactions are batched, only the danger reminder is urgent, and nothing comes in quiet hours.
+enum NotificationPrefs {
+    static let quietKey = "notify_quiet_on"
+    static let quietFromKey = "notify_quiet_from"
+    static let quietToKey = "notify_quiet_to"
+    static let reminderKey = "notify_reminder_at"
+    static let defaultQuietFrom = 23 * 60
+    static let defaultQuietTo = 8 * 60
+    static let defaultReminder = 18 * 60 + 30
+
+    struct Kind: Identifiable {
+        let id: String
+        let title: String
+        let example: String
+        let when: String
+        let symbol: String
+    }
+
+    static let kinds: [Kind] = [
+        .init(id: "notify_friends", title: "Friends at the gym", example: "Willy and Lucas went today",
+              when: "Grouped, once or twice a day", symbol: "figure.walk"),
+        .init(id: "notify_nudges", title: "Nudges", example: "Lucas nudged you 👀",
+              when: "Right away", symbol: "hand.point.right"),
+        .init(id: "notify_chat", title: "Reactions and messages", example: "3 reactions to your photo",
+              when: "Grouped", symbol: "bubble.left.and.bubble.right"),
+        .init(id: "notify_danger", title: "Danger zone", example: "1 more, 2 days left",
+              when: "Once a week, at your reminder time", symbol: "exclamationmark.triangle"),
+        .init(id: "notify_week", title: "Week wrap-up", example: "Week 3: Willy 4/4, you 3/4",
+              when: "Sunday night", symbol: "calendar"),
+        .init(id: "notify_round", title: "Round results", example: "Willy wins October. Santi buys dinner",
+              when: "When the round closes", symbol: "trophy")
+    ]
+}
+
+struct NotificationSettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(NotificationPrefs.quietKey) private var quietOn = true
+    @AppStorage(NotificationPrefs.quietFromKey) private var quietFrom = NotificationPrefs.defaultQuietFrom
+    @AppStorage(NotificationPrefs.quietToKey) private var quietTo = NotificationPrefs.defaultQuietTo
+    @AppStorage(NotificationPrefs.reminderKey) private var reminder = NotificationPrefs.defaultReminder
+
+    var body: some View {
+        ZStack {
+            GymBackground()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    HStack {
+                        Spacer()
+                        Button("Close", systemImage: "xmark") { dismiss() }
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(GymPalette.ink)
+                            .frame(width: 44, height: 44)
+                            .gymGlass(in: Circle())
+                            .accessibilityLabel("Close")
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Notifications")
+                            .font(BrandType.display(36))
+                            .tracking(-1)
+                            .foregroundStyle(GymPalette.ink)
+                        Text("A few, and only ones worth it. At most 3 a day.")
+                            .font(.body)
+                            .foregroundStyle(GymPalette.muted)
+                    }
+
+                    GymCard {
+                        VStack(spacing: 0) {
+                            ForEach(Array(NotificationPrefs.kinds.enumerated()), id: \.element.id) { index, kind in
+                                KindToggle(kind: kind)
+                                    .padding(.vertical, 12)
+                                    .overlay(alignment: .top) {
+                                        if index > 0 { Rectangle().fill(GymPalette.line).frame(height: 1) }
+                                    }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "Your reminder", detail: "For the danger zone")
+                        GymCard {
+                            DatePicker("Remind me at", selection: minutes($reminder), displayedComponents: .hourAndMinute)
+                                .font(.headline)
+                                .foregroundStyle(GymPalette.ink)
+                                .tint(GymPalette.accent)
+                        }
+                        Text("Pick when you usually go. If you're behind, that's when we'll tell you.")
+                            .font(.footnote)
+                            .foregroundStyle(GymPalette.muted)
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "Quiet hours", detail: quietOn ? "\(GymRules.clock(quietFrom))–\(GymRules.clock(quietTo))" : "Off")
+                        GymCard {
+                            VStack(spacing: 12) {
+                                Toggle("Quiet hours", isOn: $quietOn)
+                                    .font(.headline)
+                                    .foregroundStyle(GymPalette.ink)
+                                if quietOn {
+                                    Rectangle().fill(GymPalette.line).frame(height: 1)
+                                    DatePicker("From", selection: minutes($quietFrom), displayedComponents: .hourAndMinute)
+                                    DatePicker("To", selection: minutes($quietTo), displayedComponents: .hourAndMinute)
+                                }
+                            }
+                            .foregroundStyle(GymPalette.ink)
+                            .tint(GymPalette.accent)
+                        }
+                        Text("Nothing arrives in quiet hours; it waits until they end. Nudges too.")
+                            .font(.footnote)
+                            .foregroundStyle(GymPalette.muted)
+                    }
+
+                    Label("Notifications arrive with accounts. These choices are saved on this iPhone, and nothing is sent yet.",
+                          systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(GymPalette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 16)
+                .padding(.bottom, 30)
+            }
+        }
+    }
+
+    /// A time picker binding over minutes after midnight, stored as an Int.
+    private func minutes(_ value: Binding<Int>) -> Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: value.wrappedValue / 60, minute: value.wrappedValue % 60,
+                                      second: 0, of: .now) ?? .now
+            },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                value.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            }
+        )
+    }
+}
+
+private struct KindToggle: View {
+    let kind: NotificationPrefs.Kind
+    @AppStorage private var isOn: Bool
+
+    init(kind: NotificationPrefs.Kind) {
+        self.kind = kind
+        _isOn = AppStorage(wrappedValue: true, kind.id)
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(isOn ? GymPalette.accent : GymPalette.muted)
+                    .frame(width: 24)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(kind.title)
+                        .font(BrandType.title(16))
+                        .foregroundStyle(GymPalette.ink)
+                    Text("“\(kind.example)”")
+                        .font(.footnote)
+                        .foregroundStyle(GymPalette.ink.opacity(0.8))
+                    Text(kind.when)
+                        .font(.caption)
+                        .foregroundStyle(GymPalette.muted)
+                }
+            }
+        }
+        .tint(GymPalette.accent)
+        .accessibilityHint(kind.when)
     }
 }

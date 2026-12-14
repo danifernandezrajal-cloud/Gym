@@ -330,6 +330,19 @@ enum GymRules {
         }
     }
 
+    /// Whether a time of day (minutes after midnight) falls in quiet hours. Quiet hours can run
+    /// past midnight (23:00 to 08:00); equal start and end means no quiet hours.
+    static func isQuiet(minute: Int, from start: Int, to end: Int) -> Bool {
+        guard start != end else { return false }
+        return start < end ? (start..<end).contains(minute) : (minute >= start || minute < end)
+    }
+
+    /// "23:00" from minutes after midnight.
+    static func clock(_ minutes: Int) -> String {
+        let m = ((minutes % 1440) + 1440) % 1440
+        return String(format: "%02d:%02d", m / 60, m % 60)
+    }
+
     static func mostUrgent(_ challenges: [DemoChallenge]) -> DemoChallenge? {
         var best: (challenge: DemoChallenge, missing: Int)?
         for challenge in challenges {

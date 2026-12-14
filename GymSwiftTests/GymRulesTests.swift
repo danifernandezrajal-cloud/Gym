@@ -79,6 +79,17 @@ final class GymRulesTests: XCTestCase {
         XCTAssertTrue(GymRules.teamWeeks(.morningCrew).isEmpty)
     }
 
+    func testQuietHoursCanRunPastMidnight() {
+        XCTAssertTrue(GymRules.isQuiet(minute: 23 * 60 + 30, from: 23 * 60, to: 8 * 60))
+        XCTAssertTrue(GymRules.isQuiet(minute: 7 * 60, from: 23 * 60, to: 8 * 60))
+        XCTAssertFalse(GymRules.isQuiet(minute: 8 * 60, from: 23 * 60, to: 8 * 60))
+        XCTAssertFalse(GymRules.isQuiet(minute: 12 * 60, from: 23 * 60, to: 8 * 60))
+        XCTAssertTrue(GymRules.isQuiet(minute: 14 * 60, from: 13 * 60, to: 15 * 60))
+        XCTAssertFalse(GymRules.isQuiet(minute: 14 * 60, from: 9 * 60, to: 9 * 60))
+        XCTAssertEqual(GymRules.clock(23 * 60), "23:00")
+        XCTAssertEqual(GymRules.clock(8 * 60 + 5), "08:05")
+    }
+
     func testRemainingVisitsNeverGoNegative() {
         XCTAssertEqual(GymRules.remaining(weekCount: 3, target: 4), 1)
         XCTAssertEqual(GymRules.remaining(weekCount: 5, target: 4), 0)

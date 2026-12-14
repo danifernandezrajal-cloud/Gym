@@ -204,6 +204,17 @@ struct CheckInOutcome: Identifiable, Equatable {
 }
 
 enum GymRules {
+    /// A short, readable invite code from the challenge name: up to six letters A–Z, then two digits.
+    /// Placeholder until the server issues real, unguessable codes.
+    static func inviteCode(for name: String) -> String {
+        let letters = String(name.uppercased().unicodeScalars
+            .filter { (65...90).contains($0.value) }
+            .prefix(6)
+            .map(Character.init))
+        let digits = name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 90 + 10
+        return (letters.isEmpty ? "CREW" : letters) + String(digits)
+    }
+
     static func completionPercent(verified: Int, target: Int, weeks: Int) -> Int {
         guard target > 0, weeks > 0 else { return 0 }
         let required = target * weeks

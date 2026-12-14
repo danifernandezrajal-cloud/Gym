@@ -54,6 +54,13 @@ final class GymRulesTests: XCTestCase {
         XCTAssertFalse(outcome[1].completesWeek)
     }
 
+    func testInviteCodesAreShortReadableAndStable() {
+        XCTAssertEqual(GymRules.inviteCode(for: "Madrid Grind"), "MADRID55")
+        XCTAssertEqual(GymRules.inviteCode(for: "Madrid Grind"), GymRules.inviteCode(for: "Madrid Grind"))
+        XCTAssertTrue(GymRules.inviteCode(for: "123").hasPrefix("CREW"))
+        XCTAssertTrue(GymRules.inviteCode(for: "Éclair crew 💪").allSatisfy { $0.isASCII && ($0.isUppercase || $0.isNumber) })
+    }
+
     func testRemainingVisitsNeverGoNegative() {
         XCTAssertEqual(GymRules.remaining(weekCount: 3, target: 4), 1)
         XCTAssertEqual(GymRules.remaining(weekCount: 5, target: 4), 0)

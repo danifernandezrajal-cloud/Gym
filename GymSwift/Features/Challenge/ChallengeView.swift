@@ -24,6 +24,8 @@ struct RoundView: View {
     @State private var selectedID = DemoChallenge.all.first?.id ?? ""
     @State private var showingNudgeNotice = false
     @State private var showingVerdict = false
+    @State private var showingInvite = false
+    @AppStorage("gym_swift_demo_name") private var myName = ""
 
     private var challenge: DemoChallenge {
         DemoChallenge.all.first { $0.id == selectedID } ?? .madrid
@@ -35,14 +37,25 @@ struct RoundView: View {
                 GymBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(GymPalette.muted)
-                            Text(mode == .race ? "The race" : "The chat")
-                                .font(BrandType.display(36))
-                                .tracking(-1)
-                                .foregroundStyle(GymPalette.ink)
+                        HStack(alignment: .bottom) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(GymPalette.muted)
+                                Text(mode == .race ? "The race" : "The chat")
+                                    .font(BrandType.display(36))
+                                    .tracking(-1)
+                                    .foregroundStyle(GymPalette.ink)
+                            }
+                            Spacer()
+                            Button { showingInvite = true } label: {
+                                Image(systemName: "person.badge.plus")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(GymPalette.ink)
+                                    .frame(width: 44, height: 44)
+                                    .gymGlass(in: Circle())
+                            }
+                            .accessibilityLabel("Invite friends to \(challenge.name)")
                         }
                         picker
                         Picker("View", selection: $mode) {
@@ -77,6 +90,9 @@ struct RoundView: View {
         .sensoryFeedback(.selection, trigger: mode)
         .fullScreenCover(isPresented: $showingVerdict) {
             VerdictView(round: .october)
+        }
+        .sheet(isPresented: $showingInvite) {
+            InviteSheet(challenge: challenge, me: myName.isEmpty ? "Dani" : myName)
         }
         .alert("Nudges aren't available yet", isPresented: $showingNudgeNotice) {
             Button("OK", role: .cancel) {}

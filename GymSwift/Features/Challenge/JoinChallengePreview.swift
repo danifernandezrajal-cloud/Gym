@@ -98,3 +98,167 @@ struct JoinChallengePreview: View {
         }
     }
 }
+
+/// What friends see when they get the invite: who invited them, the rules and the stake,
+/// and the code. Codes are placeholders until the server issues real ones.
+struct InviteCard: View {
+    let challengeName: String
+    let host: String
+    let weeklyTarget: Int
+    let weeks: Int
+    let stake: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                MyAvatar(name: host, size: 28)
+                Text("\(host) invited you")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GymPalette.ink)
+                Spacer()
+                Text("YOU'RE INVITED")
+                    .font(.caption2.bold())
+                    .tracking(1.2)
+                    .foregroundStyle(GymPalette.accent)
+            }
+            Text(challengeName)
+                .font(BrandType.display(30))
+                .tracking(-0.8)
+                .foregroundStyle(GymPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("\(weeklyTarget) visits a week · \(weeks) weeks · photo check-ins")
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.muted)
+            Label(stake, systemImage: "trophy.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(GymPalette.ink)
+                .labelStyle(InviteStakeLabel())
+            HStack {
+                Text("CODE")
+                    .font(.caption.bold())
+                    .tracking(1.3)
+                    .foregroundStyle(GymPalette.muted)
+                Spacer()
+                Text(GymRules.inviteCode(for: challengeName))
+                    .font(.system(.title3, design: .monospaced).weight(.bold))
+                    .foregroundStyle(GymPalette.ink)
+            }
+            .padding(14)
+            .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityElement(children: .combine)
+        }
+        .padding(18)
+        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
+    }
+}
+
+private struct InviteStakeLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.foregroundStyle(GymPalette.accent)
+            configuration.title
+        }
+    }
+}
+
+/// Who is in so far, with open seats for the friends still to join.
+struct CrewLobby: View {
+    let me: String
+    let others: [String]
+    let openSeats: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Who's in", detail: others.isEmpty ? "Starts when a friend joins" : "\(others.count + 1) in")
+            HStack(alignment: .top, spacing: 14) {
+                seat(name: "You") { MyAvatar(name: me, size: 50) }
+                ForEach(others, id: \.self) { name in
+                    seat(name: name) { PersonAvatar(name: name, size: 50) }
+                }
+                ForEach(0..<openSeats, id: \.self) { _ in
+                    seat(name: "Waiting", muted: true) {
+                        Circle()
+                            .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                            .frame(width: 50, height: 50)
+                            .overlay(Image(systemName: "plus").foregroundStyle(GymPalette.muted))
+                    }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(others.isEmpty
+                ? "Only you so far. Waiting for friends to join."
+                : "You, \(others.joined(separator: ", ")) are in.")
+        }
+    }
+
+    private func seat<Avatar: View>(name: String, muted: Bool = false, @ViewBuilder avatar: () -> Avatar) -> some View {
+        VStack(spacing: 6) {
+            avatar()
+            Text(name)
+                .font(.caption.weight(muted ? .regular : .semibold))
+                .foregroundStyle(muted ? GymPalette.muted : GymPalette.ink)
+        }
+    }
+}
+
+/// Invite more friends to a challenge that already exists (from Round).
+struct InviteSheet: View {
+    let challenge: DemoChallenge
+    let me: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var showingNotice = false
+
+    var body: some View {
+        ZStack {
+            GymBackground()
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    Spacer()
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(GymPalette.ink)
+                        .frame(width: 44, height: 44)
+                        .gymGlass(in: Circle())
+                        .accessibilityLabel("Close")
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        Text("Bring someone in.")
+                            .font(BrandType.display(36))
+                            .tracking(-1)
+                            .foregroundStyle(GymPalette.ink)
+                        Text("New friends join from next week, with the same rules and stake.")
+                            .font(.body)
+                            .foregroundStyle(GymPalette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        InviteCard(challengeName: challenge.name, host: me,
+                                   weeklyTarget: challenge.weeklyTarget, weeks: challenge.durationWeeks,
+                                   stake: challenge.stake)
+                        CrewLobby(me: me,
+                                  others: challenge.members.filter { !$0.isMe }.map(\.name),
+                                  openSeats: 0)
+                    }
+                }
+                .scrollIndicators(.hidden)
+                PrimaryAction(title: "Share invite", symbol: "square.and.arrow.up") { showingNotice = true }
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
+        }
+        .inviteNotice(isPresented: $showingNotice)
+    }
+}
+
+extension View {
+    /// Invites need accounts and real codes, so sharing says so instead of sending a code that
+    /// doesn't work.
+    func inviteNotice(isPresented: Binding<Bool>) -> some View {
+        alert("Invites aren't available yet", isPresented: isPresented) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Nothing was sent. Invites arrive with accounts, so this code doesn't work yet.")
+        }
+    }
+}

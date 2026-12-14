@@ -5,7 +5,7 @@ private enum SetupStep: Int, CaseIterable {
 }
 
 struct ChallengeSetupPreview: View {
-    let onExplore: () -> Void
+    let onCreate: (ChallengeDraft) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var nameFocused: Bool
@@ -56,7 +56,7 @@ struct ChallengeSetupPreview: View {
                               symbol: "arrow.right",
                               enabled: step == .stakes ? !draft.stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                   : step != .review || draft.isValid) {
-                    if step == .review { onExplore() }
+                    if step == .review { onCreate(draft) }
                     else { move(1) }
                 }
             }

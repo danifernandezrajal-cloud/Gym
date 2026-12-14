@@ -2,10 +2,10 @@ import SwiftUI
 
 /// Onboarding, with as little friction as possible:
 /// welcome → see the invite (or set up a challenge) → "I'm in" → sign in with Apple or Google →
-/// name. Sign-in asks only at the moment of commitment, after the person has seen the challenge.
+/// name, and for a new challenge, inviting the crew. Sign-in asks only at the moment of commitment, after the person has seen the challenge.
 /// Until the backend exists, sign-in says so and lets the person keep exploring locally.
 private enum OnboardingStage: Int, CaseIterable {
-    case welcome, signIn, profile
+    case welcome, signIn, profile, invite
 }
 
 private enum OnboardingPath: String, Identifiable {
@@ -28,6 +28,8 @@ struct OnboardingFlow: View {
     @State private var sheet: OnboardingPath?
     @State private var chosenPath: OnboardingPath = .join
     @State private var signInAttempt: SignInProvider?
+    @State private var draft = ChallengeDraft()
+    @State private var showingInviteNotice = false
 
     private var validName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -58,6 +60,7 @@ struct OnboardingFlow: View {
                         case .welcome: welcome
                         case .signIn: signIn
                         case .profile: profile
+                        case .invite: invite
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -78,7 +81,10 @@ struct OnboardingFlow: View {
             case .join:
                 JoinChallengePreview { committed(to: .join) }
             case .create:
-                ChallengeSetupPreview { committed(to: .create) }
+                ChallengeSetupPreview { created in
+                    draft = created
+                    committed(to: .create)
+                }
             }
         }
         .alert("Sign-in isn't available yet", isPresented: signInAlertShown, presenting: signInAttempt) { _ in
@@ -135,10 +141,10 @@ struct OnboardingFlow: View {
             GymCard {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(chosenPath == .join ? "Madrid Grind" : "Your new challenge")
+                        Text(chosenPath == .join ? "Madrid Grind" : draft.name)
                             .font(BrandType.title(17))
                             .foregroundStyle(GymPalette.ink)
-                        Text(chosenPath == .join ? "4 per week · Loser buys dinner" : "Invite friends right after")
+                        Text(chosenPath == .join ? "4 per week · Loser buys dinner" : "\(draft.weeklyTarget) per week · Invite friends right after")
                             .font(.caption)
                             .foregroundStyle(GymPalette.muted)
                     }
@@ -155,6 +161,25 @@ struct OnboardingFlow: View {
                 }
             }
         }
+    }
+
+    private var invite: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Text("Get your\ncrew in.")
+                .font(BrandType.display(40))
+                .tracking(-1.4)
+                .foregroundStyle(GymPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Send the invite to your group chat. Friends see the rules before they're in, and the round starts once one of them joins.")
+                .font(.body)
+                .foregroundStyle(GymPalette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            InviteCard(challengeName: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                       host: validName, weeklyTarget: draft.weeklyTarget,
+                       weeks: draft.durationWeeks, stake: draft.stake)
+            CrewLobby(me: validName, others: [], openSeats: 3)
+        }
+        .inviteNotice(isPresented: $showingInviteNotice)
     }
 
     private var profile: some View {
@@ -202,8 +227,11 @@ struct OnboardingFlow: View {
             case .profile:
                 PrimaryAction(title: "Continue", symbol: "arrow.right", enabled: !validName.isEmpty) {
                     nameFocused = false
-                    demoName = validName
+                    if chosenPath == .create { move(to: .invite) } else { demoName = validName }
                 }
+            case .invite:
+                PrimaryAction(title: "Share invite", symbol: "square.and.arrow.up") { showingInviteNotice = true }
+                GlassAction(title: "I'll invite them later", symbol: "clock") { demoName = validName }
             }
         }
     }

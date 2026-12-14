@@ -1,7 +1,7 @@
 import XCTest
 
 final class OnboardingUITests: XCTestCase {
-    func testCreatePreviewReviewsRulesBeforeShowingToday() {
+    func testCreateReviewsRulesThenInvitesTheCrewBeforeShowingToday() {
         let app = XCUIApplication()
         launchFresh(app)
 
@@ -27,6 +27,14 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["5 visits per week"].exists)
         app.buttons["Create challenge"].tap()
         signInAndName(in: app, provider: "Apple")
+
+        // Right after creating: invite the crew. Sharing says invites aren't live yet.
+        XCTAssertTrue(app.staticTexts["Morning Crew"].waitForExistence(timeout: 5))
+        app.buttons["Share invite"].tap()
+        let notice = app.alerts["Invites aren't available yet"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        notice.buttons["OK"].tap()
+        app.buttons["I'll invite them later"].tap()
 
         XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Check in"].firstMatch.exists)
@@ -79,6 +87,19 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Rules and history for Madrid Grind"].tap()
         app.buttons["History"].tap()
         XCTAssertTrue(app.buttons["See October's verdict"].waitForExistence(timeout: 5))
+    }
+
+    func testRoundCanInviteMoreFriends() {
+        let app = XCUIApplication()
+        joinSample(in: app)
+
+        app.tabBars.buttons["Round"].tap()
+        let invite = app.buttons["Invite friends to Madrid Grind"]
+        XCTAssertTrue(invite.waitForExistence(timeout: 5))
+        invite.tap()
+        XCTAssertTrue(app.staticTexts["Bring someone in."].waitForExistence(timeout: 5))
+        app.buttons["Share invite"].tap()
+        XCTAssertTrue(app.alerts["Invites aren't available yet"].waitForExistence(timeout: 5))
     }
 
     func testLatestCheckInOpensTheChallengeChat() {

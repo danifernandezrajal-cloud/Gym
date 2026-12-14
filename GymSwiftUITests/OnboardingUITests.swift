@@ -102,6 +102,21 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.alerts["Invites aren't available yet"].waitForExistence(timeout: 5))
     }
 
+    func testAChallengeThatHasntStartedShowsTheStartingLine() {
+        let app = XCUIApplication()
+        joinSample(in: app)
+
+        app.tabBars.buttons["Round"].tap()
+        let upcoming = app.buttons["Morning Crew, starts tomorrow"]
+        XCTAssertTrue(upcoming.waitForExistence(timeout: 5))
+        upcoming.tap()
+        XCTAssertTrue(app.staticTexts["The starting line"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Day one is tomorrow."].exists)
+        XCTAssertFalse(app.buttons["Nudge Santi"].exists)
+        app.buttons["Invite friends"].tap()
+        XCTAssertTrue(app.staticTexts["Bring someone in."].waitForExistence(timeout: 5))
+    }
+
     func testLatestCheckInOpensTheChallengeChat() {
         let app = XCUIApplication()
         joinSample(in: app)

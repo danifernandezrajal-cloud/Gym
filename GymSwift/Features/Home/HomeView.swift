@@ -126,6 +126,28 @@ struct HomeView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                ForEach(DemoChallenge.upcoming) { challenge in
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(challenge.name)
+                                .font(BrandType.title(17))
+                                .foregroundStyle(GymPalette.ink)
+                            Text("\(challenge.members.count) in · \(challenge.weeklyTarget) per week · \(challenge.stake)")
+                                .font(.caption)
+                                .foregroundStyle(GymPalette.muted)
+                        }
+                        Spacer(minLength: 8)
+                        Label(GymRules.startLabel(daysUntilStart: challenge.startsIn), systemImage: "clock")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(GymPalette.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .overlay(Capsule().strokeBorder(GymPalette.accent, style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
+                    }
+                    .padding(.vertical, 12)
+                    .overlay(alignment: .top) { Rectangle().fill(GymPalette.line).frame(height: 1) }
+                    .accessibilityElement(children: .combine)
+                }
             }
         }
     }

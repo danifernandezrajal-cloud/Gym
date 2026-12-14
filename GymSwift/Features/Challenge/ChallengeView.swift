@@ -28,7 +28,13 @@ struct RoundView: View {
     @AppStorage("gym_swift_demo_name") private var myName = ""
 
     private var challenge: DemoChallenge {
-        DemoChallenge.all.first { $0.id == selectedID } ?? .madrid
+        (DemoChallenge.all + DemoChallenge.upcoming).first { $0.id == selectedID } ?? .madrid
+    }
+
+    private var eyebrow: String {
+        challenge.isUpcoming
+            ? "\(GymRules.startLabel(daysUntilStart: challenge.startsIn)) · \(challenge.weeklyTarget) per week · \(challenge.durationWeeks) weeks"
+            : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week"
     }
 
     var body: some View {
@@ -39,10 +45,10 @@ struct RoundView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         HStack(alignment: .bottom) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
+                                Text(eyebrow)
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(GymPalette.muted)
-                                Text(mode == .race ? "The race" : "The chat")
+                                Text(mode == .chat ? "The chat" : challenge.isUpcoming ? "The starting line" : "The race")
                                     .font(BrandType.display(36))
                                     .tracking(-1)
                                     .foregroundStyle(GymPalette.ink)
@@ -64,6 +70,10 @@ struct RoundView: View {
                         .pickerStyle(.segmented)
                         if mode == .chat {
                             ChallengeChat(challenge: challenge)
+                        } else if challenge.isUpcoming {
+                            StartingLine(challenge: challenge, me: myName.isEmpty ? "Dani" : myName) {
+                                showingInvite = true
+                            }
                         } else {
                             if challenge.id == DemoChallenge.madrid.id {
                                 verdictBanner
@@ -153,7 +163,7 @@ struct RoundView: View {
     private var picker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(DemoChallenge.all) { item in
+                ForEach(DemoChallenge.all + DemoChallenge.upcoming) { item in
                     let selected = item.id == selectedID
                     Button {
                         selectedID = item.id
@@ -167,7 +177,7 @@ struct RoundView: View {
                             .overlay(Capsule().strokeBorder(selected ? Color.clear : GymPalette.soft, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(item.name)
+                    .accessibilityLabel(item.isUpcoming ? "\(item.name), \(GymRules.startLabel(daysUntilStart: item.startsIn).lowercased())" : item.name)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
@@ -179,6 +189,9 @@ struct RoundView: View {
         GymRules.ranked(challenge.members, target: challenge.weeklyTarget, weeks: challenge.currentWeek)
     }
 
+    /// The first days of a round, before anyone has checked in: nobody is in danger yet.
+    private var noOneYet: Bool { challenge.members.allSatisfy { $0.verifiedTotal == 0 } }
+
     private var race: some View {
         let members = ranked
         return GymCard {
@@ -188,9 +201,14 @@ struct RoundView: View {
                 ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
                     RaceLane(member: member,
                              percent: member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek),
-                             inDanger: members.count > 1 && index == members.count - 1)
+                             inDanger: !noOneYet && members.count > 1 && index == members.count - 1)
                 }
-                if let last = members.last, members.count > 1 {
+                if noOneYet {
+                    Label("Nobody has checked in yet. The first photo takes the lead.", systemImage: "flag")
+                        .font(.footnote)
+                        .foregroundStyle(GymPalette.muted)
+                        .padding(.top, 8)
+                } else if let last = members.last, members.count > 1 {
                     let missing = GymRules.remaining(weekCount: last.weekCount, target: challenge.weeklyTarget)
                     HStack(spacing: 10) {
                         Circle()
@@ -1118,5 +1136,72 @@ private struct VerdictStoryCard: View {
         .background(ink, in: RoundedRectangle(cornerRadius: 22))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Story card: \(round.winner) wins \(round.month). \(round.consequence).")
+    }
+}
+
+/// A challenge before its first day: when it starts, who is in, everyone lined up at zero,
+/// and the rules everyone accepted. Visits only count from day one.
+private struct StartingLine: View {
+    let challenge: DemoChallenge
+    let me: String
+    let invite: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label(GymRules.startLabel(daysUntilStart: challenge.startsIn).uppercased(), systemImage: "clock")
+                    .font(.caption.weight(.bold))
+                    .tracking(1.2)
+                    .foregroundStyle(GymPalette.accent)
+                Text(challenge.startsIn == 1 ? "Day one is tomorrow." : "Day one is in \(challenge.startsIn) days.")
+                    .font(BrandType.display(28))
+                    .tracking(-0.6)
+                    .foregroundStyle(GymPalette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Visits count from then. Your first check-in could put you in the lead.")
+                    .font(.subheadline)
+                    .foregroundStyle(GymPalette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
+
+            GymCard {
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionHeader(title: challenge.stake, detail: "Everyone at 0%")
+                        .padding(.bottom, 6)
+                    ForEach(challenge.members) { member in
+                        RaceLane(member: member, percent: 0, inDanger: false)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                CrewLobby(me: me,
+                          others: challenge.members.filter { !$0.isMe }.map(\.name),
+                          openSeats: challenge.openSeats)
+                GlassAction(title: "Invite friends", symbol: "person.badge.plus", action: invite)
+            }
+
+            GymCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "The rules", detail: "Locked once it starts")
+                    rule("calendar", "\(challenge.weeklyTarget) visits a week, for \(challenge.durationWeeks) weeks")
+                    rule("camera", "One photo per visit, taken on the spot")
+                    rule("trophy", challenge.stake)
+                }
+            }
+        }
+    }
+
+    private func rule(_ symbol: String, _ text: String) -> some View {
+        Label {
+            Text(text).foregroundStyle(GymPalette.ink)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(GymPalette.accent)
+        }
+        .font(.subheadline)
     }
 }

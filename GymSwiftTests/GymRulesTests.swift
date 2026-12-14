@@ -61,6 +61,15 @@ final class GymRulesTests: XCTestCase {
         XCTAssertTrue(GymRules.inviteCode(for: "Éclair crew 💪").allSatisfy { $0.isASCII && ($0.isUppercase || $0.isNumber) })
     }
 
+    func testUpcomingChallengesSayWhenTheyStartAndDontCountVisitsYet() {
+        XCTAssertEqual(GymRules.startLabel(daysUntilStart: 0), "Started")
+        XCTAssertEqual(GymRules.startLabel(daysUntilStart: 1), "Starts tomorrow")
+        XCTAssertEqual(GymRules.startLabel(daysUntilStart: 4), "Starts in 4 days")
+        XCTAssertTrue(DemoChallenge.upcoming.allSatisfy(\.isUpcoming))
+        XCTAssertFalse(DemoChallenge.all.contains(where: \.isUpcoming))
+        XCTAssertEqual(GymRules.checkInOutcome(DemoChallenge.all).map(\.id), ["madrid", "early-birds"])
+    }
+
     func testRemainingVisitsNeverGoNegative() {
         XCTAssertEqual(GymRules.remaining(weekCount: 3, target: 4), 1)
         XCTAssertEqual(GymRules.remaining(weekCount: 5, target: 4), 0)

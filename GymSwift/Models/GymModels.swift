@@ -76,6 +76,12 @@ struct DemoChallenge: Identifiable {
     let members: [DemoMember]
     let posts: [DemoPost]
     var chat: [DemoChatItem] = []
+    /// Days until the round starts; 0 once it is running. Visits only count from the start.
+    var startsIn = 0
+    /// Seats still open for invited friends.
+    var openSeats = 0
+
+    var isUpcoming: Bool { startsIn > 0 }
 
     /// The signed-in person in the sample data. Their visits count in every challenge they belong to.
     static let meID = "dani"
@@ -125,7 +131,29 @@ struct DemoChallenge: Identifiable {
         ]
     )
 
+    /// A challenge just created, before its first day: the starting line.
+    static let morningCrew = DemoChallenge(
+        id: "morning-crew", name: "Morning Crew", currentWeek: 0, durationWeeks: 6,
+        weeklyTarget: 3, stake: "Loser buys coffee for a week",
+        members: [
+            .init(id: "dani", name: "Dani", weekCount: 0, verifiedTotal: 0),
+            .init(id: "ana", name: "Ana", weekCount: 0, verifiedTotal: 0)
+        ],
+        posts: [],
+        chat: [
+            .init(id: "c1", time: "Yesterday", kind: .system(text: "Dani created Morning Crew · 3 visits a week", symbol: "sparkles", alert: false)),
+            .init(id: "c2", time: "Yesterday", kind: .system(text: "Ana is in", symbol: "person.badge.plus", alert: false)),
+            .init(id: "c3", time: "Yesterday", kind: .message(person: "Ana", text: "Coffee's on whoever loses ☕️ See you Monday")),
+            .init(id: "c4", time: "Today", kind: .system(text: "Starts tomorrow. The first photo takes the lead.", symbol: "flag", alert: false))
+        ],
+        startsIn: 1,
+        openSeats: 2
+    )
+
+    /// Running challenges: visits count in all of them.
     static let all: [DemoChallenge] = [.madrid, .earlyBirds]
+    /// Created but not started yet: visits don't count there until day one.
+    static let upcoming: [DemoChallenge] = [.morningCrew]
 }
 
 /// One day of the signed-in person's sample week. Visits belong to the person, not to a
@@ -258,6 +286,15 @@ enum GymRules {
 
     /// The challenge where the signed-in person is furthest from this week's target.
     /// Returns nil when every weekly target is already met. Ties keep the original order.
+    /// "Starts tomorrow", "Starts in 3 days", or "Started".
+    static func startLabel(daysUntilStart days: Int) -> String {
+        switch days {
+        case ...0: return "Started"
+        case 1: return "Starts tomorrow"
+        default: return "Starts in \(days) days"
+        }
+    }
+
     static func mostUrgent(_ challenges: [DemoChallenge]) -> DemoChallenge? {
         var best: (challenge: DemoChallenge, missing: Int)?
         for challenge in challenges {

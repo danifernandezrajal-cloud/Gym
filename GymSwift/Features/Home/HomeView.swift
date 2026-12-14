@@ -368,7 +368,7 @@ struct CheckInSheet: View {
         #if targetEnvironment(simulator)
         if camera.state == .unavailable {
             finishCapture(back: SimulatorPhoto.make("Gym", color: .darkGray),
-                          selfie: SimulatorPhoto.make("Selfie", color: .gray))
+                          selfie: DualCamera.takesSelfie ? SimulatorPhoto.make("Selfie", color: .gray) : nil)
             return
         }
         #endif
@@ -629,9 +629,13 @@ private struct CheckInResult: View {
 final class DualCamera: NSObject, ObservableObject, @unchecked Sendable {
     enum State: Equatable { case starting, ready, capturingBack, capturingFront, unavailable, denied }
 
+    /// Set to false to check in with the gym photo alone, without the selfie after it.
+    static let takesSelfie = true
+
     @Published private(set) var state = State.starting
     let session = AVCaptureSession()
-    let hasFront = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil
+    let hasFront = DualCamera.takesSelfie
+        && AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil
 
     private let output = AVCapturePhotoOutput()
     private let queue = DispatchQueue(label: "allin.camera")
@@ -665,7 +669,7 @@ final class DualCamera: NSObject, ObservableObject, @unchecked Sendable {
                 self.publish(.ready)
                 DispatchQueue.main.async { done(back, selfie) }
             }
-            guard back != nil, self.use(.front) else { finish(nil); return }
+            guard back != nil, self.hasFront, self.use(.front) else { finish(nil); return }
             self.publish(.capturingFront)
             DispatchQueue.main.async(execute: onBack)
             // A moment for the front camera to settle exposure before the selfie.

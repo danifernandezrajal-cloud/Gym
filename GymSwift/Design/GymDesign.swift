@@ -22,16 +22,10 @@ enum BrandType {
 
 struct BrandWordmark: View {
     var body: some View {
-        HStack(spacing: 7) {
-            Image("BrandMark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 25, height: 25)
-            Text("allin")
-                .font(BrandType.display(23))
-                .tracking(-1.6)
-                .foregroundStyle(.white)
-        }
+        Image("BrandMark")
+            .resizable()
+            .scaledToFit()
+            .frame(height: 30)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("allin")
     }

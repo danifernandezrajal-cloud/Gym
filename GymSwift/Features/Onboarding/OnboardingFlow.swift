@@ -98,17 +98,11 @@ struct OnboardingFlow: View {
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                 RoundedRectangle(cornerRadius: 34)
                     .strokeBorder(GymPalette.green.opacity(0.20))
-                VStack(spacing: 6) {
-                    Image("BrandMark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 170, height: 170)
-                        .shadow(color: GymPalette.green.opacity(0.2), radius: 34)
-                    Text("allin")
-                        .font(BrandType.display(29))
-                        .tracking(-2)
-                        .foregroundStyle(.white)
-                }
+                Image("BrandMark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 210)
+                    .shadow(color: GymPalette.green.opacity(0.2), radius: 34)
             }
             .frame(height: 260)
             .accessibilityHidden(true)

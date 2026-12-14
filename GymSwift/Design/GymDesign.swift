@@ -365,3 +365,25 @@ struct ProfilePhotoPicker: View {
         }
     }
 }
+
+/// The time stamp on a check-in photo: a red dot, the day and time, and the allin mark.
+/// The same stamp appears when checking in and in the chat, so a photo reads as proof.
+struct PhotoStamp: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(GymPalette.accent).frame(width: 8, height: 8)
+            Text(text)
+                .font(.system(size: 13, weight: .bold).monospacedDigit())
+            Text("allin")
+                .font(.system(size: 13, weight: .heavy))
+                .opacity(0.8)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.black.opacity(0.55), in: Capsule())
+        .accessibilityHidden(true)
+    }
+}

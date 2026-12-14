@@ -191,11 +191,15 @@ struct HomeView: View {
                 Button(action: openChat) {
                     HStack(spacing: 12) {
                         RoundedRectangle(cornerRadius: 14)
-                            .fill(GymPalette.raised)
+                            .fill(LinearGradient(colors: [Color(white: 0.36), Color(white: 0.12)],
+                                                 startPoint: .top, endPoint: .bottom))
                             .frame(width: 64, height: 64)
+                            .overlay(alignment: .bottomLeading) {
+                                Circle().fill(GymPalette.accent).frame(width: 7, height: 7).padding(7)
+                            }
                             .overlay {
-                                Image(systemName: "photo")
-                                    .foregroundStyle(GymPalette.muted)
+                                Image(systemName: "dumbbell.fill")
+                                    .foregroundStyle(.white.opacity(0.22))
                             }
                         VStack(alignment: .leading, spacing: 3) {
                             Text("\(post.person) checked in · \(post.visit)")
@@ -482,19 +486,8 @@ private struct CheckInPhoto: View {
             .frame(height: 440)
             .clipShape(RoundedRectangle(cornerRadius: 20))
             .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 8) {
-                    Circle().fill(GymPalette.accent).frame(width: 8, height: 8)
-                    Text(takenAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
-                        .font(.system(size: 13, weight: .bold).monospacedDigit())
-                    Text("allin")
-                        .font(.system(size: 13, weight: .heavy))
-                        .opacity(0.8)
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.black.opacity(0.55), in: Capsule())
-                .padding(12)
+                PhotoStamp(text: takenAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
+                    .padding(12)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Check-in photo, \(takenAt.formatted(date: .abbreviated, time: .shortened))")

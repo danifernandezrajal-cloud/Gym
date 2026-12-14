@@ -319,15 +319,21 @@ struct ChallengeChat: View {
                         .foregroundStyle(GymPalette.muted)
                 }
             }
+            // Sample posts have no real photo: a dim stand-in with the same stamp a check-in gets.
             RoundedRectangle(cornerRadius: 16)
-                .fill(GymPalette.raised)
-                .aspectRatio(4 / 3, contentMode: .fit)
+                .fill(LinearGradient(colors: [Color(white: 0.36), Color(white: 0.16), Color(white: 0.09)],
+                                     startPoint: .top, endPoint: .bottom))
+                .aspectRatio(4 / 5, contentMode: .fit)
                 .overlay {
-                    Image(systemName: "photo")
-                        .font(.system(size: 30))
-                        .foregroundStyle(GymPalette.muted)
+                    Image(systemName: "dumbbell.fill")
+                        .font(.system(size: 54))
+                        .foregroundStyle(.white.opacity(0.18))
                 }
-                .accessibilityLabel("Check-in photo from \(person)")
+                .overlay(alignment: .bottomLeading) {
+                    PhotoStamp(text: time).padding(10)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Check-in photo from \(person), \(time)")
             Text(caption)
                 .font(.subheadline)
                 .foregroundStyle(GymPalette.ink)

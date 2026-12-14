@@ -197,18 +197,17 @@ struct HomeView: View {
     }
 }
 
-/// Check-in, camera only: the gym with the rear camera, then a quick selfie with the front one,
-/// taken on the spot like a ticket and its witness. Library photos never count as a check-in.
+/// Check-in, camera only: one photo taken on the spot, with the rear camera or a selfie, flipped
+/// like the iPhone camera. Library photos never count as a check-in.
 /// Saving and sharing need the backend, so the final step says so and offers a clear preview.
 struct CheckInSheet: View {
     private enum Phase { case camera, review, result }
 
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var camera = DualCamera()
+    @StateObject private var camera = CheckInCamera()
     @FocusState private var captionFocused: Bool
     @State private var phase = Phase.camera
-    @State private var back: UIImage?
-    @State private var selfie: UIImage?
+    @State private var photo: UIImage?
     @State private var takenAt = Date.now
     @State private var caption = ""
     @State private var flash = false
@@ -237,7 +236,7 @@ struct CheckInSheet: View {
             Button("See what happens next") { phase = .result }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Your photos weren't saved or shared, and no visit was counted.")
+            Text("Your photo wasn't saved or shared, and no visit was counted.")
         }
     }
 
@@ -267,10 +266,16 @@ struct CheckInSheet: View {
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 24))
                 .overlay { if flash { RoundedRectangle(cornerRadius: 24).fill(.white) } }
-                .overlay(alignment: .top) { cameraHint }
 
             Spacer(minLength: 0)
-            shutter
+            HStack {
+                Color.clear.frame(width: 52, height: 52)
+                Spacer()
+                shutter
+                Spacer()
+                flipButton
+            }
+            .padding(.horizontal, 12)
         }
         .padding(.horizontal, 18)
         .padding(.top, 20)
@@ -291,7 +296,7 @@ struct CheckInSheet: View {
             )
         case .unavailable:
             #if targetEnvironment(simulator)
-            cameraMessage("Simulator camera", detail: "Tap the shutter to use two sample photos.", action: nil)
+            cameraMessage("Simulator camera", detail: "Tap the shutter to use a sample photo.", action: nil)
             #else
             cameraMessage("No camera on this device.", detail: "Check in from an iPhone with a camera.", action: nil)
             #endif
@@ -320,28 +325,6 @@ struct CheckInSheet: View {
         .background(Color(white: 0.12))
     }
 
-    private var hintText: String? {
-        switch camera.state {
-        case .capturingFront: return "Now you. Smile."
-        case .ready: return camera.hasFront ? "The gym first, then a quick selfie" : nil
-        default: return nil
-        }
-    }
-
-    @ViewBuilder
-    private var cameraHint: some View {
-        if let text = hintText {
-            Text(text)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(.black.opacity(0.5), in: Capsule())
-                .padding(14)
-                .transition(.opacity)
-        }
-    }
-
     private var canShoot: Bool {
         #if targetEnvironment(simulator)
         if camera.state == .unavailable { return true }
@@ -360,22 +343,40 @@ struct CheckInSheet: View {
         .buttonStyle(.plain)
         .disabled(!canShoot)
         .accessibilityLabel("Take photo")
-        .accessibilityHint("Takes the gym photo, then a selfie")
         .sensoryFeedback(.impact, trigger: flash) { _, on in on }
+    }
+
+    @ViewBuilder
+    private var flipButton: some View {
+        if camera.canFlip {
+            Button {
+                camera.flip()
+            } label: {
+                Image(systemName: "arrow.triangle.2.circlepath.camera")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(.white.opacity(0.14), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(camera.state != .ready)
+            .accessibilityLabel(camera.usingFront ? "Switch to the rear camera" : "Switch to selfie camera")
+            .sensoryFeedback(.selection, trigger: camera.usingFront)
+        } else {
+            Color.clear.frame(width: 52, height: 52)
+        }
     }
 
     private func shoot() {
         #if targetEnvironment(simulator)
         if camera.state == .unavailable {
-            finishCapture(back: SimulatorPhoto.make("Gym", color: .darkGray),
-                          selfie: DualCamera.takesSelfie ? SimulatorPhoto.make("Selfie", color: .gray) : nil)
+            finishCapture(SimulatorPhoto.make("Gym", color: .darkGray))
             return
         }
         #endif
         blink()
-        camera.captureBoth(onBack: { blink() }) { back, selfie in
-            guard let back else { return }
-            finishCapture(back: back, selfie: selfie)
+        camera.capture { image in
+            if let image { finishCapture(image) }
         }
     }
 
@@ -384,9 +385,8 @@ struct CheckInSheet: View {
         withAnimation(.easeOut(duration: 0.25).delay(0.05)) { flash = false }
     }
 
-    private func finishCapture(back: UIImage, selfie: UIImage?) {
-        self.back = back
-        self.selfie = selfie
+    private func finishCapture(_ image: UIImage) {
+        photo = image
         takenAt = .now
         camera.stop()
         phase = .review
@@ -409,12 +409,11 @@ struct CheckInSheet: View {
                         .gymGlass(in: Circle())
                         .accessibilityLabel("Close")
                 }
-                if let back {
-                    DualPhoto(back: back, selfie: selfie, takenAt: takenAt)
+                if let photo {
+                    CheckInPhoto(image: photo, takenAt: takenAt)
                 }
                 GlassAction(title: "Retake", symbol: "camera.rotate") {
-                    back = nil
-                    selfie = nil
+                    photo = nil
                     phase = .camera
                     camera.start()
                 }
@@ -447,44 +446,19 @@ struct CheckInSheet: View {
     }
 }
 
-/// The check-in as friends will see it: the gym big, the selfie small in the corner (tap to swap),
-/// and the time stamp. Once check-ins are live the stamp comes from the server, not the phone.
-private struct DualPhoto: View {
-    let back: UIImage
-    let selfie: UIImage?
+/// The check-in as friends will see it, with its time stamp.
+/// Once check-ins are live the stamp comes from the server, not the phone.
+private struct CheckInPhoto: View {
+    let image: UIImage
     let takenAt: Date
-    @State private var swapped = false
 
     var body: some View {
-        let main = swapped ? (selfie ?? back) : back
-        let inset = swapped ? back : selfie
-        Image(uiImage: main)
+        Image(uiImage: image)
             .resizable()
             .scaledToFill()
             .frame(maxWidth: .infinity)
             .frame(height: 440)
             .clipShape(RoundedRectangle(cornerRadius: 20))
-            .contentShape(RoundedRectangle(cornerRadius: 20))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Check-in photo, \(takenAt.formatted(date: .abbreviated, time: .shortened))")
-            .overlay(alignment: .topLeading) {
-                if let inset {
-                    Button {
-                        withAnimation(.snappy) { swapped.toggle() }
-                    } label: {
-                        Image(uiImage: inset)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 104, height: 138)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white, lineWidth: 2.5))
-                            .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(12)
-                    .accessibilityLabel("Swap photos")
-                }
-            }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 8) {
                     Circle().fill(GymPalette.accent).frame(width: 8, height: 8)
@@ -499,8 +473,9 @@ private struct DualPhoto: View {
                 .padding(.vertical, 8)
                 .background(.black.opacity(0.55), in: Capsule())
                 .padding(12)
-                .accessibilityHidden(true)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Check-in photo, \(takenAt.formatted(date: .abbreviated, time: .shortened))")
     }
 }
 
@@ -597,7 +572,7 @@ private struct CheckInResult: View {
                     .accessibilityElement(children: .combine)
                 }
 
-                Label("Your photos go to \(outcome.count) chats", systemImage: "bubble.left.and.bubble.right")
+                Label("Your photo goes to \(outcome.count) chats", systemImage: "bubble.left.and.bubble.right")
                     .font(.subheadline)
                     .foregroundStyle(GymPalette.muted)
 
@@ -624,18 +599,16 @@ private struct CheckInResult: View {
     }
 }
 
-/// The rear and front cameras, one after the other, like a ticket and its witness.
+/// The check-in camera: one photo, rear or front, flipped like the iPhone camera.
 /// Session work runs on its own queue; published state only changes on the main thread.
-final class DualCamera: NSObject, ObservableObject, @unchecked Sendable {
-    enum State: Equatable { case starting, ready, capturingBack, capturingFront, unavailable, denied }
-
-    /// Set to false to check in with the gym photo alone, without the selfie after it.
-    static let takesSelfie = true
+final class CheckInCamera: NSObject, ObservableObject, @unchecked Sendable {
+    enum State: Equatable { case starting, ready, capturing, unavailable, denied }
 
     @Published private(set) var state = State.starting
+    @Published private(set) var usingFront = false
     let session = AVCaptureSession()
-    let hasFront = DualCamera.takesSelfie
-        && AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil
+    let canFlip = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil
+        && AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
 
     private let output = AVCapturePhotoOutput()
     private let queue = DispatchQueue(label: "allin.camera")
@@ -659,23 +632,35 @@ final class DualCamera: NSObject, ObservableObject, @unchecked Sendable {
         queue.async { if self.session.isRunning { self.session.stopRunning() } }
     }
 
-    /// Takes the gym photo with the rear camera, flips to the front one and takes the selfie.
-    /// `done` runs on the main thread; the selfie is nil if the device has no front camera.
-    func captureBoth(onBack: @escaping () -> Void, done: @escaping (UIImage?, UIImage?) -> Void) {
-        publish(.capturingBack)
-        capture(mirrored: false) { back in
-            let finish = { (selfie: UIImage?) in
-                _ = self.use(.back)
+    /// Switches between the rear and the front camera.
+    func flip() {
+        queue.async {
+            let next: AVCaptureDevice.Position = self.input?.device.position == .front ? .back : .front
+            if self.use(next) {
+                DispatchQueue.main.async { self.usingFront = next == .front }
+            }
+        }
+    }
+
+    /// Takes one photo with the current camera. `done` runs on the main thread.
+    func capture(_ done: @escaping (UIImage?) -> Void) {
+        publish(.capturing)
+        queue.async {
+            guard self.session.isRunning, let connection = self.output.connection(with: .video) else {
                 self.publish(.ready)
-                DispatchQueue.main.async { done(back, selfie) }
+                DispatchQueue.main.async { done(nil) }
+                return
             }
-            guard back != nil, self.hasFront, self.use(.front) else { finish(nil); return }
-            self.publish(.capturingFront)
-            DispatchQueue.main.async(execute: onBack)
-            // A moment for the front camera to settle exposure before the selfie.
-            self.queue.asyncAfter(deadline: .now() + 0.8) {
-                self.capture(mirrored: true, finish)
+            if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = self.input?.device.position == .front
             }
+            self.pending = { image in
+                self.publish(.ready)
+                DispatchQueue.main.async { done(image) }
+            }
+            self.output.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
         }
     }
 
@@ -687,7 +672,9 @@ final class DualCamera: NSObject, ObservableObject, @unchecked Sendable {
             session.sessionPreset = .photo
             if session.canAddOutput(output) { session.addOutput(output) }
             session.commitConfiguration()
-            guard use(.back) else { publish(.unavailable); return }
+            guard use(.back) || use(.front) else { publish(.unavailable); return }
+            let front = input?.device.position == .front
+            DispatchQueue.main.async { self.usingFront = front }
         }
         if !session.isRunning { session.startRunning() }
         publish(.ready)
@@ -709,28 +696,12 @@ final class DualCamera: NSObject, ObservableObject, @unchecked Sendable {
         return false
     }
 
-    private func capture(mirrored: Bool, _ completion: @escaping (UIImage?) -> Void) {
-        queue.async {
-            guard self.session.isRunning, let connection = self.output.connection(with: .video) else {
-                completion(nil)
-                return
-            }
-            if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
-            if connection.isVideoMirroringSupported {
-                connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = mirrored
-            }
-            self.pending = completion
-            self.output.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
-        }
-    }
-
     private func publish(_ state: State) {
         DispatchQueue.main.async { self.state = state }
     }
 }
 
-extension DualCamera: AVCapturePhotoCaptureDelegate {
+extension CheckInCamera: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         let image = error == nil ? photo.fileDataRepresentation().flatMap { UIImage(data: $0) } : nil
         queue.async {

@@ -99,7 +99,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.alerts["Chat isn't available yet"].waitForExistence(timeout: 5))
     }
 
-    func testCheckInIsCameraOnlyAndTakesTheGymThenASelfie() {
+    func testCheckInIsCameraOnlyWithOnePhoto() {
         let app = XCUIApplication()
         joinSample(in: app)
 
@@ -109,9 +109,9 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Choose from library"].exists)
         XCTAssertFalse(app.buttons["confirm-check-in"].exists)
 
-        // The simulator has no camera, so the shutter uses two sample photos.
+        // The simulator has no camera, so the shutter uses a sample photo.
         shutter.tap()
-        XCTAssertTrue(app.buttons["Swap photos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["confirm-check-in"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["One check-in counts in all your challenges: Madrid Grind · Early Birds."].exists)
         app.buttons["confirm-check-in"].tap()
         XCTAssertTrue(app.alerts["Check-in isn't available yet"].waitForExistence(timeout: 5))

@@ -36,8 +36,15 @@ final class OnboardingUITests: XCTestCase {
         notice.buttons["OK"].tap()
         app.buttons["I'll invite them later"].tap()
 
+        // A fresh creator sees their own challenge waiting for friends, not the sample crew.
         XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Check in"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Invite friends"].exists)
+        XCTAssertFalse(app.staticTexts["Madrid Grind"].exists)
+
+        // Nothing has started, so a check-in has nowhere to count yet.
+        app.buttons["Check in"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Nothing to check in to yet."].waitForExistence(timeout: 5))
+        app.buttons["Got it"].tap()
     }
 
     func testJoinNeedsTheCodeAndAsksToSignInOnlyAfterImIn() {

@@ -8,6 +8,7 @@ struct GymSwiftApp: App {
         if ProcessInfo.processInfo.arguments.contains("-reset-demo-for-ui-tests") {
             UserDefaults.standard.removeObject(forKey: "gym_swift_demo_name")
             ProfilePhoto.remove()
+            LocalChallenge.remove()
         }
     }
 
@@ -19,6 +20,7 @@ struct GymSwiftApp: App {
                 } else {
                     MainTabs(name: demoName) {
                         ProfilePhoto.remove()
+                        LocalChallenge.remove()
                         demoName = ""
                     }
                 }

@@ -6,6 +6,7 @@ struct ProfileView: View {
     let reset: () -> Void
     @State private var confirmReset = false
     @State private var showingNotifications = false
+    private let fresh = DemoChallenge.startedFresh
     @AppStorage(NotificationPrefs.quietFromKey) private var quietFrom = NotificationPrefs.defaultQuietFrom
     @AppStorage(NotificationPrefs.quietToKey) private var quietTo = NotificationPrefs.defaultQuietTo
     @AppStorage(NotificationPrefs.quietKey) private var quietOn = true
@@ -21,7 +22,7 @@ struct ProfileView: View {
                         Text(name)
                             .font(BrandType.display(32))
                             .foregroundStyle(GymPalette.ink)
-                        Text("\(DemoChallenge.all.count) active challenges")
+                        Text(fresh ? "1 challenge starting soon" : "\(DemoChallenge.all.count) active challenges")
                             .font(.subheadline)
                             .foregroundStyle(GymPalette.muted)
                     }
@@ -30,12 +31,24 @@ struct ProfileView: View {
 
                     GymCard {
                         HStack(alignment: .top, spacing: 10) {
-                            stat("1", label: "Rounds won")
+                            stat(fresh ? "0" : "1", label: "Rounds won")
                             stat("0", label: "Stakes paid")
-                            stat("2", label: "Weeks in a row")
+                            stat(fresh ? "0" : "2", label: "Weeks in a row")
                         }
                     }
 
+                    if fresh {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: "Trophy case")
+                            Text("Win a round and the trophy lands here. Lose one and so does the bill.")
+                                .font(.subheadline)
+                                .foregroundStyle(GymPalette.muted)
+                                .padding(16)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .overlay(RoundedRectangle(cornerRadius: 16)
+                                    .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+                        }
+                    } else {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "Trophy case")
                         GymCard {
@@ -72,6 +85,8 @@ struct ProfileView: View {
                             }
                             .accessibilityElement(children: .combine)
                         }
+                    }
+
                     }
 
                     Button { showingNotifications = true } label: {

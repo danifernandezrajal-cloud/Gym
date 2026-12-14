@@ -13,7 +13,7 @@ enum RoundMode: String, CaseIterable, Identifiable {
 struct RoundView: View {
     let checkIn: () -> Void
     @Binding var mode: RoundMode
-    @State private var selectedID = DemoChallenge.all.first?.id ?? ""
+    @State private var selectedID = (DemoChallenge.all + DemoChallenge.upcoming).first?.id ?? ""
     @State private var showingNudgeNotice = false
     @State private var showingVerdict = false
     @State private var showingInvite = false

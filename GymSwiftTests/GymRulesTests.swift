@@ -44,7 +44,7 @@ final class GymRulesTests: XCTestCase {
     }
 
     func testOneCheckInCompletesOrKeepsEachWeekWithoutOvercounting() {
-        let outcome = GymRules.checkInOutcome(DemoChallenge.all)
+        let outcome = GymRules.checkInOutcome(DemoChallenge.sampleActive)
         XCTAssertEqual(outcome.map(\.id), ["madrid", "early-birds"])
         XCTAssertEqual(outcome[0].before, 3)
         XCTAssertEqual(outcome[0].after, 4)
@@ -65,9 +65,9 @@ final class GymRulesTests: XCTestCase {
         XCTAssertEqual(GymRules.startLabel(daysUntilStart: 0), "Started")
         XCTAssertEqual(GymRules.startLabel(daysUntilStart: 1), "Starts tomorrow")
         XCTAssertEqual(GymRules.startLabel(daysUntilStart: 4), "Starts in 4 days")
-        XCTAssertTrue(DemoChallenge.upcoming.allSatisfy(\.isUpcoming))
-        XCTAssertFalse(DemoChallenge.all.contains(where: \.isUpcoming))
-        XCTAssertEqual(GymRules.checkInOutcome(DemoChallenge.all).map(\.id), ["madrid", "early-birds"])
+        XCTAssertTrue(DemoChallenge.sampleUpcoming.allSatisfy(\.isUpcoming))
+        XCTAssertFalse(DemoChallenge.sampleActive.contains(where: \.isUpcoming))
+        XCTAssertEqual(GymRules.checkInOutcome(DemoChallenge.sampleActive).map(\.id), ["madrid", "early-birds"])
     }
 
     func testTeamWeeksAddUpTheCrewAndCapEachPerson() {
@@ -90,6 +90,35 @@ final class GymRulesTests: XCTestCase {
         XCTAssertEqual(GymRules.clock(8 * 60 + 5), "08:05")
     }
 
+    func testANewChallengeStartsOnTheNextMonday() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let monday = DateComponents(calendar: calendar, year: 2026, month: 12, day: 14, hour: 12).date!
+        let sunday = DateComponents(calendar: calendar, year: 2026, month: 12, day: 20, hour: 12).date!
+        let wednesday = DateComponents(calendar: calendar, year: 2026, month: 12, day: 16, hour: 12).date!
+        XCTAssertEqual(GymRules.daysUntilNextMonday(from: monday, calendar: calendar), 7)
+        XCTAssertEqual(GymRules.daysUntilNextMonday(from: sunday, calendar: calendar), 1)
+        XCTAssertEqual(GymRules.daysUntilNextMonday(from: wednesday, calendar: calendar), 5)
+    }
+
+    func testALocalChallengeIsJustYouWaitingForFriends() {
+        var draft = ChallengeDraft()
+        draft.name = "  Morning Crew "
+        draft.weeklyTarget = 3
+        draft.durationWeeks = 6
+        draft.stake = "Loser buys coffee"
+        let defaults = UserDefaults(suiteName: "local-challenge-test")!
+        defaults.removePersistentDomain(forName: "local-challenge-test")
+        LocalChallenge(draft: draft).save(to: defaults)
+        let challenge = LocalChallenge.load(from: defaults)!.challenge(me: "Dani")
+        XCTAssertEqual(challenge.name, "Morning Crew")
+        XCTAssertTrue(challenge.isUpcoming)
+        XCTAssertEqual(challenge.members.map(\.isMe), [true])
+        XCTAssertEqual(challenge.openSeats, 3)
+        LocalChallenge.remove(from: defaults)
+        XCTAssertNil(LocalChallenge.load(from: defaults))
+    }
+
     func testRemainingVisitsNeverGoNegative() {
         XCTAssertEqual(GymRules.remaining(weekCount: 3, target: 4), 1)
         XCTAssertEqual(GymRules.remaining(weekCount: 5, target: 4), 0)
@@ -99,12 +128,12 @@ final class GymRulesTests: XCTestCase {
     func testOneVisitCountsInEveryChallengeAndTheMostUrgentIsShownFirst() {
         // The signed-in person has the same visits this week in both sample challenges.
         XCTAssertEqual(DemoChallenge.madrid.me?.weekCount, DemoChallenge.earlyBirds.me?.weekCount)
-        XCTAssertEqual(GymRules.mostUrgent(DemoChallenge.all)?.id, "madrid")
+        XCTAssertEqual(GymRules.mostUrgent(DemoChallenge.sampleActive)?.id, "madrid")
         XCTAssertNil(GymRules.mostUrgent([.earlyBirds]))
     }
 
     func testFriendsAcrossChallengesAreListedOnceWithoutMe() {
-        let friends = GymRules.friends(in: DemoChallenge.all + [DemoChallenge.madrid])
+        let friends = GymRules.friends(in: DemoChallenge.sampleActive + [DemoChallenge.madrid])
         XCTAssertEqual(friends.map(\.id), ["willy", "lucas", "santi", "maria", "alex"])
     }
 

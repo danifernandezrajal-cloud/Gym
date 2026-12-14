@@ -156,10 +156,73 @@ struct DemoChallenge: Identifiable {
         openSeats: 2
     )
 
+    static let sampleActive: [DemoChallenge] = [.madrid, .earlyBirds]
+    static let sampleUpcoming: [DemoChallenge] = [.morningCrew]
+
+    /// True once the person created their own challenge on this iPhone: the app then shows only
+    /// that one, waiting for friends, instead of the sample crews.
+    static var startedFresh: Bool { LocalChallenge.load() != nil }
+
     /// Running challenges: visits count in all of them.
-    static let all: [DemoChallenge] = [.madrid, .earlyBirds]
+    static var all: [DemoChallenge] { startedFresh ? [] : sampleActive }
+
     /// Created but not started yet: visits don't count there until day one.
-    static let upcoming: [DemoChallenge] = [.morningCrew]
+    static var upcoming: [DemoChallenge] {
+        if let local = LocalChallenge.load() {
+            let me = UserDefaults.standard.string(forKey: "gym_swift_demo_name") ?? ""
+            return [local.challenge(me: me.isEmpty ? "You" : me)]
+        }
+        return sampleUpcoming
+    }
+}
+
+/// A challenge the person created on this iPhone, before accounts exist. It is kept locally only,
+/// starts on the next Monday, and has just its creator until friends can really join.
+struct LocalChallenge: Codable, Equatable {
+    var name: String
+    var weeklyTarget: Int
+    var durationWeeks: Int
+    var stake: String
+    var createdAt: Date
+
+    static let key = "gym_swift_created_challenge"
+
+    init(draft: ChallengeDraft, createdAt: Date = .now) {
+        name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        weeklyTarget = draft.weeklyTarget
+        durationWeeks = draft.durationWeeks
+        stake = draft.stake.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.createdAt = createdAt
+    }
+
+    static func load(from defaults: UserDefaults = .standard) -> LocalChallenge? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(LocalChallenge.self, from: data)
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: key) }
+    }
+
+    static func remove(from defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: key)
+    }
+
+    func challenge(me: String, now: Date = .now, calendar: Calendar = .current) -> DemoChallenge {
+        let startsIn = GymRules.daysUntilNextMonday(from: now, calendar: calendar)
+        return DemoChallenge(
+            id: "mine", name: name, currentWeek: 0, durationWeeks: durationWeeks,
+            weeklyTarget: weeklyTarget, stake: stake,
+            members: [.init(id: DemoChallenge.meID, name: me, weekCount: 0, verifiedTotal: 0)],
+            posts: [],
+            chat: [
+                .init(id: "l1", time: "Today", kind: .system(text: "You created \(name) · \(weeklyTarget) visits a week", symbol: "sparkles", alert: false)),
+                .init(id: "l2", time: "Today", kind: .system(text: "Invite your crew. Their check-ins and messages land here.", symbol: "person.badge.plus", alert: false))
+            ],
+            startsIn: startsIn,
+            openSeats: 3
+        )
+    }
 }
 
 /// A finished round in a challenge's history.
@@ -341,6 +404,13 @@ enum GymRules {
     static func clock(_ minutes: Int) -> String {
         let m = ((minutes % 1440) + 1440) % 1440
         return String(format: "%02d:%02d", m / 60, m % 60)
+    }
+
+    /// Days from `date` to the next Monday, when a new challenge starts: 1 to 7 (a Monday gets 7).
+    static func daysUntilNextMonday(from date: Date, calendar: Calendar) -> Int {
+        let weekday = calendar.component(.weekday, from: date) // 1 Sunday … 2 Monday … 7 Saturday
+        let days = (2 - weekday + 7) % 7
+        return days == 0 ? 7 : days
     }
 
     static func mostUrgent(_ challenges: [DemoChallenge]) -> DemoChallenge? {

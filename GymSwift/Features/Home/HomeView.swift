@@ -13,6 +13,7 @@ struct HomeView: View {
     private var urgent: DemoChallenge? { GymRules.mostUrgent(challenges) }
     private var visitsThisWeek: Int { DemoDay.sampleWeek.filter { $0.mark == .visited }.count }
     private var friends: [DemoMember] { GymRules.friends(in: challenges) }
+    @State private var invitingTo: DemoChallenge?
 
     var body: some View {
         ZStack {
@@ -25,11 +26,15 @@ struct HomeView: View {
                         MyAvatar(name: name, size: 44)
                     }
 
-                    headline
-                    week
-                    challengeList
-                    today
-                    lastCheckIn
+                    if challenges.isEmpty, let first = DemoChallenge.upcoming.first {
+                        freshStart(first)
+                    } else {
+                        headline
+                        week
+                        challengeList
+                        today
+                        lastCheckIn
+                    }
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
@@ -37,6 +42,59 @@ struct HomeView: View {
             }
         }
         .checkInInset(checkIn)
+        .sheet(item: $invitingTo) { challenge in
+            InviteSheet(challenge: challenge, me: name)
+        }
+    }
+
+    /// Nothing has started yet: the person created a challenge and is alone in it. Today is about
+    /// getting the crew in before day one, not about visits that don't count yet.
+    @ViewBuilder
+    private func freshStart(_ challenge: DemoChallenge) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Your new challenge")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(GymPalette.muted)
+            Text("\(challenge.name) \(GymRules.startLabel(daysUntilStart: challenge.startsIn).lowercased()).")
+                .font(BrandType.display(36))
+                .tracking(-1)
+                .foregroundStyle(GymPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("It's just you so far. Get at least one friend in before day one.")
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+
+        CrewLobby(me: name, others: challenge.members.filter { !$0.isMe }.map(\.name), openSeats: challenge.openSeats)
+        PrimaryAction(title: "Invite friends", symbol: "person.badge.plus") { invitingTo = challenge }
+
+        challengeList
+
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "What happens next")
+            ForEach(Array(nextSteps(challenge).enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .top, spacing: 12) {
+                    Text("\(index + 1)")
+                        .font(BrandType.display(17))
+                        .foregroundStyle(GymPalette.accent)
+                        .frame(width: 18, alignment: .leading)
+                    Text(step)
+                        .font(.subheadline)
+                        .foregroundStyle(GymPalette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func nextSteps(_ challenge: DemoChallenge) -> [String] {
+        [
+            "Friends join with your invite and see the rules first.",
+            "On day one the race starts: \(challenge.weeklyTarget) visits a week, one photo each.",
+            "After \(challenge.durationWeeks) weeks, the last one pays: \(challenge.stake.lowercased())."
+        ]
     }
 
     private var headline: some View {
@@ -243,6 +301,10 @@ struct CheckInSheet: View {
 
     var body: some View {
         ZStack {
+            if challenges.isEmpty {
+                GymBackground()
+                notStartedYet
+            } else {
             switch phase {
             case .camera:
                 cameraScreen
@@ -254,9 +316,10 @@ struct CheckInSheet: View {
                 CheckInResult(outcome: GymRules.checkInOutcome(challenges)) { dismiss() }
                     .transition(.opacity)
             }
+            }
         }
         .animation(.smooth(duration: 0.3), value: phase)
-        .onAppear { camera.start() }
+        .onAppear { if !challenges.isEmpty { camera.start() } }
         .onDisappear { camera.stop() }
         .alert("Check-in isn't available yet", isPresented: $showingNotice) {
             Button("See what happens next") { phase = .result }
@@ -264,6 +327,40 @@ struct CheckInSheet: View {
         } message: {
             Text("Your photo wasn't saved or shared, and no visit was counted.")
         }
+    }
+
+    /// No challenge has started, so a check-in wouldn't count anywhere yet.
+    private var notStartedYet: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Spacer()
+                Button("Close", systemImage: "xmark") { dismiss() }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(GymPalette.ink)
+                    .frame(width: 44, height: 44)
+                    .gymGlass(in: Circle())
+                    .accessibilityLabel("Close")
+            }
+            Spacer()
+            Image(systemName: "flag")
+                .font(.system(size: 34, weight: .semibold))
+                .foregroundStyle(GymPalette.accent)
+            Text("Nothing to check in to yet.")
+                .font(BrandType.display(32))
+                .tracking(-0.8)
+                .foregroundStyle(GymPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let next = DemoChallenge.upcoming.first {
+                Text("\(next.name) \(GymRules.startLabel(daysUntilStart: next.startsIn).lowercased()). Check-ins count from day one, so save this one for then.")
+                    .font(.body)
+                    .foregroundStyle(GymPalette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            PrimaryAction(title: "Got it", symbol: nil) { dismiss() }
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 20)
     }
 
     // MARK: Camera

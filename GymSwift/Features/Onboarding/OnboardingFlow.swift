@@ -227,11 +227,19 @@ struct OnboardingFlow: View {
             case .profile:
                 PrimaryAction(title: "Continue", symbol: "arrow.right", enabled: !validName.isEmpty) {
                     nameFocused = false
-                    if chosenPath == .create { move(to: .invite) } else { demoName = validName }
+                    if chosenPath == .create {
+                        move(to: .invite)
+                    } else {
+                        LocalChallenge.remove()
+                        demoName = validName
+                    }
                 }
             case .invite:
                 PrimaryAction(title: "Share invite", symbol: "square.and.arrow.up") { showingInviteNotice = true }
-                GlassAction(title: "I'll invite them later", symbol: "clock") { demoName = validName }
+                GlassAction(title: "I'll invite them later", symbol: "clock") {
+                    LocalChallenge(draft: draft).save()
+                    demoName = validName
+                }
             }
         }
     }

@@ -70,6 +70,15 @@ final class GymRulesTests: XCTestCase {
         XCTAssertEqual(GymRules.checkInOutcome(DemoChallenge.all).map(\.id), ["madrid", "early-birds"])
     }
 
+    func testTeamWeeksAddUpTheCrewAndCapEachPerson() {
+        XCTAssertEqual(GymRules.teamWeeks(.madrid), [
+            TeamWeek(id: 1, done: 15, target: 16),
+            TeamWeek(id: 2, done: 14, target: 16),
+            TeamWeek(id: 3, done: 10, target: 16)
+        ])
+        XCTAssertTrue(GymRules.teamWeeks(.morningCrew).isEmpty)
+    }
+
     func testRemainingVisitsNeverGoNegative() {
         XCTAssertEqual(GymRules.remaining(weekCount: 3, target: 4), 1)
         XCTAssertEqual(GymRules.remaining(weekCount: 5, target: 4), 0)

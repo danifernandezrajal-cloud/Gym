@@ -1,14 +1,6 @@
 import SwiftUI
 import PhotosUI
 
-private enum ChallengeSection: String, CaseIterable, Identifiable {
-    case leaderboard = "Leaderboard"
-    case thisWeek = "This Week"
-    case rules = "Rules"
-    case history = "History"
-    var id: String { rawValue }
-}
-
 /// "Round": the race of one challenge. Pick a challenge at the top; each friend is a token on
 /// a lane moving towards 100% of the target. The last place is marked as in danger with a
 /// dashed line, so it reads without relying on colour alone.
@@ -531,234 +523,254 @@ private struct FinishLine: View {
     }
 }
 
+/// Rules & history of one challenge. The race and this week live in Round; this is the deal
+/// everyone accepted, and how past rounds went.
 struct ChallengeDetailView: View {
-    @State private var section: ChallengeSection = .leaderboard
-    @State private var showingMonthlyLoop = false
+    private enum DetailSection: String, CaseIterable, Identifiable {
+        case rules = "Rules", history = "History"
+        var id: String { rawValue }
+    }
+
     let challenge: DemoChallenge
+    @Environment(\.dismiss) private var dismiss
+    @State private var section = DetailSection.rules
+    @State private var showingVerdict = false
 
     var body: some View {
         ZStack {
             GymBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 20) {
                     Button {
                         dismiss()
                     } label: {
-                        Label("Back", systemImage: "chevron.left")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(GymPalette.accent)
-                            .frame(minHeight: 44)
+                        Image(systemName: "chevron.left")
+                            .font(.headline)
+                            .foregroundStyle(GymPalette.ink)
+                            .frame(width: 44, height: 44)
+                            .gymGlass(in: Circle())
                     }
-                    Text(challenge.name)
-                        .font(BrandType.title(34))
-                        .foregroundStyle(GymPalette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks)  ·  Your crew's commitment")
-                        .font(.subheadline)
-                        .foregroundStyle(GymPalette.muted)
+                    .accessibilityLabel("Back")
 
-                    GymCard {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("AT STAKE")
-                                .font(.caption.bold())
-                                .tracking(1.5)
-                                .foregroundStyle(GymPalette.muted)
-                            Label(challenge.stake, systemImage: "trophy.fill")
-                                .font(.headline)
-                                .foregroundStyle(GymPalette.accent)
-                            ProgressView(value: Double(challenge.currentWeek), total: Double(challenge.durationWeeks))
-                                .tint(GymPalette.accent)
-                                .accessibilityLabel("Week \(challenge.currentWeek) of \(challenge.durationWeeks)")
-                            Text("Team completion  ·  \(teamCompletion)%")
-                                .font(.caption)
-                                .foregroundStyle(GymPalette.muted)
-                        }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(challenge.name)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(GymPalette.muted)
+                        Text("Rules & history")
+                            .font(BrandType.display(36))
+                            .tracking(-1)
+                            .foregroundStyle(GymPalette.ink)
                     }
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
-                        ForEach(ChallengeSection.allCases) { item in
-                            Button {
-                                section = item
-                            } label: {
-                                Text(item.rawValue)
-                                    .font(BrandType.title(15))
-                                    .foregroundStyle(section == item ? GymPalette.accent : GymPalette.muted)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(minHeight: 48)
-                                    .background(section == item ? GymPalette.accent.opacity(0.12) : GymPalette.surface,
-                                                in: RoundedRectangle(cornerRadius: 13))
-                                    .overlay(RoundedRectangle(cornerRadius: 13)
-                                        .strokeBorder(section == item ? GymPalette.accent.opacity(0.6) : GymPalette.line))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(section == item ? .isSelected : [])
-                        }
+                    Picker("Section", selection: $section) {
+                        ForEach(DetailSection.allCases) { Text($0.rawValue).tag($0) }
                     }
-                    .accessibilityLabel("Challenge details")
+                    .pickerStyle(.segmented)
 
                     switch section {
-                    case .leaderboard: leaderboard
-                    case .thisWeek: thisWeek
                     case .rules: rules
                     case .history: history
                     }
                 }
                 .padding(.horizontal, 22)
-                .padding(.top, 20)
+                .padding(.top, 12)
                 .padding(.bottom, 30)
             }
         }
+        .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.selection, trigger: section)
-        .fullScreenCover(isPresented: $showingMonthlyLoop) {
+        .fullScreenCover(isPresented: $showingVerdict) {
             VerdictView(round: .october)
         }
     }
 
-    @Environment(\.dismiss) private var dismiss
-
-    private var teamCompletion: Int {
-        GymRules.completionPercent(
-            verified: challenge.members.reduce(0) { $0 + $1.verifiedTotal },
-            target: challenge.weeklyTarget * challenge.members.count,
-            weeks: challenge.currentWeek
-        )
-    }
-
-    private var leaderboard: some View {
-        let members = GymRules.ranked(challenge.members, target: challenge.weeklyTarget, weeks: challenge.currentWeek)
-        return VStack(spacing: 12) {
-            if let leader = members.first {
-                GymCard {
-                    HStack(spacing: 14) {
-                        Image(systemName: "crown.fill")
-                            .font(.title2)
-                            .foregroundStyle(GymPalette.accent)
-                            .frame(width: 48, height: 48)
-                            .background(GymPalette.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("PACESETTER")
-                                .font(BrandType.title(10))
-                                .tracking(1.1)
-                                .foregroundStyle(GymPalette.accent)
-                            Text(leader.name)
-                                .font(BrandType.title(24))
-                                .foregroundStyle(GymPalette.ink)
-                            Text("\(leader.verifiedTotal) visits")
-                                .font(.caption)
-                                .foregroundStyle(GymPalette.muted)
-                        }
-                        Spacer(minLength: 4)
-                        Text("\(leader.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek))%")
-                            .font(BrandType.display(27).monospacedDigit())
-                            .foregroundStyle(GymPalette.accent)
-                            .minimumScaleFactor(0.75)
-                    }
-                }
-            }
-            GymCard {
-                VStack(spacing: 0) {
-                    ForEach(members.indices, id: \.self) { index in
-                        let member = members[index]
-                        HStack(spacing: 10) {
-                            Text(String(format: "%02d", index + 1))
-                                .font(BrandType.title(15).monospacedDigit())
-                                .foregroundStyle(index == 0 ? GymPalette.accent : GymPalette.muted)
-                                .frame(width: 27, alignment: .leading)
-                            PersonAvatar(name: member.name, size: 36)
-                            Text(member.name)
-                                .font(BrandType.title(15))
-                                .foregroundStyle(GymPalette.ink)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                            Spacer(minLength: 2)
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek))%")
-                                    .font(BrandType.title(17).monospacedDigit())
-                                    .foregroundStyle(index == 0 ? GymPalette.accent : GymPalette.ink)
-                                Text("\(member.verifiedTotal)/\(challenge.weeklyTarget * challenge.currentWeek) visits")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(GymPalette.muted)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                        .padding(.vertical, 11)
-                        if index < members.count - 1 { Divider().overlay(GymPalette.line) }
-                    }
-                }
-            }
-        }
-    }
-
-    private var thisWeek: some View {
-        GymCard {
-            VStack(alignment: .leading, spacing: 20) {
-                ForEach(challenge.members) { member in
-                    HStack(spacing: 12) {
-                        PersonAvatar(name: member.name, size: 38)
-                        Text(member.name).font(.subheadline.bold()).foregroundStyle(GymPalette.ink)
-                        Spacer()
-                        ProgressPips(completed: member.weekCount, target: challenge.weeklyTarget)
-                        Text("\(member.weekCount)/\(challenge.weeklyTarget)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(GymPalette.muted)
-                    }
-                }
-            }
-        }
-    }
+    // MARK: Rules
 
     private var rules: some View {
-        GymCard {
-            VStack(alignment: .leading, spacing: 17) {
-                rule("\(challenge.weeklyTarget) visits each week", symbol: "calendar")
-                rule("\(challenge.durationWeeks) full weeks", symbol: "clock")
-                rule("90% verified completion required", symbol: "checkmark.seal")
-                rule("2 jokers per person", symbol: "shield")
-                rule("In-app photo proof", symbol: "camera")
-                rule(challenge.stake, symbol: "trophy")
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("THE STAKE")
+                    .font(.caption.weight(.bold))
+                    .tracking(1.3)
+                    .foregroundStyle(GymPalette.accent)
+                Text(challenge.stake)
+                    .font(BrandType.display(28))
+                    .tracking(-0.6)
+                    .foregroundStyle(GymPalette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Whoever finishes the round last pays, and posts a photo as proof in the chat.")
+                    .font(.subheadline)
+                    .foregroundStyle(GymPalette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
+
+            GymCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    SectionHeader(title: "The deal", detail: "Same for everyone")
+                        .padding(.bottom, 4)
+                    ForEach(Array(deal.enumerated()), id: \.offset) { index, item in
+                        HStack(alignment: .top, spacing: 14) {
+                            Image(systemName: item.symbol)
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(GymPalette.accent)
+                                .frame(width: 24)
+                                .padding(.top, 2)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.title)
+                                    .font(BrandType.title(16))
+                                    .foregroundStyle(GymPalette.ink)
+                                Text(item.detail)
+                                    .font(.footnote)
+                                    .foregroundStyle(GymPalette.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .top) {
+                            if index > 0 { Rectangle().fill(GymPalette.line).frame(height: 1) }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+
+            Label("Everyone accepted these rules when they joined. They can't change mid-round; a rematch can change them.",
+                  systemImage: "lock")
+                .font(.footnote)
+                .foregroundStyle(GymPalette.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func rule(_ title: String, symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .font(.subheadline)
-            .foregroundStyle(GymPalette.ink)
-            .labelStyle(.titleAndIcon)
+    private var deal: [(symbol: String, title: String, detail: String)] {
+        [
+            ("calendar", "\(challenge.weeklyTarget) visits a week",
+             "Monday to Sunday. Extra visits don't carry over to the next week."),
+            ("clock", "\(challenge.durationWeeks) weeks",
+             challenge.isUpcoming ? GymRules.startLabel(daysUntilStart: challenge.startsIn) + "."
+                 : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) now."),
+            ("camera", "One photo per visit",
+             "Taken on the spot with the camera, rear or selfie. One visit a day counts."),
+            ("shield", "2 jokers each",
+             "Miss a week for a trip or a cold without dropping out."),
+            ("checkmark.seal", "90% to finish clean",
+             "Finish with at least 90% of your visits verified."),
+            ("eye", "Friends are the referees",
+             "Anyone can react 🤨 to a photo that looks off.")
+        ]
     }
 
+    // MARK: History
+
+    @ViewBuilder
     private var history: some View {
-        VStack(spacing: 18) {
-            GymCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("PREVIOUS WEEKS")
-                        .font(.caption.bold())
-                        .tracking(1.3)
-                        .foregroundStyle(GymPalette.muted)
-                    Text("Week \(max(1, challenge.currentWeek - 1))  ·  recap")
-                        .font(.headline)
-                        .foregroundStyle(GymPalette.ink)
-                    Text("The team kept showing up. Weekly recaps and transparent joker usage will live here when the challenge backend is ready.")
-                        .font(.subheadline)
-                        .foregroundStyle(GymPalette.muted)
-                }
-            }
-            if challenge.id == DemoChallenge.madrid.id {
+        VStack(alignment: .leading, spacing: 20) {
+            let weeks = GymRules.teamWeeks(challenge)
+            if !weeks.isEmpty {
                 GymCard {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("OCTOBER IS OVER", systemImage: "trophy")
-                            .font(.headline)
-                            .foregroundStyle(GymPalette.accent)
-                        Text("Willy won. Santi buys dinner. Then a rematch with a new stake.")
-                            .font(.subheadline)
-                            .foregroundStyle(GymPalette.muted)
-                        GlassAction(title: "See October's verdict", symbol: "arrow.right") {
-                            showingMonthlyLoop = true
+                        SectionHeader(title: "This round", detail: "The whole crew, week by week")
+                        ForEach(weeks) { week in
+                            HStack(spacing: 12) {
+                                Text("W\(week.id)")
+                                    .font(.footnote.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(GymPalette.muted)
+                                    .frame(width: 28, alignment: .leading)
+                                GeometryReader { proxy in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(GymPalette.raised)
+                                        Capsule()
+                                            .fill(week.done >= week.target ? GymPalette.accent : GymPalette.ink)
+                                            .frame(width: proxy.size.width * CGFloat(week.done) / CGFloat(max(week.target, 1)))
+                                    }
+                                }
+                                .frame(height: 10)
+                                Text("\(week.done)/\(week.target)")
+                                    .font(.footnote.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(GymPalette.ink)
+                                    .frame(width: 44, alignment: .trailing)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Week \(week.id): \(week.done) of \(week.target) visits as a crew")
                         }
                     }
                 }
             }
+
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Past rounds",
+                              detail: challenge.pastRounds.isEmpty ? "" : "\(challenge.pastRounds.count) played")
+                if challenge.pastRounds.isEmpty {
+                    Text(challenge.isUpcoming
+                         ? "Nothing yet. The first round starts soon."
+                         : "This is the first round. Its verdict lands here when it ends.")
+                        .font(.subheadline)
+                        .foregroundStyle(GymPalette.muted)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+                } else {
+                    ForEach(challenge.pastRounds) { round in
+                        pastRound(round)
+                    }
+                }
+            }
         }
+    }
+
+    private func pastRound(_ round: DemoPastRound) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(round.month)
+                    .font(BrandType.display(22))
+                    .foregroundStyle(GymPalette.ink)
+                Spacer()
+                Text(round.stake)
+                    .font(.caption)
+                    .foregroundStyle(GymPalette.muted)
+            }
+            HStack(spacing: 18) {
+                outcome(name: round.winner, label: "Won", symbol: "crown.fill", tint: GymPalette.accent)
+                outcome(name: round.payer, label: round.paid ? "Paid up ✓" : "Still owes", symbol: nil,
+                        tint: round.paid ? GymPalette.muted : GymPalette.accent)
+            }
+            if round.hasVerdict {
+                GlassAction(title: "See \(round.month)'s verdict", symbol: "arrow.right") { showingVerdict = true }
+            }
+        }
+        .padding(16)
+        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func outcome(name: String, label: String, symbol: String?, tint: Color) -> some View {
+        HStack(spacing: 10) {
+            PersonAvatar(name: name, size: 38)
+                .overlay(alignment: .topTrailing) {
+                    if let symbol {
+                        Image(systemName: symbol)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(tint)
+                            .offset(x: 4, y: -6)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                    .font(BrandType.title(15))
+                    .foregroundStyle(GymPalette.ink)
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

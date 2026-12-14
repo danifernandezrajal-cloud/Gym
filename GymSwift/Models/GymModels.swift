@@ -76,6 +76,8 @@ struct DemoChallenge: Identifiable {
     let members: [DemoMember]
     let posts: [DemoPost]
     var chat: [DemoChatItem] = []
+    /// Finished rounds, newest first.
+    var pastRounds: [DemoPastRound] = []
     /// Days until the round starts; 0 once it is running. Visits only count from the start.
     var startsIn = 0
     /// Seats still open for invited friends.
@@ -111,6 +113,10 @@ struct DemoChallenge: Identifiable {
                                                                       .init(emoji: "🤨", count: 1)])),
             .init(id: "m5", time: "15 min ago", kind: .system(text: "Santi is in the danger zone: 3 visits to go", symbol: "exclamationmark.triangle", alert: true)),
             .init(id: "m6", time: "12 min ago", kind: .message(person: "Lucas", text: "Santi, see you there at 7?"))
+        ],
+        pastRounds: [
+            .init(id: "2025-10", month: "October", winner: "Willy", payer: "Santi", stake: "Loser buys dinner", paid: false, hasVerdict: true),
+            .init(id: "2025-09", month: "September", winner: "Dani", payer: "Lucas", stake: "Loser buys coffee for a week", paid: true, hasVerdict: false)
         ]
     )
 
@@ -154,6 +160,24 @@ struct DemoChallenge: Identifiable {
     static let all: [DemoChallenge] = [.madrid, .earlyBirds]
     /// Created but not started yet: visits don't count there until day one.
     static let upcoming: [DemoChallenge] = [.morningCrew]
+}
+
+/// A finished round in a challenge's history.
+struct DemoPastRound: Identifiable {
+    let id: String
+    let month: String
+    let winner: String
+    let payer: String
+    let stake: String
+    let paid: Bool
+    let hasVerdict: Bool
+}
+
+/// The whole crew's visits in one week of the round, against what everyone needed together.
+struct TeamWeek: Identifiable, Equatable {
+    let id: Int
+    let done: Int
+    let target: Int
 }
 
 /// One day of the signed-in person's sample week. Visits belong to the person, not to a
@@ -292,6 +316,17 @@ enum GymRules {
         case ...0: return "Started"
         case 1: return "Starts tomorrow"
         default: return "Starts in \(days) days"
+        }
+    }
+
+    /// The crew's combined visits for each week played so far, capped per person at the target.
+    static func teamWeeks(_ challenge: DemoChallenge) -> [TeamWeek] {
+        guard challenge.currentWeek > 0 else { return [] }
+        return (0..<challenge.currentWeek).map { week in
+            let done = challenge.members.reduce(0) { total, member in
+                total + min(week < member.history.count ? member.history[week] : 0, challenge.weeklyTarget)
+            }
+            return TeamWeek(id: week + 1, done: done, target: challenge.weeklyTarget * challenge.members.count)
         }
     }
 

@@ -207,10 +207,10 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments.append("-fake-backend")
         app.launch()
-        app.buttons["Join with an invite"].tap()
-        signInForReal(in: app)
-
+        tap(app.buttons["Join with an invite"], until: app.buttons["Continue with Apple"])
         let code = app.textFields["Challenge code"]
+        signInForReal(in: app, until: code)
+
         XCTAssertTrue(code.waitForExistence(timeout: 10))
         code.tap()
         code.typeText("WRONG222")
@@ -226,49 +226,62 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Lucas"].exists)
         XCTAssertFalse(app.staticTexts["Madrid Grind"].exists)
 
-        app.tabBars.buttons["You"].tap()
-        XCTAssertTrue(app.staticTexts["1 challenge starting soon"].waitForExistence(timeout: 10))
-        app.buttons["Sign out"].tap()
-        XCTAssertTrue(app.buttons["Join with an invite"].waitForExistence(timeout: 10))
+        tap(app.tabBars.buttons["You"], until: app.staticTexts["1 challenge starting soon"])
+        // The simulator has no camera, so the photo menu offers only the library here.
+        let library = app.buttons["Choose from library"]
+        tap(app.buttons["Choose profile photo"], until: library)
+        XCTAssertFalse(app.buttons["Take photo"].exists)
+        let cancel = app.buttons["Cancel"]
+        tap(library, until: cancel)
+        for _ in 0..<3 where cancel.exists {
+            cancel.tap()
+            if cancel.waitForNonExistence(timeout: 8) { break }
+        }
+        XCTAssertFalse(cancel.exists)
+        tap(app.buttons["Sign out"], until: app.buttons["Join with an invite"])
     }
 
     func testRealCreateShowsTheServersCode() {
         let app = XCUIApplication()
         app.launchArguments.append("-fake-backend")
         app.launch()
-        app.buttons["Start a challenge"].tap()
-        XCTAssertTrue(app.staticTexts["How often will you show up?"].waitForExistence(timeout: 10))
-        app.buttons["Continue"].tap()
-        app.buttons["Continue"].tap()
+        tap(app.buttons["Start a challenge"], until: app.staticTexts["How often will you show up?"])
+        tap(app.buttons["Continue"], until: app.staticTexts["How long is the challenge?"])
         let stake = app.textFields["Reward or forfeit description"]
-        XCTAssertTrue(stake.waitForExistence(timeout: 10))
+        tap(app.buttons["Continue"], until: stake)
         stake.tap()
         stake.typeText("Loser buys dinner\n")
-        app.buttons["Continue"].tap()
         let name = app.textFields["Challenge name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        tap(app.buttons["Continue"], until: name)
         name.tap()
         name.typeText("Night Crew\n")
-        app.buttons["Create challenge"].tap()
-        signInForReal(in: app)
+        tap(app.buttons["Create challenge"], until: app.buttons["Continue with Apple"])
+        signInForReal(in: app, until: app.buttons["Go to my challenge"])
 
         XCTAssertTrue(app.staticTexts["NEWC2DE3"].waitForExistence(timeout: 10)
                       || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'NEWC2DE3'")).firstMatch.exists)
         XCTAssertFalse(app.buttons["Go back"].exists)
-        app.buttons["Go to my challenge"].tap()
-        XCTAssertTrue(app.buttons["Invite friends"].waitForExistence(timeout: 10))
+        tap(app.buttons["Go to my challenge"], until: app.buttons["Invite friends"])
     }
 
-    private func signInForReal(in app: XCUIApplication) {
-        let apple = app.buttons["Continue with Apple"]
-        XCTAssertTrue(apple.waitForExistence(timeout: 10))
+    /// Taps, and taps again only if the screen didn't move on: a tap that lands while an
+    /// animation or the keyboard is finishing gets lost.
+    private func tap(_ element: XCUIElement, until next: XCUIElement, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 20), line: line)
+        for _ in 0..<3 {
+            if element.exists, element.isHittable { element.tap() }
+            if next.waitForExistence(timeout: 8) { return }
+        }
+        XCTFail("Nothing happened after tapping \(element)", line: line)
+    }
+
+    private func signInForReal(in app: XCUIApplication, until next: XCUIElement) {
         XCTAssertFalse(app.buttons["Continue with Google"].exists)
-        apple.tap()
         let name = app.textFields["Your name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        tap(app.buttons["Continue with Apple"], until: name)
         name.tap()
         name.typeText("Dani\n")
-        app.buttons["Continue"].tap()
+        tap(app.buttons["Continue"], until: next)
     }
 
     private func joinSample(in app: XCUIApplication) {

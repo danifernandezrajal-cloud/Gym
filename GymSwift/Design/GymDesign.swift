@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 import PhotosUI
@@ -321,16 +322,27 @@ struct MyAvatar: View {
     }
 }
 
-/// Tap the avatar to choose a profile photo from the library.
+/// Tap the avatar to take a profile photo or choose one from the library.
 struct ProfilePhotoPicker: View {
     let name: String
     var size: CGFloat = 96
     @State private var selection: PhotosPickerItem?
     @State private var failed = false
+    @State private var showingLibrary = false
+    @State private var showingCamera = false
+    @State private var cameraDenied = false
+    /// Asks for the hardware: the simulator claims the camera source is available without one.
+    private static let hasCamera = AVCaptureDevice.default(for: .video) != nil
+        && UIImagePickerController.isSourceTypeAvailable(.camera)
 
     var body: some View {
         VStack(spacing: 10) {
-            PhotosPicker(selection: $selection, matching: .images) {
+            Menu {
+                if Self.hasCamera {
+                    Button("Take photo", systemImage: "camera") { openCamera() }
+                }
+                Button("Choose from library", systemImage: "photo.on.rectangle") { showingLibrary = true }
+            } label: {
                 MyAvatar(name: name, size: size)
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "camera.fill")
@@ -349,6 +361,28 @@ struct ProfilePhotoPicker: View {
                     .foregroundStyle(GymPalette.accent)
             }
         }
+        .photosPicker(isPresented: $showingLibrary, selection: $selection, matching: .images)
+        .fullScreenCover(isPresented: $showingCamera) {
+            SelfieCamera { image in
+                showingCamera = false
+                guard let image else { return }
+                do {
+                    try ProfilePhoto.save(image)
+                    failed = false
+                } catch {
+                    failed = true
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .alert("allin can't use your camera", isPresented: $cameraDenied) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Turn on Camera for allin in Settings, or choose a photo from your library.")
+        }
         .task(id: selection) {
             failed = false
             guard let selection else { return }
@@ -363,6 +397,43 @@ struct ProfilePhotoPicker: View {
                 failed = true
             }
         }
+    }
+
+    /// Without permission the system camera opens as a black screen, so ask first.
+    private func openCamera() {
+        Task {
+            if await AVCaptureDevice.requestAccess(for: .video) { showingCamera = true } else { cameraDenied = true }
+        }
+    }
+}
+
+/// The system camera, starting on the front lens. Returns nil when the person cancels.
+private struct SelfieCamera: UIViewControllerRepresentable {
+    let done: (UIImage?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        if UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let done: (UIImage?) -> Void
+
+        init(done: @escaping (UIImage?) -> Void) { self.done = done }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            done(info[.originalImage] as? UIImage)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
     }
 }
 

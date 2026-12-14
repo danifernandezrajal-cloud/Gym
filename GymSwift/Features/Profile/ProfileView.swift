@@ -13,7 +13,7 @@ struct ProfileView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     BrandWordmark(height: 30)
                     VStack(spacing: 12) {
-                        PersonAvatar(name: name, size: 92, isMe: true)
+                        ProfilePhotoPicker(name: name, size: 92)
                         Text(name)
                             .font(BrandType.display(32))
                             .foregroundStyle(GymPalette.ink)
@@ -79,8 +79,8 @@ struct ProfileView: View {
                 .padding(.bottom, 24)
             }
         }
-        .confirmationDialog("Remove the name saved on this iPhone?", isPresented: $confirmReset) {
-            Button("Remove name", role: .destructive, action: reset)
+        .confirmationDialog("Remove the name and photo saved on this iPhone?", isPresented: $confirmReset) {
+            Button("Remove name and photo", role: .destructive, action: reset)
         } message: {
             Text("You'll go back to the start. No account or challenge is deleted.")
         }

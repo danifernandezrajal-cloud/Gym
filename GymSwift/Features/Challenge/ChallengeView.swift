@@ -423,7 +423,13 @@ private struct RaceLane: View {
                 .background(GymPalette.surface, in: Circle())
                 .overlay(Circle().strokeBorder(GymPalette.accent, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
         } else {
-            PersonAvatar(name: member.name, size: 34, isMe: member.isMe)
+            Group {
+                if member.isMe {
+                    MyAvatar(name: member.name, size: 34)
+                } else {
+                    PersonAvatar(name: member.name, size: 34)
+                }
+            }
                 .overlay(Circle().strokeBorder(GymPalette.surface, lineWidth: 2.5))
         }
     }

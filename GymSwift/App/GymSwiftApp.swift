@@ -7,6 +7,7 @@ struct GymSwiftApp: App {
     init() {
         if ProcessInfo.processInfo.arguments.contains("-reset-demo-for-ui-tests") {
             UserDefaults.standard.removeObject(forKey: "gym_swift_demo_name")
+            ProfilePhoto.remove()
         }
     }
 
@@ -16,7 +17,10 @@ struct GymSwiftApp: App {
                 if demoName.isEmpty {
                     OnboardingFlow(demoName: $demoName)
                 } else {
-                    MainTabs(name: demoName) { demoName = "" }
+                    MainTabs(name: demoName) {
+                        ProfilePhoto.remove()
+                        demoName = ""
+                    }
                 }
             }
         }

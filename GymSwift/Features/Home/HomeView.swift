@@ -21,7 +21,7 @@ struct HomeView: View {
                     HStack {
                         BrandWordmark(height: 30)
                         Spacer()
-                        PersonAvatar(name: name, size: 44, isMe: true)
+                        MyAvatar(name: name, size: 44)
                     }
 
                     headline

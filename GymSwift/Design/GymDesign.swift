@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 /// allin palette. Every colour adapts to light (warm paper and ink) and dark (black and white)
 /// appearance; the poker-chip red accent and the avatar tints keep colour in both.
@@ -252,5 +253,115 @@ struct PersonAvatar: View {
             .frame(width: size, height: size)
             .background(isMe ? GymPalette.ink : GymPalette.tint(for: name), in: Circle())
             .accessibilityLabel(name)
+    }
+}
+
+/// The signed-in person's profile photo. Until accounts exist it is stored only on this iPhone
+/// (Application Support), resized, and never uploaded.
+enum ProfilePhoto {
+    static let versionKey = "gym_swift_profile_photo_version"
+    private static var cache: (version: Int, image: UIImage?)?
+
+    private static var url: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("profile-photo.jpg")
+    }
+
+    static func image(version: Int) -> UIImage? {
+        if let cache, cache.version == version { return cache.image }
+        let image = UIImage(contentsOfFile: url.path)
+        cache = (version, image)
+        return image
+    }
+
+    static func save(_ image: UIImage) throws {
+        let side: CGFloat = 512
+        let scale = min(1, side / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let resized = UIGraphicsImageRenderer(size: size).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        guard let data = resized.jpegData(compressionQuality: 0.85) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+        bumpVersion()
+    }
+
+    static func remove() {
+        try? FileManager.default.removeItem(at: url)
+        bumpVersion()
+    }
+
+    private static func bumpVersion() {
+        let defaults = UserDefaults.standard
+        defaults.set(defaults.integer(forKey: versionKey) + 1, forKey: versionKey)
+    }
+}
+
+/// The signed-in person's avatar: their photo if they chose one, otherwise their initial.
+struct MyAvatar: View {
+    let name: String
+    var size: CGFloat = 42
+    @AppStorage(ProfilePhoto.versionKey) private var version = 0
+
+    var body: some View {
+        if let image = ProfilePhoto.image(version: version) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityLabel(name)
+        } else {
+            PersonAvatar(name: name, size: size, isMe: true)
+        }
+    }
+}
+
+/// Tap the avatar to choose a profile photo from the library.
+struct ProfilePhotoPicker: View {
+    let name: String
+    var size: CGFloat = 96
+    @State private var selection: PhotosPickerItem?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            PhotosPicker(selection: $selection, matching: .images) {
+                MyAvatar(name: name, size: size)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: size * 0.14, weight: .semibold))
+                            .foregroundStyle(GymPalette.background)
+                            .frame(width: size * 0.32, height: size * 0.32)
+                            .background(GymPalette.accent, in: Circle())
+                            .overlay(Circle().strokeBorder(GymPalette.background, lineWidth: 3))
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Choose profile photo")
+            if failed {
+                Text("Couldn't open this photo. Try another one.")
+                    .font(.caption)
+                    .foregroundStyle(GymPalette.accent)
+            }
+        }
+        .task(id: selection) {
+            failed = false
+            guard let selection else { return }
+            do {
+                guard let data = try await selection.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else {
+                    failed = true
+                    return
+                }
+                try ProfilePhoto.save(image)
+            } catch {
+                failed = true
+            }
+        }
     }
 }

@@ -143,6 +143,28 @@ final class OnboardingUITests: XCTestCase {
         quiet.tap()
     }
 
+    func testDeletingTheAccountAsksForConfirmationAndStartsOver() {
+        let app = XCUIApplication()
+        joinSample(in: app)
+
+        app.tabBars.buttons["You"].tap()
+        let delete = app.buttons["Delete account"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+
+        XCTAssertTrue(app.staticTexts["Delete your account?"].waitForExistence(timeout: 5))
+        let confirm = app.buttons["confirm-delete-account"]
+        XCTAssertFalse(confirm.isEnabled)
+
+        let field = app.textFields["Type DELETE to confirm"]
+        field.tap()
+        field.typeText("DELETE")
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
+
+        XCTAssertTrue(app.buttons["Join with an invite"].waitForExistence(timeout: 5))
+    }
+
     func testLatestCheckInOpensTheChallengeChat() {
         let app = XCUIApplication()
         joinSample(in: app)

@@ -6,6 +6,7 @@ struct ProfileView: View {
     let reset: () -> Void
     @State private var confirmReset = false
     @State private var showingNotifications = false
+    @State private var showingDelete = false
     private let fresh = DemoChallenge.startedFresh
     @AppStorage(NotificationPrefs.quietFromKey) private var quietFrom = NotificationPrefs.defaultQuietFrom
     @AppStorage(NotificationPrefs.quietToKey) private var quietTo = NotificationPrefs.defaultQuietTo
@@ -119,6 +120,11 @@ struct ProfileView: View {
                     GlassAction(title: "Change name", symbol: "arrow.counterclockwise") {
                         confirmReset = true
                     }
+
+                    Button("Delete account", role: .destructive) { showingDelete = true }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(GymPalette.accent)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
@@ -126,6 +132,13 @@ struct ProfileView: View {
             }
         }
         .sheet(isPresented: $showingNotifications) { NotificationSettingsView() }
+        .sheet(isPresented: $showingDelete) {
+            DeleteAccountView(name: name) {
+                LocalAccount.erase()
+                showingDelete = false
+                reset()
+            }
+        }
         .confirmationDialog("Remove the name and photo saved on this iPhone?", isPresented: $confirmReset) {
             Button("Remove name and photo", role: .destructive, action: reset)
         } message: {
@@ -320,5 +333,147 @@ private struct KindToggle: View {
         }
         .tint(GymPalette.accent)
         .accessibilityHint(kind.when)
+    }
+}
+
+/// Everything allin keeps about the person. Until accounts exist it all lives on this iPhone,
+/// so deleting the account erases it here; the server path will delete it there too.
+enum LocalAccount {
+    static let nameKey = "gym_swift_demo_name"
+
+    static var storedKeys: [String] {
+        [nameKey, NotificationPrefs.quietKey, NotificationPrefs.quietFromKey, NotificationPrefs.quietToKey,
+         NotificationPrefs.reminderKey] + NotificationPrefs.kinds.map(\.id)
+    }
+
+    static func erase(defaults: UserDefaults = .standard) {
+        storedKeys.forEach { defaults.removeObject(forKey: $0) }
+        LocalChallenge.remove(from: defaults)
+        if defaults == .standard { ProfilePhoto.remove() }
+    }
+}
+
+/// Delete account: says plainly what goes and what friends keep, then asks once more.
+struct DeleteAccountView: View {
+    let name: String
+    let delete: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var typed = ""
+    @FocusState private var typing: Bool
+
+    private var confirmed: Bool { typed.trimmingCharacters(in: .whitespaces).uppercased() == "DELETE" }
+
+    private var challengeNames: String {
+        let names = (DemoChallenge.all + DemoChallenge.upcoming).map(\.name)
+        return names.isEmpty ? "your challenges" : ListFormatter.localizedString(byJoining: names)
+    }
+
+    var body: some View {
+        ZStack {
+            GymBackground()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    HStack {
+                        Spacer()
+                        Button("Close", systemImage: "xmark") { dismiss() }
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(GymPalette.ink)
+                            .frame(width: 44, height: 44)
+                            .gymGlass(in: Circle())
+                            .accessibilityLabel("Close")
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Delete your account?")
+                            .font(BrandType.display(34))
+                            .tracking(-0.9)
+                            .foregroundStyle(GymPalette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("This can't be undone. If you just want a break, you can turn off notifications instead.")
+                            .font(.subheadline)
+                            .foregroundStyle(GymPalette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "What gets deleted")
+                        GymCard {
+                            VStack(alignment: .leading, spacing: 14) {
+                                item("person.crop.circle", "Your profile", "\(name), your photo and your sign-in.")
+                                item("camera", "Your check-ins", "Every photo and caption you posted.")
+                                item("bubble.left", "Your messages", "Chat messages and reactions.")
+                                item("flag", "Your spot", "You leave \(challengeNames).")
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "What your friends keep")
+                        Text("Their own check-ins, and past results. In old rounds you show up as \u{201C}Former member\u{201D}, so nobody's win disappears.")
+                            .font(.subheadline)
+                            .foregroundStyle(GymPalette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Type DELETE to confirm")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(GymPalette.muted)
+                        TextField("DELETE", text: $typed)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .focused($typing)
+                            .font(.headline)
+                            .foregroundStyle(GymPalette.ink)
+                            .padding(14)
+                            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14)
+                                .strokeBorder(confirmed ? GymPalette.accent : GymPalette.line, lineWidth: confirmed ? 1.5 : 1))
+                            .accessibilityLabel("Type DELETE to confirm")
+                    }
+
+                    Button(role: .destructive) {
+                        typing = false
+                        delete()
+                    } label: {
+                        Text("Delete account")
+                            .font(BrandType.title(17))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(confirmed ? GymPalette.accent : GymPalette.soft, in: Capsule())
+                    }
+                    .disabled(!confirmed)
+                    .accessibilityLabel("Delete account")
+                    .accessibilityIdentifier("confirm-delete-account")
+
+                    Text("For now your account lives only on this iPhone, so this erases it here. Once accounts are live, it also deletes everything from allin's servers.")
+                        .font(.caption)
+                        .foregroundStyle(GymPalette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 20)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+    }
+
+    private func item(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(GymPalette.accent)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(GymPalette.ink)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(GymPalette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

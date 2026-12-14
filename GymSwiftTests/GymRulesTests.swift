@@ -148,4 +148,18 @@ final class GymRulesTests: XCTestCase {
         XCTAssertEqual(GymRules.weekIndex(start: start, instant: afterBoundary, timezone: timezone, durationWeeks: 4), 1)
         XCTAssertNil(GymRules.weekIndex(start: start, instant: beforeStart, timezone: timezone, durationWeeks: 4))
     }
+    func testDeletingTheAccountErasesEverythingStoredOnThisIPhone() {
+        let defaults = UserDefaults(suiteName: "delete-account-test")!
+        defaults.set("Dani", forKey: LocalAccount.nameKey)
+        defaults.set(false, forKey: NotificationPrefs.quietKey)
+        defaults.set(false, forKey: "notify_nudges")
+        LocalChallenge(draft: ChallengeDraft()).save(to: defaults)
+
+        LocalAccount.erase(defaults: defaults)
+
+        XCTAssertNil(defaults.string(forKey: LocalAccount.nameKey))
+        XCTAssertNil(defaults.object(forKey: NotificationPrefs.quietKey))
+        XCTAssertNil(defaults.object(forKey: "notify_nudges"))
+        XCTAssertNil(LocalChallenge.load(from: defaults))
+    }
 }

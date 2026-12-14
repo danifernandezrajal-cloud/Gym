@@ -17,19 +17,18 @@ struct JoinChallengePreview: View {
                 HStack {
                     Button { dismiss() } label: {
                         Image(systemName: "arrow.left")
-                            .foregroundStyle(.white)
+                            .foregroundStyle(GymPalette.ink)
                             .frame(width: 46, height: 46)
                             .gymGlass(in: Circle())
                     }
                     .accessibilityLabel("Go back")
                     Spacer()
-                    DemoBadge()
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Text("Enter a code.")
                             .font(BrandType.title(38))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(GymPalette.ink)
                         Text("See the sample group's rules before you explore. No real membership is created.")
                             .font(.body)
                             .foregroundStyle(GymPalette.muted)
@@ -82,10 +81,10 @@ struct JoinChallengePreview: View {
                 Text("INVITATION PREVIEW")
                     .font(.caption.bold())
                     .tracking(1.3)
-                    .foregroundStyle(GymPalette.green)
+                    .foregroundStyle(GymPalette.accent)
                 Text("Madrid Grind")
                     .font(.title2.bold())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(GymPalette.ink)
                 Text("4 people · 4 visits per week · 4 weeks")
                     .font(.subheadline)
                     .foregroundStyle(GymPalette.muted)
@@ -100,7 +99,7 @@ struct JoinChallengePreview: View {
                 Label("Loser buys dinner", systemImage: "trophy")
             }
             .font(.subheadline)
-            .foregroundStyle(.white)
+            .foregroundStyle(GymPalette.ink)
         }
     }
 }

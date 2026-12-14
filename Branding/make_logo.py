@@ -1,9 +1,13 @@
-"""Generates the allin wordmark SVGs and PNG assets. Run: python3 Branding/make_logo.py"""
+"""Generates the allin wordmark SVG and the app icon. Run: python3 Branding/make_logo.py
+
+The in-app wordmark is drawn in SwiftUI (BrandWordmark) with the same geometry, so it adapts
+to light and dark mode; keep the two in sync when changing proportions."""
 import sys, pathlib
 import cairosvg
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BG, WHITE, GREEN = "#0A1214", "#FFFFFF", "#60E58E"
+INK, PAPER, RED = "#1A1714", "#F4F1EA", "#FF5A36"
+RED_LIGHT = "#D2401F"
 W = 56          # stroke width
 XH = 230        # x-height (outer)
 ASC = 330       # ascender height (outer)
@@ -47,16 +51,14 @@ def placed(fg, accent, size, frac):
     return f'<g transform="translate({tx},{ty}) scale({s})">{g}</g>'
 
 def main():
-    g, w, h = wordmark(WHITE, GREEN)
+    g, w, h = wordmark(INK, RED_LIGHT)
     pad = W * 0.7
     mark = svg(f'<g transform="translate({pad},{pad})">{g}</g>', w + 2 * pad, h + 2 * pad)
-    icon = svg(placed(WHITE, GREEN, 1024, 0.70), 1024, 1024, BG)
+    icon = svg(placed(PAPER, RED, 1024, 0.70), 1024, 1024, INK)
     (ROOT / "Branding/allin-wordmark.svg").write_text(mark)
     (ROOT / "Branding/allin-appicon.svg").write_text(icon)
     out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "GymSwift/Assets.xcassets"
     cairosvg.svg2png(bytestring=icon.encode(), write_to=str(out / "AppIcon.appiconset/AppIcon.png"))
-    cairosvg.svg2png(bytestring=mark.encode(), write_to=str(out / "BrandMark.imageset/BrandMark.png"),
-                     output_height=300)
 
 if __name__ == "__main__":
     main()

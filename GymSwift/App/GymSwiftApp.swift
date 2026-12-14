@@ -19,47 +19,59 @@ struct GymSwiftApp: App {
                     MainTabs(name: demoName) { demoName = "" }
                 }
             }
-            .preferredColorScheme(.dark)
         }
     }
 }
 
 private enum MainTab: Hashable {
-    case home, challenge, you
+    case today, round, you
 }
 
 private struct MainTabs: View {
     let name: String
     let reset: () -> Void
-    @State private var selection: MainTab = .home
+    @State private var selection: MainTab = .today
+    @State private var showingCheckIn = false
 
     var body: some View {
         Group {
             if #available(iOS 26.0, *) {
                 TabView(selection: $selection) {
-                    Tab("Home", systemImage: "house.fill", value: MainTab.home) { HomeView(name: name) }
-                    Tab("Challenge", systemImage: "person.3.fill", value: MainTab.challenge) { ChallengeView() }
-                    Tab("You", systemImage: "person.crop.circle.fill", value: MainTab.you) {
+                    Tab("Hoy", systemImage: "sun.max.fill", value: MainTab.today) {
+                        HomeView(name: name, checkIn: openCheckIn)
+                    }
+                    Tab("Ronda", systemImage: "flag.checkered", value: MainTab.round) {
+                        RoundView(checkIn: openCheckIn)
+                    }
+                    Tab("Tú", systemImage: "person.crop.circle.fill", value: MainTab.you) {
                         ProfileView(name: name, reset: reset)
                     }
                 }
+                .tabViewBottomAccessory {
+                    CheckInButton(action: openCheckIn)
+                }
             } else {
                 TabView(selection: $selection) {
-                    HomeView(name: name)
-                        .tabItem { Label("Home", systemImage: "house.fill") }
-                        .tag(MainTab.home)
-                    ChallengeView()
-                        .tabItem { Label("Challenge", systemImage: "person.3.fill") }
-                        .tag(MainTab.challenge)
+                    HomeView(name: name, checkIn: openCheckIn)
+                        .tabItem { Label("Hoy", systemImage: "sun.max.fill") }
+                        .tag(MainTab.today)
+                    RoundView(checkIn: openCheckIn)
+                        .tabItem { Label("Ronda", systemImage: "flag.checkered") }
+                        .tag(MainTab.round)
                     ProfileView(name: name, reset: reset)
-                        .tabItem { Label("You", systemImage: "person.crop.circle.fill") }
+                        .tabItem { Label("Tú", systemImage: "person.crop.circle.fill") }
                         .tag(MainTab.you)
                 }
-                .toolbarBackground(GymPalette.background, for: .tabBar)
-                .toolbarBackground(.visible, for: .tabBar)
             }
         }
-        .tint(GymPalette.green)
+        .tint(GymPalette.accent)
         .sensoryFeedback(.selection, trigger: selection)
+        .sheet(isPresented: $showingCheckIn) {
+            CheckInSheet()
+        }
+    }
+
+    private func openCheckIn() {
+        showingCheckIn = true
     }
 }

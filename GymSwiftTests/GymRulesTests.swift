@@ -32,7 +32,25 @@ final class GymRulesTests: XCTestCase {
         XCTAssertEqual(GymRules.ranked(DemoChallenge.madrid.members, target: 4, weeks: 3).map(\.name),
                        ["Willy", "Dani", "Lucas", "Santi"])
         XCTAssertEqual(GymRules.ranked(DemoChallenge.earlyBirds.members, target: 3, weeks: 2).map(\.name),
-                       ["Dani", "Maria", "Alex"])
+                       ["Dani", "María", "Álex"])
+    }
+
+    func testRemainingVisitsNeverGoNegative() {
+        XCTAssertEqual(GymRules.remaining(weekCount: 3, target: 4), 1)
+        XCTAssertEqual(GymRules.remaining(weekCount: 5, target: 4), 0)
+        XCTAssertEqual(GymRules.remaining(weekCount: -2, target: 3), 3)
+    }
+
+    func testOneVisitCountsInEveryChallengeAndTheMostUrgentIsShownFirst() {
+        // The signed-in person has the same visits this week in both sample challenges.
+        XCTAssertEqual(DemoChallenge.madrid.me?.weekCount, DemoChallenge.earlyBirds.me?.weekCount)
+        XCTAssertEqual(GymRules.mostUrgent(DemoChallenge.all)?.id, "madrid")
+        XCTAssertNil(GymRules.mostUrgent([.earlyBirds]))
+    }
+
+    func testFriendsAcrossChallengesAreListedOnceWithoutMe() {
+        let friends = GymRules.friends(in: DemoChallenge.all + [DemoChallenge.madrid])
+        XCTAssertEqual(friends.map(\.id), ["willy", "lucas", "santi", "maria", "alex"])
     }
 
     func testWeekBoundariesUseFixedChallengeTimezoneThroughDST() throws {

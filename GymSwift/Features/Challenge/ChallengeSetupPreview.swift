@@ -23,21 +23,20 @@ struct ChallengeSetupPreview: View {
                         else { move(-1) }
                     } label: {
                         Image(systemName: "arrow.left")
-                            .foregroundStyle(.white)
+                            .foregroundStyle(GymPalette.ink)
                             .frame(width: 46, height: 46)
                             .gymGlass(in: Circle())
                     }
                     .accessibilityLabel("Go back")
                     Spacer()
-                    DemoBadge()
                 }
 
                 Text("PREVIEW SETUP  ·  \(step.rawValue + 1) / 4")
                     .font(.caption.bold())
                     .tracking(1.5)
-                    .foregroundStyle(GymPalette.green)
+                    .foregroundStyle(GymPalette.accent)
                 ProgressView(value: Double(step.rawValue + 1), total: 4)
-                    .tint(GymPalette.green)
+                    .tint(GymPalette.accent)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
@@ -107,10 +106,10 @@ struct ChallengeSetupPreview: View {
                     } label: {
                         Text(kind.rawValue)
                             .font(BrandType.title(16))
-                            .foregroundStyle(draft.stakeKind == kind ? GymPalette.background : .white)
+                            .foregroundStyle(draft.stakeKind == kind ? GymPalette.background : GymPalette.ink)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 48)
-                            .background(draft.stakeKind == kind ? GymPalette.green : GymPalette.surface,
+                            .background(draft.stakeKind == kind ? GymPalette.accent : GymPalette.surface,
                                         in: RoundedRectangle(cornerRadius: 14))
                     }
                     .buttonStyle(.plain)
@@ -174,7 +173,7 @@ struct ChallengeSetupPreview: View {
         VStack(alignment: .leading, spacing: 9) {
             Text(heading)
                 .font(BrandType.title(34))
-                .foregroundStyle(.white)
+                .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text(subtitle)
                 .font(.body)
@@ -186,18 +185,18 @@ struct ChallengeSetupPreview: View {
     private func option(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(label).font(.headline).foregroundStyle(.white)
+                Text(label).font(.headline).foregroundStyle(GymPalette.ink)
                 Spacer()
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? GymPalette.green : GymPalette.muted)
+                    .foregroundStyle(selected ? GymPalette.accent : GymPalette.muted)
                     .font(.title3)
             }
             .padding(20)
             .frame(minHeight: 62)
-            .background(selected ? GymPalette.green.opacity(0.14) : GymPalette.surface,
+            .background(selected ? GymPalette.accent.opacity(0.14) : GymPalette.surface,
                         in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(selected ? GymPalette.green.opacity(0.70) : GymPalette.line))
+                .strokeBorder(selected ? GymPalette.accent.opacity(0.70) : GymPalette.line))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -207,7 +206,7 @@ struct ChallengeSetupPreview: View {
     private func rule(_ label: String, _ symbol: String) -> some View {
         Label(label, systemImage: symbol)
             .font(.subheadline)
-            .foregroundStyle(.white)
+            .foregroundStyle(GymPalette.ink)
     }
 
     private func move(_ amount: Int) {

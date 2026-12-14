@@ -32,20 +32,19 @@ struct OnboardingFlow: View {
                         } label: {
                             Image(systemName: "arrow.left")
                                 .font(.headline)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(GymPalette.ink)
                                 .frame(width: 48, height: 48)
                                 .gymGlass(in: Circle())
                         }
                         .accessibilityLabel("Go back")
                     }
                     Spacer()
-                    DemoBadge()
                 }
 
                 HStack(spacing: 6) {
                     ForEach(WelcomeStage.allCases, id: \.rawValue) { item in
                         Capsule()
-                            .fill(item.rawValue <= stage.rawValue ? GymPalette.green : GymPalette.line)
+                            .fill(item.rawValue <= stage.rawValue ? GymPalette.accent : GymPalette.line)
                             .frame(height: 4)
                     }
                 }
@@ -94,15 +93,10 @@ struct OnboardingFlow: View {
         VStack(alignment: .leading, spacing: 22) {
             ZStack {
                 RoundedRectangle(cornerRadius: 34)
-                    .fill(LinearGradient(colors: [GymPalette.raised, GymPalette.background],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(GymPalette.surface)
                 RoundedRectangle(cornerRadius: 34)
-                    .strokeBorder(GymPalette.green.opacity(0.20))
-                Image("BrandMark")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 210)
-                    .shadow(color: GymPalette.green.opacity(0.2), radius: 34)
+                    .strokeBorder(GymPalette.line)
+                BrandWordmark(height: 88)
             }
             .frame(height: 260)
             .accessibilityHidden(true)
@@ -110,7 +104,7 @@ struct OnboardingFlow: View {
             Text("All in.\nTogether.")
                 .font(BrandType.display(46))
                 .tracking(-1.8)
-                .foregroundStyle(.white)
+                .foregroundStyle(GymPalette.ink)
                 .minimumScaleFactor(0.75)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Monthly goals with your friends. Show up, share proof, and put something on the line.")
@@ -124,7 +118,7 @@ struct OnboardingFlow: View {
         VStack(alignment: .leading, spacing: 24) {
             Text("What should your\ncrew call you?")
                 .font(BrandType.title(36))
-                .foregroundStyle(.white)
+                .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text("A quick name is all you need for this preview. No account is created.")
                 .font(.body)
@@ -152,7 +146,7 @@ struct OnboardingFlow: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Start with\nyour people.")
                 .font(BrandType.title(38))
-                .foregroundStyle(.white)
+                .foregroundStyle(GymPalette.ink)
             Text("The real challenge flows require an account. Explore a sample group without publishing anything.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
@@ -174,21 +168,21 @@ struct OnboardingFlow: View {
                 HStack(spacing: 16) {
                     Image(systemName: symbol)
                         .font(.title2)
-                        .foregroundStyle(GymPalette.green)
+                        .foregroundStyle(GymPalette.accent)
                         .frame(width: 45, height: 45)
                         .gymGlass(in: Circle())
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(title).font(.headline).foregroundStyle(.white)
+                        Text(title).font(.headline).foregroundStyle(GymPalette.ink)
                         Text(subtitle).font(.subheadline).foregroundStyle(GymPalette.muted)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.up.right")
                         .font(.caption.bold())
-                        .foregroundStyle(GymPalette.green)
+                        .foregroundStyle(GymPalette.accent)
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: 22)
-                .strokeBorder(selectedPath == path ? GymPalette.green.opacity(0.75) : .clear))
+                .strokeBorder(selectedPath == path ? GymPalette.accent.opacity(0.75) : .clear))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(title), preview")

@@ -1,226 +1,225 @@
 import SwiftUI
 import PhotosUI
 
+/// "Hoy": what the signed-in person needs right now. Visits belong to the person, so the week
+/// is shown once and counts in every challenge they are in.
 struct HomeView: View {
     let name: String
-    @State private var notice: PreviewNotice?
-    @State private var showingCheckIn = false
-    private let challenge = DemoChallenge.madrid
+    let checkIn: () -> Void
+    private let challenges = DemoChallenge.all
+
+    private var urgent: DemoChallenge? { GymRules.mostUrgent(challenges) }
+    private var visitsThisWeek: Int { DemoDay.sampleWeek.filter { $0.mark == .visited }.count }
+    private var friends: [DemoMember] { GymRules.friends(in: challenges) }
 
     var body: some View {
         ZStack {
             GymBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 24) {
                     HStack {
-                        VStack(alignment: .leading, spacing: 5) {
-                            BrandWordmark()
-                            Text("Hey, \(name).")
-                                .font(BrandType.title(34))
-                                .foregroundStyle(.white)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        BrandWordmark(height: 30)
                         Spacer()
-                        PersonAvatar(name: name)
+                        PersonAvatar(name: name, size: 44, isMe: true)
                     }
 
-                    DemoBadge()
-
-                    HStack {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("FEATURED CHALLENGE · SAMPLE").font(.caption.bold()).tracking(1.1).foregroundStyle(GymPalette.muted)
-                            Text(challenge.name).font(.title2.bold()).foregroundStyle(.white)
-                            Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks)  ·  4 days left")
-                                .font(.subheadline)
-                                .foregroundStyle(GymPalette.muted)
-                        }
-                        Spacer()
-                    }
-                    .padding(18)
-                    .gymGlass(in: RoundedRectangle(cornerRadius: 22))
-                    .accessibilityElement(children: .combine)
-
-                    GymCard {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("MADRID GRIND · SAMPLE WEEK").font(.caption.bold()).tracking(1.3).foregroundStyle(GymPalette.muted)
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("3 / 4").font(.system(size: 40, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                                Text("visits").font(BrandType.title(18)).foregroundStyle(GymPalette.muted)
-                            }
-                            ProgressPips(completed: 3, target: challenge.weeklyTarget)
-                            Label("2 week commitment streak", systemImage: "flame.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(GymPalette.amber)
-                        }
-                    }
-                    PrimaryAction(title: "Check in", symbol: "plus.circle.fill") { showingCheckIn = true }
-
-                    GymCard {
-                        HStack(alignment: .top, spacing: 14) {
-                            Image(systemName: "trophy.fill")
-                                .font(.title3)
-                                .foregroundStyle(GymPalette.amber)
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("AT STAKE").font(.caption.bold()).tracking(1.3).foregroundStyle(GymPalette.muted)
-                                Text(challenge.stake).font(.headline).foregroundStyle(.white)
-                                Text("Social commitment only · no money handled")
-                                    .font(.caption)
-                                    .foregroundStyle(GymPalette.muted)
-                            }
-                        }
-                    }
-
-                    Text("THE CREW")
-                        .font(.caption.bold())
-                        .tracking(1.8)
-                        .foregroundStyle(GymPalette.muted)
-                        .padding(.top, 8)
-                    ForEach(challenge.posts) { post in
-                        postCard(post)
-                    }
-
-                    GymCard {
-                        HStack(spacing: 14) {
-                            PersonAvatar(name: "Santi")
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("Santi needs 3 more visits")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(.white)
-                                Text("4 days remaining")
-                                    .font(.caption)
-                                    .foregroundStyle(GymPalette.muted)
-                            }
-                        }
-                        GlassAction(title: "Nudge", symbol: "hand.raised.fill") { notice = .nudge }
-                    }
+                    headline
+                    week
+                    challengeList
+                    today
+                    lastCheckIn
                 }
                 .padding(.horizontal, 22)
-                .padding(.top, 20)
-                .padding(.bottom, 30)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
             }
         }
-        .sheet(isPresented: $showingCheckIn) {
-            CheckInPreview()
+        .checkInInset(checkIn)
+    }
+
+    private var headline: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Semana \(DemoChallenge.madrid.currentWeek) de \(DemoChallenge.madrid.durationWeeks)")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(GymPalette.muted)
+            Group {
+                if let urgent, let me = urgent.me {
+                    let missing = GymRules.remaining(weekCount: me.weekCount, target: urgent.weeklyTarget)
+                    Text("\(missing == 1 ? "Te falta 1" : "Te faltan \(missing)") para \(urgent.name).")
+                } else {
+                    Text("Semana cumplida en todos tus retos.")
+                }
+            }
+            .font(BrandType.display(36))
+            .tracking(-1)
+            .foregroundStyle(GymPalette.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            Text("Quedan \(DemoDay.daysLeft) días para cerrar la semana.")
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.muted)
         }
-        .alert(item: $notice) { item in
-            switch item {
-            case .nudge:
-                Alert(title: Text("Nudges aren't live yet"),
-                      message: Text("No notification has been sent."),
-                      dismissButton: .default(Text("Got it")))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var week: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Tu semana",
+                          detail: "\(visitsThisWeek) visitas · cuentan en todos tus retos")
+            HStack(spacing: 0) {
+                ForEach(DemoDay.sampleWeek) { day in
+                    VStack(spacing: 7) {
+                        dayDot(day.mark)
+                        Text(day.label)
+                            .font(.caption.weight(day.mark == .today ? .bold : .medium))
+                            .foregroundStyle(day.mark == .today ? GymPalette.accent : GymPalette.muted)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(visitsThisWeek) visitas esta semana")
+        }
+    }
+
+    @ViewBuilder
+    private func dayDot(_ mark: DemoDay.Mark) -> some View {
+        switch mark {
+        case .visited:
+            Circle().fill(GymPalette.ink).frame(width: 34, height: 34)
+        case .today:
+            Circle().strokeBorder(GymPalette.accent, lineWidth: 2.5).frame(width: 34, height: 34)
+        case .rest, .upcoming:
+            Circle().strokeBorder(GymPalette.soft, lineWidth: 1.5).frame(width: 34, height: 34)
+        }
+    }
+
+    private var challengeList: some View {
+        GymCard {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader(title: "Tus retos")
+                    .padding(.bottom, 4)
+                ForEach(Array(challenges.enumerated()), id: \.element.id) { index, challenge in
+                    let done = challenge.me?.weekCount ?? 0
+                    let met = done >= challenge.weeklyTarget
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(challenge.name)
+                                .font(BrandType.title(17))
+                                .foregroundStyle(GymPalette.ink)
+                            Text(challenge.stake)
+                                .font(.caption)
+                                .foregroundStyle(GymPalette.muted)
+                        }
+                        Spacer(minLength: 8)
+                        VStack(alignment: .trailing, spacing: 6) {
+                            Text(met ? "\(done)/\(challenge.weeklyTarget) ✓" : "\(done)/\(challenge.weeklyTarget)")
+                                .font(BrandType.display(20))
+                                .foregroundStyle(met ? GymPalette.muted : GymPalette.ink)
+                            ProgressPips(completed: done, target: challenge.weeklyTarget)
+                        }
+                    }
+                    .padding(.vertical, 12)
+                    .overlay(alignment: .top) {
+                        if index > 0 { Rectangle().fill(GymPalette.line).frame(height: 1) }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             }
         }
     }
 
-    private func postCard(_ post: DemoPost) -> some View {
-        GymCard {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    PersonAvatar(name: post.person)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(post.person) completed visit \(post.visit)")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(.white)
-                        Text(post.time).font(.caption).foregroundStyle(GymPalette.muted)
+    private var today: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Hoy han ido",
+                          detail: "\(friends.filter(\.wentToday).count) de \(friends.count)")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(friends) { friend in
+                        VStack(spacing: 6) {
+                            PersonAvatar(name: friend.name, size: 46)
+                                .opacity(friend.wentToday ? 1 : 0.5)
+                                .padding(3)
+                                .overlay {
+                                    if friend.wentToday {
+                                        Circle().strokeBorder(GymPalette.accent, lineWidth: 2.5)
+                                    } else {
+                                        Circle().strokeBorder(GymPalette.soft,
+                                                              style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                    }
+                                }
+                            Text(friend.name)
+                                .font(.caption.weight(friend.wentToday ? .semibold : .medium))
+                                .foregroundStyle(friend.wentToday ? GymPalette.ink : GymPalette.muted)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(friend.wentToday ? "\(friend.name) ha ido hoy" : "\(friend.name) no ha ido hoy")
                     }
                 }
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(LinearGradient(colors: [GymPalette.raised, GymPalette.background],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                    RoundedRectangle(cornerRadius: 22)
-                        .strokeBorder(GymPalette.green.opacity(0.26), lineWidth: 1)
-                        .frame(width: 132, height: 100)
-                    Image(systemName: "camera.viewfinder")
-                        .font(.system(size: 38, weight: .ultraLight))
-                        .foregroundStyle(GymPalette.green.opacity(0.8))
-                    Text("PHOTO PROOF · SAMPLE")
-                        .font(BrandType.title(10))
-                        .tracking(2)
-                        .foregroundStyle(GymPalette.muted)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, 18)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var lastCheckIn: some View {
+        if let post = DemoChallenge.madrid.posts.first {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeader(title: "Último fichaje")
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(GymPalette.raised)
+                        .frame(width: 64, height: 64)
+                        .overlay {
+                            Image(systemName: "photo")
+                                .foregroundStyle(GymPalette.muted)
+                        }
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(post.person) ha fichado · \(post.visit)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(GymPalette.ink)
+                        Text("\(post.time) · \(post.caption)")
+                            .font(.caption)
+                            .foregroundStyle(GymPalette.muted)
+                            .lineLimit(2)
+                    }
                 }
-                .frame(height: 205)
-                Text(post.caption).font(.subheadline).foregroundStyle(.white)
-                Text(post.reactions).font(.caption.weight(.medium)).foregroundStyle(GymPalette.green)
+                .accessibilityElement(children: .combine)
             }
         }
     }
 }
 
-private enum PreviewNotice: String, Identifiable {
-    case nudge
-    var id: String { rawValue }
-}
-
-private struct CheckInPreview: View {
+/// Check-in: one photo, counted in every challenge. Saving and sharing need the backend,
+/// which does not exist yet, so the final step says so instead of pretending to succeed.
+struct CheckInSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedChallengeID: String?
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var previewImage: UIImage?
     @State private var photoFailed = false
     @State private var showingNotice = false
 
-    private var selectedChallenge: DemoChallenge? {
-        DemoChallenge.all.first { $0.id == selectedChallengeID }
-    }
-
     var body: some View {
         ZStack {
             GymBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 20) {
                     HStack {
-                        DemoBadge()
                         Spacer()
-                        Button("Close", systemImage: "xmark") { dismiss() }
+                        Button("Cerrar", systemImage: "xmark") { dismiss() }
                             .labelStyle(.iconOnly)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(GymPalette.ink)
                             .frame(width: 44, height: 44)
                             .gymGlass(in: Circle())
-                            .accessibilityLabel("Close check-in preview")
+                            .accessibilityLabel("Cerrar")
                     }
-                    Text("+ Check in")
-                        .font(.largeTitle.bold())
-                        .foregroundStyle(.white)
-                    Text("Choose one challenge and one photo as proof of your visit.")
+                    Text("Fichar")
+                        .font(BrandType.display(36))
+                        .foregroundStyle(GymPalette.ink)
+                    Text("Una foto y cuenta en todos tus retos: \(DemoChallenge.all.map(\.name).joined(separator: " · ")).")
                         .font(.subheadline)
                         .foregroundStyle(GymPalette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                    Text("1 · WHICH CHALLENGE?")
-                        .font(.caption.bold())
-                        .tracking(1.3)
-                        .foregroundStyle(GymPalette.green)
-                    ForEach(DemoChallenge.all) { challenge in
-                        Button {
-                            selectedChallengeID = challenge.id
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(challenge.name).font(.headline).foregroundStyle(.white)
-                                    Text("\(challenge.weeklyTarget) visits/week · Week \(challenge.currentWeek)")
-                                        .font(.caption)
-                                        .foregroundStyle(GymPalette.muted)
-                                }
-                                Spacer()
-                                Image(systemName: selectedChallengeID == challenge.id ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(selectedChallengeID == challenge.id ? GymPalette.green : GymPalette.muted)
-                            }
-                            .padding(18)
-                            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 18))
-                            .overlay(RoundedRectangle(cornerRadius: 18)
-                                .strokeBorder(selectedChallengeID == challenge.id ? GymPalette.green : GymPalette.line))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Select \(challenge.name) for check-in")
-                        .accessibilityAddTraits(selectedChallengeID == challenge.id ? .isSelected : [])
-                    }
-
-                    Text("2 · ADD PHOTO PROOF")
-                        .font(.caption.bold())
-                        .tracking(1.3)
-                        .foregroundStyle(GymPalette.green)
                     PhotosPicker(selection: $selectedPhoto, matching: .images) {
                         VStack(spacing: 12) {
                             if let previewImage {
@@ -228,40 +227,41 @@ private struct CheckInPreview: View {
                                     .resizable()
                                     .scaledToFit()
                                     .frame(maxWidth: .infinity)
-                                    .frame(maxHeight: 230)
-                                    .accessibilityLabel("Selected photo preview")
+                                    .frame(maxHeight: 260)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                                    .accessibilityLabel("Foto elegida")
                             } else {
-                                Image(systemName: "photo.badge.plus")
-                                    .font(.system(size: 38))
-                                Text("Choose a photo from your library")
+                                Image(systemName: "camera")
+                                    .font(.system(size: 34, weight: .regular))
+                                Text("Elegir foto")
                                     .font(.headline)
                             }
-                            Text(previewImage == nil ? "Photo stays on this screen only" : "Change photo")
-                                .font(.caption)
+                            if previewImage != nil {
+                                Text("Cambiar foto").font(.caption)
+                            }
                         }
-                        .foregroundStyle(GymPalette.green)
+                        .foregroundStyle(GymPalette.ink)
                         .frame(maxWidth: .infinity)
-                        .frame(minHeight: 165)
+                        .frame(minHeight: 200)
                         .padding(16)
                         .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-                        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
+                        .overlay(RoundedRectangle(cornerRadius: 20)
+                            .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
                     }
-                    .accessibilityLabel(previewImage == nil ? "Choose a photo from your library" : "Change photo")
+                    .accessibilityLabel(previewImage == nil ? "Elegir foto" : "Cambiar foto")
+
                     if photoFailed {
-                        Text("This photo couldn't be opened. Please choose another.")
+                        Text("No se ha podido abrir esta foto. Prueba con otra.")
                             .font(.caption)
-                            .foregroundStyle(GymPalette.amber)
+                            .foregroundStyle(GymPalette.accent)
                     }
-                    PrimaryAction(title: "Preview check-in", symbol: "arrow.right",
-                                  enabled: selectedChallenge != nil && previewImage != nil) {
+                    PrimaryAction(title: "Fichar", symbol: "checkmark", enabled: previewImage != nil) {
                         showingNotice = true
                     }
-                    Text("Demo only · no photo is saved, uploaded or shared. No visit is counted.")
-                        .font(.caption)
-                        .foregroundStyle(GymPalette.muted)
+                    .accessibilityIdentifier("confirm-check-in")
                 }
                 .padding(.horizontal, 22)
-                .padding(.vertical, 24)
+                .padding(.vertical, 20)
             }
         }
         .task(id: selectedPhoto) {
@@ -277,10 +277,10 @@ private struct CheckInPreview: View {
                 if !Task.isCancelled { photoFailed = true }
             }
         }
-        .alert("Check-in preview only", isPresented: $showingNotice) {
-            Button("Got it", role: .cancel) {}
+        .alert("Fichar aún no está disponible", isPresented: $showingNotice) {
+            Button("Vale", role: .cancel) {}
         } message: {
-            Text("Photo chosen for \(selectedChallenge?.name ?? "this challenge"). Nothing was saved or uploaded, and no visit was counted.")
+            Text("La foto no se ha guardado ni compartido y no se ha contado ninguna visita.")
         }
     }
 }

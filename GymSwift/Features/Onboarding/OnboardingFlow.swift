@@ -1,11 +1,21 @@
 import SwiftUI
 
-private enum WelcomeStage: Int, CaseIterable {
-    case intro, profile, choice
+/// Onboarding, with as little friction as possible:
+/// welcome → see the invite (or set up a challenge) → "I'm in" → sign in with Apple or Google →
+/// name. Sign-in asks only at the moment of commitment, after the person has seen the challenge.
+/// Until the backend exists, sign-in says so and lets the person keep exploring locally.
+private enum OnboardingStage: Int, CaseIterable {
+    case welcome, signIn, profile
 }
 
-private enum DemoPath: String, Identifiable {
-    case create, join
+private enum OnboardingPath: String, Identifiable {
+    case join, create
+    var id: String { rawValue }
+}
+
+private enum SignInProvider: String, Identifiable {
+    case apple = "Apple"
+    case google = "Google"
     var id: String { rawValue }
 }
 
@@ -13,22 +23,23 @@ struct OnboardingFlow: View {
     @Binding var demoName: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var nameFocused: Bool
-    @State private var stage: WelcomeStage = .intro
+    @State private var stage: OnboardingStage = .welcome
     @State private var name = ""
-    @State private var selectedPath: DemoPath?
-    @State private var previewSheet: DemoPath?
+    @State private var sheet: OnboardingPath?
+    @State private var chosenPath: OnboardingPath = .join
+    @State private var signInAttempt: SignInProvider?
 
     private var validName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         ZStack {
             GymBackground()
-            VStack(alignment: .leading, spacing: 24) {
-                HStack {
-                    if stage != .intro {
+            VStack(alignment: .leading, spacing: 20) {
+                if stage != .welcome {
+                    HStack {
                         Button {
                             nameFocused = false
-                            move(to: WelcomeStage(rawValue: stage.rawValue - 1) ?? .intro)
+                            move(to: OnboardingStage(rawValue: stage.rawValue - 1) ?? .welcome)
                         } label: {
                             Image(systemName: "arrow.left")
                                 .font(.headline)
@@ -37,30 +48,21 @@ struct OnboardingFlow: View {
                                 .gymGlass(in: Circle())
                         }
                         .accessibilityLabel("Go back")
-                    }
-                    Spacer()
-                }
-
-                HStack(spacing: 6) {
-                    ForEach(WelcomeStage.allCases, id: \.rawValue) { item in
-                        Capsule()
-                            .fill(item.rawValue <= stage.rawValue ? GymPalette.accent : GymPalette.line)
-                            .frame(height: 4)
+                        Spacer()
                     }
                 }
-                .accessibilityLabel("Step \(stage.rawValue + 1) of 3")
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         switch stage {
-                        case .intro: intro
+                        case .welcome: welcome
+                        case .signIn: signIn
                         case .profile: profile
-                        case .choice: choice
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 20)
-                    .padding(.bottom, 30)
+                    .padding(.top, 12)
+                    .padding(.bottom, 24)
                 }
                 .scrollIndicators(.hidden)
 
@@ -70,35 +72,39 @@ struct OnboardingFlow: View {
             .padding(.top, 16)
             .padding(.bottom, 12)
         }
-        .preferredColorScheme(.dark)
         .sensoryFeedback(.selection, trigger: stage)
-        .sensoryFeedback(.selection, trigger: selectedPath)
-        .sheet(item: $previewSheet) { path in
+        .sheet(item: $sheet) { path in
             switch path {
-            case .create:
-                ChallengeSetupPreview {
-                    previewSheet = nil
-                    demoName = validName
-                }
             case .join:
-                JoinChallengePreview {
-                    previewSheet = nil
-                    demoName = validName
-                }
+                JoinChallengePreview { committed(to: .join) }
+            case .create:
+                ChallengeSetupPreview { committed(to: .create) }
             }
+        }
+        .alert("Sign-in isn't available yet", isPresented: signInAlertShown, presenting: signInAttempt) { _ in
+            Button("Keep exploring") { move(to: .profile) }
+            Button("Cancel", role: .cancel) {}
+        } message: { provider in
+            Text("Signing in with \(provider.rawValue) arrives with accounts. For now you can keep exploring with example data on this iPhone. No account is created.")
         }
     }
 
-    private var intro: some View {
+    private var signInAlertShown: Binding<Bool> {
+        Binding(get: { signInAttempt != nil }, set: { if !$0 { signInAttempt = nil } })
+    }
+
+    // MARK: Stages
+
+    private var welcome: some View {
         VStack(alignment: .leading, spacing: 22) {
             ZStack {
                 RoundedRectangle(cornerRadius: 34)
                     .fill(GymPalette.surface)
                 RoundedRectangle(cornerRadius: 34)
                     .strokeBorder(GymPalette.line)
-                BrandWordmark(height: 88)
+                BrandWordmark(height: 80)
             }
-            .frame(height: 260)
+            .frame(height: 220)
             .accessibilityHidden(true)
 
             Text("All in.\nTogether.")
@@ -107,31 +113,70 @@ struct OnboardingFlow: View {
                 .foregroundStyle(GymPalette.ink)
                 .minimumScaleFactor(0.75)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Monthly goals with your friends. Show up, share proof, and put something on the line.")
+            Text("Go to the gym with your friends, prove it with a photo, and put something on the line.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private var profile: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            Text("What should your\ncrew call you?")
-                .font(BrandType.title(36))
+    private var signIn: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(chosenPath == .join ? "Lock in\nyour spot." : "Last step.")
+                .font(BrandType.display(40))
+                .tracking(-1.4)
                 .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("A quick name is all you need for this preview. No account is created.")
+            Text("Sign in so your visits, photos and streak stay yours, on any iPhone. No password.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
-            PersonAvatar(name: validName.isEmpty ? "?" : validName, size: 100)
+                .fixedSize(horizontal: false, vertical: true)
+
+            GymCard {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(chosenPath == .join ? "Madrid Grind" : "Your new challenge")
+                            .font(BrandType.title(17))
+                            .foregroundStyle(GymPalette.ink)
+                        Text(chosenPath == .join ? "4 per week · Loser buys dinner" : "Invite friends right after")
+                            .font(.caption)
+                            .foregroundStyle(GymPalette.muted)
+                    }
+                    Spacer(minLength: 8)
+                    if chosenPath == .join {
+                        HStack(spacing: -8) {
+                            ForEach(DemoChallenge.madrid.members.prefix(4)) { member in
+                                PersonAvatar(name: member.name, size: 30)
+                                    .overlay(Circle().strokeBorder(GymPalette.surface, lineWidth: 2))
+                            }
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+    }
+
+    private var profile: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Text("What should your\ncrew call you?")
+                .font(BrandType.display(36))
+                .tracking(-1.2)
+                .foregroundStyle(GymPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Your friends see this name and your initial on the race.")
+                .font(.body)
+                .foregroundStyle(GymPalette.muted)
+            PersonAvatar(name: validName.isEmpty ? "?" : validName, size: 96, isMe: true)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 26)
+                .padding(.vertical, 18)
             TextField("Your name", text: $name)
                 .textContentType(.nickname)
                 .textInputAutocapitalization(.words)
                 .submitLabel(.done)
                 .focused($nameFocused)
                 .font(.title3)
+                .foregroundStyle(GymPalette.ink)
                 .padding(18)
                 .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(GymPalette.line))
@@ -142,72 +187,78 @@ struct OnboardingFlow: View {
         }
     }
 
-    private var choice: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Start with\nyour people.")
-                .font(BrandType.title(38))
-                .foregroundStyle(GymPalette.ink)
-            Text("The real challenge flows require an account. Explore a sample group without publishing anything.")
-                .font(.body)
-                .foregroundStyle(GymPalette.muted)
-            pathCard(.create, symbol: "person.2.fill", title: "Create a challenge",
-                     subtitle: "Set the commitment and invite your friends.")
-            pathCard(.join, symbol: "number", title: "Join a challenge",
-                     subtitle: "See the rules before you accept an invite.")
-            Text("Preview only · no invite or commitment will be created")
-                .font(.caption)
-                .foregroundStyle(GymPalette.muted)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-        }
-    }
+    // MARK: Footer
 
-    private func pathCard(_ path: DemoPath, symbol: String, title: String, subtitle: String) -> some View {
-        Button { selectedPath = path } label: {
-            GymCard {
-                HStack(spacing: 16) {
-                    Image(systemName: symbol)
-                        .font(.title2)
-                        .foregroundStyle(GymPalette.accent)
-                        .frame(width: 45, height: 45)
-                        .gymGlass(in: Circle())
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(title).font(.headline).foregroundStyle(GymPalette.ink)
-                        Text(subtitle).font(.subheadline).foregroundStyle(GymPalette.muted)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "arrow.up.right")
-                        .font(.caption.bold())
-                        .foregroundStyle(GymPalette.accent)
-                }
-            }
-            .overlay(RoundedRectangle(cornerRadius: 22)
-                .strokeBorder(selectedPath == path ? GymPalette.accent.opacity(0.75) : .clear))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(title), preview")
-    }
-
+    @ViewBuilder
     private var footer: some View {
         VStack(spacing: 12) {
             switch stage {
-            case .intro:
-                PrimaryAction(title: "Get started", symbol: "arrow.right") { move(to: .profile) }
+            case .welcome:
+                PrimaryAction(title: "Join with an invite", symbol: "envelope.open") { sheet = .join }
+                GlassAction(title: "Start a challenge", symbol: "plus") { sheet = .create }
+            case .signIn:
+                SignInButton(provider: .apple) { signInAttempt = .apple }
+                SignInButton(provider: .google) { signInAttempt = .google }
             case .profile:
                 PrimaryAction(title: "Continue", symbol: "arrow.right", enabled: !validName.isEmpty) {
                     nameFocused = false
-                    move(to: .choice)
-                }
-            case .choice:
-                PrimaryAction(title: selectedPath == nil ? "Choose a path" : selectedPath == .create ? "Preview challenge setup" : "Preview invitation",
-                              symbol: "arrow.right", enabled: selectedPath != nil) {
-                    previewSheet = selectedPath
+                    demoName = validName
                 }
             }
         }
     }
 
-    private func move(to next: WelcomeStage) {
+    private func committed(to path: OnboardingPath) {
+        sheet = nil
+        chosenPath = path
+        move(to: .signIn)
+    }
+
+    private func move(to next: OnboardingStage) {
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.28)) { stage = next }
+    }
+}
+
+/// Sign-in buttons. Apple's is black on light and white on dark, per Apple's guidelines, and is
+/// never less prominent than Google's. The real Google button needs Google's official mark from
+/// its SDK; this one uses a plain "G" until that is added.
+private struct SignInButton: View {
+    let provider: SignInProvider
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                switch provider {
+                case .apple:
+                    Image(systemName: "apple.logo").font(.system(size: 19, weight: .medium))
+                case .google:
+                    Text("G").font(.system(size: 19, weight: .bold))
+                }
+                Text("Continue with \(provider.rawValue)")
+                    .font(.system(size: 17, weight: .semibold))
+            }
+            .foregroundStyle(foreground)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 56)
+            .background(background, in: Capsule())
+            .overlay(Capsule().strokeBorder(provider == .google ? GymPalette.soft : .clear, lineWidth: 1.5))
+        }
+        .accessibilityLabel("Continue with \(provider.rawValue)")
+    }
+
+    private var foreground: Color {
+        switch provider {
+        case .apple: scheme == .dark ? .black : .white
+        case .google: GymPalette.ink
+        }
+    }
+
+    private var background: Color {
+        switch provider {
+        case .apple: scheme == .dark ? .white : .black
+        case .google: GymPalette.surface
+        }
     }
 }

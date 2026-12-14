@@ -29,7 +29,7 @@ struct JoinChallengePreview: View {
                         Text("Enter a code.")
                             .font(BrandType.title(38))
                             .foregroundStyle(GymPalette.ink)
-                        Text("See the sample group's rules before you explore. No real membership is created.")
+                        Text("Ask your friend for the code, or open the link they sent you.")
                             .font(.body)
                             .foregroundStyle(GymPalette.muted)
                         TextField("Challenge code", text: $code)
@@ -50,7 +50,7 @@ struct JoinChallengePreview: View {
                             preview
                         } else {
                             GymCard {
-                                Text("Try MADRID24 to preview an example invitation.")
+                                Text("Example code: MADRID24")
                                     .font(.subheadline)
                                     .foregroundStyle(GymPalette.muted)
                             }
@@ -60,14 +60,9 @@ struct JoinChallengePreview: View {
                     .padding(.top, 26)
                 }
                 .scrollIndicators(.hidden)
-                PrimaryAction(title: "Explore Madrid Grind sample", symbol: "arrow.right", enabled: matchesSample) {
+                PrimaryAction(title: "I'm in", symbol: "hand.thumbsup", enabled: matchesSample) {
                     onExplore()
                 }
-                Text("Preview only · no rules have been accepted")
-                    .font(.caption)
-                    .foregroundStyle(GymPalette.muted)
-                    .frame(maxWidth: .infinity)
-                    .multilineTextAlignment(.center)
             }
             .padding(.horizontal, 22)
             .padding(.top, 20)
@@ -78,7 +73,7 @@ struct JoinChallengePreview: View {
     private var preview: some View {
         GymCard {
             VStack(alignment: .leading, spacing: 16) {
-                Text("INVITATION PREVIEW")
+                Text("YOU'RE INVITED")
                     .font(.caption.bold())
                     .tracking(1.3)
                     .foregroundStyle(GymPalette.accent)

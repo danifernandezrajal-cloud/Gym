@@ -3,10 +3,9 @@ import XCTest
 final class OnboardingUITests: XCTestCase {
     func testCreatePreviewReviewsRulesBeforeShowingToday() {
         let app = XCUIApplication()
-        reachChoice(in: app)
+        launchFresh(app)
 
-        app.buttons["Create a challenge, preview"].tap()
-        app.buttons["Preview challenge setup"].tap()
+        app.buttons["Start a challenge"].tap()
         XCTAssertTrue(app.staticTexts["How often will you show up?"].waitForExistence(timeout: 5))
         app.buttons["5 times per week"].tap()
         app.buttons["Continue"].tap()
@@ -26,19 +25,19 @@ final class OnboardingUITests: XCTestCase {
         challengeName.typeText("Morning Crew")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         XCTAssertTrue(app.staticTexts["5 visits per week"].exists)
-        app.buttons["Explore Madrid Grind sample"].tap()
+        app.buttons["Create challenge"].tap()
+        signInAndName(in: app, provider: "Apple")
 
         XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Check in"].firstMatch.exists)
     }
 
-    func testJoinPreviewRequiresSampleCodeAndShowsRules() {
+    func testJoinNeedsTheCodeAndAsksToSignInOnlyAfterImIn() {
         let app = XCUIApplication()
-        reachChoice(in: app)
+        launchFresh(app)
 
-        app.buttons["Join a challenge, preview"].tap()
-        app.buttons["Preview invitation"].tap()
-        let explore = app.buttons["Explore Madrid Grind sample"]
+        app.buttons["Join with an invite"].tap()
+        let explore = app.buttons["I'm in"]
         XCTAssertTrue(explore.waitForExistence(timeout: 5))
         XCTAssertFalse(explore.isEnabled)
         let code = app.textFields["Challenge code"]
@@ -48,6 +47,9 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Madrid Grind"].waitForExistence(timeout: 5))
         XCTAssertTrue(explore.isEnabled)
         explore.tap()
+        XCTAssertTrue(app.buttons["Continue with Apple"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Continue with Google"].exists)
+        signInAndName(in: app, provider: "Google")
         XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForExistence(timeout: 5))
     }
 
@@ -109,38 +111,36 @@ final class OnboardingUITests: XCTestCase {
     }
 
     private func joinSample(in app: XCUIApplication) {
-        reachChoice(in: app)
-        app.buttons["Join a challenge, preview"].tap()
-        app.buttons["Preview invitation"].tap()
+        launchFresh(app)
+        app.buttons["Join with an invite"].tap()
         let code = app.textFields["Challenge code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
         code.tap()
         code.typeText("MADRID24")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
-        app.buttons["Explore Madrid Grind sample"].tap()
+        app.buttons["I'm in"].tap()
+        signInAndName(in: app, provider: "Apple")
         XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 5))
     }
 
-    private func reachChoice(in app: XCUIApplication) {
+    private func launchFresh(_ app: XCUIApplication) {
         app.launchArguments.append("-reset-demo-for-ui-tests")
         app.launch()
-        let start = app.buttons["Get started"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Join with an invite"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["All in.\nTogether."].exists)
-        start.tap()
+    }
+
+    /// Sign-in is not available yet: the alert lets the person keep exploring with a local name.
+    private func signInAndName(in app: XCUIApplication, provider: String) {
+        let signIn = app.buttons["Continue with \(provider)"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
+        signIn.tap()
+        let alert = app.alerts["Sign-in isn't available yet"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Keep exploring"].tap()
         let name = app.textFields["Your name"]
-        if !name.waitForExistence(timeout: 8), start.exists {
-            start.tap()
-        }
-        XCTAssertTrue(name.waitForExistence(timeout: 8))
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
-        let focusedName = app.textFields.matching(NSPredicate(
-            format: "label == %@ AND hasKeyboardFocus == 1", "Your name"
-        )).firstMatch
-        if !focusedName.waitForExistence(timeout: 3) {
-            name.tap()
-        }
-        XCTAssertTrue(focusedName.waitForExistence(timeout: 5))
         name.typeText("Dani")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         app.buttons["Continue"].tap()

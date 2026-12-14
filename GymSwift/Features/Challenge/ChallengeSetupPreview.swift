@@ -31,7 +31,7 @@ struct ChallengeSetupPreview: View {
                     Spacer()
                 }
 
-                Text("PREVIEW SETUP  ·  \(step.rawValue + 1) / 4")
+                Text("NEW CHALLENGE  ·  \(step.rawValue + 1) / 4")
                     .font(.caption.bold())
                     .tracking(1.5)
                     .foregroundStyle(GymPalette.accent)
@@ -52,19 +52,12 @@ struct ChallengeSetupPreview: View {
                 }
                 .scrollIndicators(.hidden)
 
-                PrimaryAction(title: step == .review ? "Explore Madrid Grind sample" : "Continue",
+                PrimaryAction(title: step == .review ? "Create challenge" : "Continue",
                               symbol: "arrow.right",
                               enabled: step == .stakes ? !draft.stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                   : step != .review || draft.isValid) {
                     if step == .review { onExplore() }
                     else { move(1) }
-                }
-                if step == .review {
-                    Text("Preview only · this challenge will not be created or shared")
-                        .font(.caption)
-                        .foregroundStyle(GymPalette.muted)
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
                 }
             }
             .padding(.horizontal, 22)
@@ -76,7 +69,7 @@ struct ChallengeSetupPreview: View {
 
     private var frequency: some View {
         VStack(alignment: .leading, spacing: 14) {
-            title("How often will you show up?", subtitle: "For this sample, one gym visit is one photo check-in. No exercise logs.")
+            title("How often will you show up?", subtitle: "One gym visit is one photo check-in. No exercise logs.")
             ForEach([3, 4, 5, 6], id: \.self) { amount in
                 option("\(amount) times per week", selected: draft.weeklyTarget == amount) {
                     draft.weeklyTarget = amount
@@ -87,7 +80,7 @@ struct ChallengeSetupPreview: View {
 
     private var duration: some View {
         VStack(alignment: .leading, spacing: 14) {
-            title("How long is the challenge?", subtitle: "Start with a four-week round, or preview a longer commitment.")
+            title("How long is the challenge?", subtitle: "Start with a four-week round, or go for longer.")
             ForEach([4, 6, 8, 12], id: \.self) { weeks in
                 option("\(weeks) weeks", selected: draft.durationWeeks == weeks) {
                     draft.durationWeeks = weeks
@@ -163,7 +156,7 @@ struct ChallengeSetupPreview: View {
                     }
                 }
             }
-            Text("These are example rules. No friend has accepted them.")
+            Text("Friends see these rules before they join. They can't change once the round starts.")
                 .font(.caption)
                 .foregroundStyle(GymPalette.muted)
         }

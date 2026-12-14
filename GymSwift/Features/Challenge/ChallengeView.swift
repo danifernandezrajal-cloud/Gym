@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 private enum ChallengeSection: String, CaseIterable, Identifiable {
     case leaderboard = "Leaderboard"
@@ -743,6 +744,8 @@ struct VerdictView: View {
     @State private var revealed = false
     @State private var nextStake = ""
     @State private var notice: VerdictNotice?
+    @State private var proofItem: PhotosPickerItem?
+    @State private var proofImage: UIImage?
 
     private var table: [DemoStanding] { GymRules.finalStandings(round.standings) }
     private var loser: DemoStanding? { table.count > 1 ? table.last : nil }
@@ -901,10 +904,37 @@ struct VerdictView: View {
                         .foregroundStyle(GymPalette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("When it's paid, post a photo as proof. It goes to the chat.")
+                Text("When it's paid, add a photo as proof: the receipt, the dinner, anything. It goes to the chat.")
                     .font(.subheadline)
                     .foregroundStyle(GymPalette.muted)
-                GlassAction(title: "Post proof it's paid", symbol: "camera") { notice = .proof }
+                    .fixedSize(horizontal: false, vertical: true)
+                if let proofImage {
+                    Image(uiImage: proofImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 220)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .accessibilityLabel("Proof photo")
+                    GlassAction(title: "Post proof to the chat", symbol: "paperplane.fill") { notice = .proof }
+                }
+                // Proof can come from the library: a receipt or a photo from last night.
+                PhotosPicker(selection: $proofItem, matching: .images) {
+                    Label(proofImage == nil ? "Add proof it's paid" : "Choose another photo", systemImage: "photo.on.rectangle")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(GymPalette.ink)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 48)
+                        .gymGlass(in: Capsule())
+                        .overlay(Capsule().strokeBorder(GymPalette.line))
+                }
+                .accessibilityLabel(proofImage == nil ? "Add proof it's paid" : "Choose another proof photo")
+            }
+            .task(id: proofItem) {
+                guard let proofItem,
+                      let data = try? await proofItem.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else { return }
+                proofImage = image
             }
             .padding(18)
             .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))

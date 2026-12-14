@@ -71,7 +71,7 @@ private struct MainTabs: View {
         }
         .tint(GymPalette.accent)
         .sensoryFeedback(.selection, trigger: selection)
-        .sheet(isPresented: $showingCheckIn) {
+        .fullScreenCover(isPresented: $showingCheckIn) {
             CheckInSheet()
         }
     }

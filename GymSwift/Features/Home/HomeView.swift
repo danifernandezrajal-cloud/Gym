@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import AVFoundation
 
 /// "Today": what the signed-in person needs right now. Visits belong to the person, so the week
 /// is shown once and counts in every challenge they are in.
@@ -196,71 +197,210 @@ struct HomeView: View {
     }
 }
 
-/// Check-in: take a photo at the gym (or pick one), see it stamped with the time, add an
-/// optional caption, and check in once for every challenge. Saving and sharing need the backend,
-/// so the final step says so and offers to show what happens next, clearly as a preview.
+/// Check-in, camera only: the gym with the rear camera, then a quick selfie with the front one,
+/// taken on the spot like a ticket and its witness. Library photos never count as a check-in.
+/// Saving and sharing need the backend, so the final step says so and offers a clear preview.
 struct CheckInSheet: View {
+    private enum Phase { case camera, review, result }
+
     @Environment(\.dismiss) private var dismiss
+    @StateObject private var camera = DualCamera()
     @FocusState private var captionFocused: Bool
-    @State private var libraryItem: PhotosPickerItem?
-    @State private var image: UIImage?
+    @State private var phase = Phase.camera
+    @State private var back: UIImage?
+    @State private var selfie: UIImage?
     @State private var takenAt = Date.now
     @State private var caption = ""
-    @State private var photoFailed = false
-    @State private var showingCamera = false
+    @State private var flash = false
     @State private var showingNotice = false
-    @State private var showingResult = false
 
     private let challenges = DemoChallenge.all
-    private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     var body: some View {
         ZStack {
-            GymBackground()
-            if showingResult {
-                CheckInResult(photo: image, outcome: GymRules.checkInOutcome(challenges)) { dismiss() }
+            switch phase {
+            case .camera:
+                cameraScreen
+            case .review:
+                GymBackground()
+                review
+            case .result:
+                GymBackground()
+                CheckInResult(outcome: GymRules.checkInOutcome(challenges)) { dismiss() }
                     .transition(.opacity)
-            } else {
-                capture
             }
         }
-        .animation(.smooth(duration: 0.3), value: showingResult)
-        .fullScreenCover(isPresented: $showingCamera) {
-            CameraPicker { photo in
-                image = photo
-                takenAt = .now
-                photoFailed = false
-            }
-            .ignoresSafeArea()
-        }
-        .task(id: libraryItem) {
-            guard let libraryItem else { return }
-            photoFailed = false
-            do {
-                let data = try await libraryItem.loadTransferable(type: Data.self)
-                guard !Task.isCancelled else { return }
-                if let loaded = data.flatMap(UIImage.init(data:)) {
-                    image = loaded
-                    takenAt = .now
-                } else {
-                    photoFailed = true
-                }
-            } catch {
-                if !Task.isCancelled { photoFailed = true }
-            }
-        }
+        .animation(.smooth(duration: 0.3), value: phase)
+        .onAppear { camera.start() }
+        .onDisappear { camera.stop() }
         .alert("Check-in isn't available yet", isPresented: $showingNotice) {
-            Button("See what happens next") { showingResult = true }
+            Button("See what happens next") { phase = .result }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Your photo wasn't saved or shared, and no visit was counted.")
+            Text("Your photos weren't saved or shared, and no visit was counted.")
         }
     }
 
-    private var capture: some View {
+    // MARK: Camera
+
+    private var cameraScreen: some View {
+        VStack(spacing: 18) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Check in")
+                        .font(BrandType.display(30))
+                    Text("Counts in \(challenges.map(\.name).joined(separator: " · ")).")
+                        .font(.footnote)
+                        .opacity(0.7)
+                }
+                Spacer()
+                Button("Close", systemImage: "xmark") { dismiss() }
+                    .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
+                    .background(.white.opacity(0.14), in: Circle())
+                    .accessibilityLabel("Close")
+            }
+            .foregroundStyle(.white)
+
+            viewfinder
+                .aspectRatio(3 / 4, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .overlay { if flash { RoundedRectangle(cornerRadius: 24).fill(.white) } }
+                .overlay(alignment: .top) { cameraHint }
+
+            Spacer(minLength: 0)
+            shutter
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 20)
+        .padding(.bottom, 30)
+        .background(Color.black.ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private var viewfinder: some View {
+        switch camera.state {
+        case .denied:
+            cameraMessage(
+                "allin needs your camera to check in.",
+                detail: "Check-ins are taken on the spot, so photos from your library don't count.",
+                action: ("Open Settings", {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                })
+            )
+        case .unavailable:
+            #if targetEnvironment(simulator)
+            cameraMessage("Simulator camera", detail: "Tap the shutter to use two sample photos.", action: nil)
+            #else
+            cameraMessage("No camera on this device.", detail: "Check in from an iPhone with a camera.", action: nil)
+            #endif
+        default:
+            CameraPreview(session: camera.session)
+        }
+    }
+
+    private func cameraMessage(_ title: String, detail: String, action: (String, () -> Void)?) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: "camera.fill").font(.system(size: 30))
+            Text(title).font(.headline).multilineTextAlignment(.center)
+            Text(detail).font(.footnote).opacity(0.7).multilineTextAlignment(.center)
+            if let action {
+                Button(action.0, action: action.1)
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(.white.opacity(0.16), in: Capsule())
+                    .padding(.top, 6)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(white: 0.12))
+    }
+
+    private var hintText: String? {
+        switch camera.state {
+        case .capturingFront: return "Now you. Smile."
+        case .ready: return camera.hasFront ? "The gym first, then a quick selfie" : nil
+        default: return nil
+        }
+    }
+
+    @ViewBuilder
+    private var cameraHint: some View {
+        if let text = hintText {
+            Text(text)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.black.opacity(0.5), in: Capsule())
+                .padding(14)
+                .transition(.opacity)
+        }
+    }
+
+    private var canShoot: Bool {
+        #if targetEnvironment(simulator)
+        if camera.state == .unavailable { return true }
+        #endif
+        return camera.state == .ready
+    }
+
+    private var shutter: some View {
+        Button(action: shoot) {
+            ZStack {
+                Circle().strokeBorder(.white, lineWidth: 5).frame(width: 82, height: 82)
+                Circle().fill(.white).frame(width: 66, height: 66)
+            }
+            .opacity(canShoot ? 1 : 0.4)
+        }
+        .buttonStyle(.plain)
+        .disabled(!canShoot)
+        .accessibilityLabel("Take photo")
+        .accessibilityHint("Takes the gym photo, then a selfie")
+        .sensoryFeedback(.impact, trigger: flash) { _, on in on }
+    }
+
+    private func shoot() {
+        #if targetEnvironment(simulator)
+        if camera.state == .unavailable {
+            finishCapture(back: SimulatorPhoto.make("Gym", color: .darkGray),
+                          selfie: SimulatorPhoto.make("Selfie", color: .gray))
+            return
+        }
+        #endif
+        blink()
+        camera.captureBoth(onBack: { blink() }) { back, selfie in
+            guard let back else { return }
+            finishCapture(back: back, selfie: selfie)
+        }
+    }
+
+    private func blink() {
+        flash = true
+        withAnimation(.easeOut(duration: 0.25).delay(0.05)) { flash = false }
+    }
+
+    private func finishCapture(back: UIImage, selfie: UIImage?) {
+        self.back = back
+        self.selfie = selfie
+        takenAt = .now
+        camera.stop()
+        phase = .review
+    }
+
+    // MARK: Review
+
+    private var review: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
+                    Text("Check in")
+                        .font(BrandType.display(36))
+                        .foregroundStyle(GymPalette.ink)
                     Spacer()
                     Button("Close", systemImage: "xmark") { dismiss() }
                         .labelStyle(.iconOnly)
@@ -269,54 +409,32 @@ struct CheckInSheet: View {
                         .gymGlass(in: Circle())
                         .accessibilityLabel("Close")
                 }
-                Text("Check in")
-                    .font(BrandType.display(36))
+                if let back {
+                    DualPhoto(back: back, selfie: selfie, takenAt: takenAt)
+                }
+                GlassAction(title: "Retake", symbol: "camera.rotate") {
+                    back = nil
+                    selfie = nil
+                    phase = .camera
+                    camera.start()
+                }
+                TextField("Add a caption (optional)", text: $caption)
+                    .focused($captionFocused)
+                    .submitLabel(.done)
+                    .onSubmit { captionFocused = false }
                     .foregroundStyle(GymPalette.ink)
-                Text("One photo counts in all your challenges: \(challenges.map(\.name).joined(separator: " · ")).")
-                    .font(.subheadline)
+                    .padding(15)
+                    .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(GymPalette.line))
+                    .accessibilityLabel("Caption")
+                    .onChange(of: caption) { _, text in
+                        if text.count > 80 { caption = String(text.prefix(80)) }
+                    }
+                Text("One check-in counts in all your challenges: \(challenges.map(\.name).joined(separator: " · ")).")
+                    .font(.footnote)
                     .foregroundStyle(GymPalette.muted)
                     .fixedSize(horizontal: false, vertical: true)
-
-                if let image {
-                    StampedPhoto(image: image, takenAt: takenAt)
-                    HStack(spacing: 10) {
-                        if cameraAvailable {
-                            GlassAction(title: "Retake", symbol: "camera.rotate") { showingCamera = true }
-                        }
-                        PhotosPicker(selection: $libraryItem, matching: .images) {
-                            Label("Library", systemImage: "photo.on.rectangle")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(GymPalette.ink)
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: 48)
-                                .gymGlass(in: Capsule())
-                                .overlay(Capsule().strokeBorder(GymPalette.line))
-                        }
-                        .accessibilityLabel("Choose another photo from library")
-                    }
-                    TextField("Add a caption (optional)", text: $caption)
-                        .focused($captionFocused)
-                        .submitLabel(.done)
-                        .onSubmit { captionFocused = false }
-                        .foregroundStyle(GymPalette.ink)
-                        .padding(15)
-                        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(GymPalette.line))
-                        .accessibilityLabel("Caption")
-                        .onChange(of: caption) { _, text in
-                            if text.count > 80 { caption = String(text.prefix(80)) }
-                        }
-                } else {
-                    emptyPhoto
-                }
-
-                if photoFailed {
-                    Text("Couldn't open this photo. Try another one.")
-                        .font(.caption)
-                        .foregroundStyle(GymPalette.accent)
-                }
-
-                PrimaryAction(title: "Check in", symbol: "checkmark", enabled: image != nil) {
+                PrimaryAction(title: "Check in", symbol: "checkmark") {
                     captionFocused = false
                     showingNotice = true
                 }
@@ -327,58 +445,46 @@ struct CheckInSheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
     }
-
-    private var emptyPhoto: some View {
-        VStack(spacing: 12) {
-            if cameraAvailable {
-                Button { showingCamera = true } label: {
-                    VStack(spacing: 12) {
-                        Image(systemName: "camera.fill")
-                            .font(.system(size: 34))
-                        Text("Take photo")
-                            .font(.headline)
-                        Text("At the gym, right now")
-                            .font(.caption)
-                            .foregroundStyle(GymPalette.muted)
-                    }
-                    .foregroundStyle(GymPalette.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 220)
-                    .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-                    .overlay(RoundedRectangle(cornerRadius: 20)
-                        .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Take photo")
-            }
-            PhotosPicker(selection: $libraryItem, matching: .images) {
-                Label("Choose from library", systemImage: "photo.on.rectangle")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(GymPalette.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: cameraAvailable ? 48 : 220)
-                    .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: cameraAvailable ? 24 : 20))
-                    .overlay(RoundedRectangle(cornerRadius: cameraAvailable ? 24 : 20)
-                        .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: cameraAvailable ? [] : [6, 4])))
-            }
-            .accessibilityLabel("Choose from library")
-        }
-    }
 }
 
-/// The check-in photo with its time stamp, like a ticket: day, time and the allin mark.
-/// Once check-ins are live the stamp comes from the server, not the phone.
-private struct StampedPhoto: View {
-    let image: UIImage
+/// The check-in as friends will see it: the gym big, the selfie small in the corner (tap to swap),
+/// and the time stamp. Once check-ins are live the stamp comes from the server, not the phone.
+private struct DualPhoto: View {
+    let back: UIImage
+    let selfie: UIImage?
     let takenAt: Date
+    @State private var swapped = false
 
     var body: some View {
-        Image(uiImage: image)
+        let main = swapped ? (selfie ?? back) : back
+        let inset = swapped ? back : selfie
+        Image(uiImage: main)
             .resizable()
             .scaledToFill()
             .frame(maxWidth: .infinity)
-            .frame(height: 340)
+            .frame(height: 440)
             .clipShape(RoundedRectangle(cornerRadius: 20))
+            .contentShape(RoundedRectangle(cornerRadius: 20))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Check-in photo, \(takenAt.formatted(date: .abbreviated, time: .shortened))")
+            .overlay(alignment: .topLeading) {
+                if let inset {
+                    Button {
+                        withAnimation(.snappy) { swapped.toggle() }
+                    } label: {
+                        Image(uiImage: inset)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 104, height: 138)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white, lineWidth: 2.5))
+                            .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(12)
+                    .accessibilityLabel("Swap photos")
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 8) {
                     Circle().fill(GymPalette.accent).frame(width: 8, height: 8)
@@ -393,16 +499,14 @@ private struct StampedPhoto: View {
                 .padding(.vertical, 8)
                 .background(.black.opacity(0.55), in: Capsule())
                 .padding(12)
+                .accessibilityHidden(true)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Check-in photo, \(takenAt.formatted(date: .abbreviated, time: .shortened))")
     }
 }
 
 /// What a check-in will feel like once it is live: each challenge's week moving on, who else
 /// went today and where the photo goes. Marked as a preview because nothing was counted.
 private struct CheckInResult: View {
-    let photo: UIImage?
     let outcome: [CheckInOutcome]
     let done: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -493,7 +597,7 @@ private struct CheckInResult: View {
                     .accessibilityElement(children: .combine)
                 }
 
-                Label("Your photo goes to \(outcome.count) chats", systemImage: "bubble.left.and.bubble.right")
+                Label("Your photos go to \(outcome.count) chats", systemImage: "bubble.left.and.bubble.right")
                     .font(.subheadline)
                     .foregroundStyle(GymPalette.muted)
 
@@ -520,37 +624,161 @@ private struct CheckInResult: View {
     }
 }
 
-/// The system camera, rear-facing. Only offered when the device has a camera.
-private struct CameraPicker: UIViewControllerRepresentable {
-    let onCapture: (UIImage) -> Void
-    @Environment(\.dismiss) private var dismiss
+/// The rear and front cameras, one after the other, like a ticket and its witness.
+/// Session work runs on its own queue; published state only changes on the main thread.
+final class DualCamera: NSObject, ObservableObject, @unchecked Sendable {
+    enum State: Equatable { case starting, ready, capturingBack, capturingFront, unavailable, denied }
 
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.cameraDevice = .rear
-        picker.delegate = context.coordinator
-        return picker
+    @Published private(set) var state = State.starting
+    let session = AVCaptureSession()
+    let hasFront = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil
+
+    private let output = AVCapturePhotoOutput()
+    private let queue = DispatchQueue(label: "allin.camera")
+    private var input: AVCaptureDeviceInput?
+    private var pending: ((UIImage?) -> Void)?
+
+    func start() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            queue.async { self.run() }
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                if granted { self.queue.async { self.run() } } else { self.publish(.denied) }
+            }
+        default:
+            publish(.denied)
+        }
     }
 
-    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+    func stop() {
+        queue.async { if self.session.isRunning { self.session.stopRunning() } }
+    }
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let parent: CameraPicker
-        init(_ parent: CameraPicker) { self.parent = parent }
-
-        func imagePickerController(_ picker: UIImagePickerController,
-                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let photo = info[.originalImage] as? UIImage {
-                parent.onCapture(photo)
+    /// Takes the gym photo with the rear camera, flips to the front one and takes the selfie.
+    /// `done` runs on the main thread; the selfie is nil if the device has no front camera.
+    func captureBoth(onBack: @escaping () -> Void, done: @escaping (UIImage?, UIImage?) -> Void) {
+        publish(.capturingBack)
+        capture(mirrored: false) { back in
+            let finish = { (selfie: UIImage?) in
+                _ = self.use(.back)
+                self.publish(.ready)
+                DispatchQueue.main.async { done(back, selfie) }
             }
-            parent.dismiss()
+            guard back != nil, self.use(.front) else { finish(nil); return }
+            self.publish(.capturingFront)
+            DispatchQueue.main.async(execute: onBack)
+            // A moment for the front camera to settle exposure before the selfie.
+            self.queue.asyncAfter(deadline: .now() + 0.8) {
+                self.capture(mirrored: true, finish)
+            }
         }
+    }
 
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            parent.dismiss()
+    // Everything below runs on `queue`.
+
+    private func run() {
+        if input == nil {
+            session.beginConfiguration()
+            session.sessionPreset = .photo
+            if session.canAddOutput(output) { session.addOutput(output) }
+            session.commitConfiguration()
+            guard use(.back) else { publish(.unavailable); return }
+        }
+        if !session.isRunning { session.startRunning() }
+        publish(.ready)
+    }
+
+    private func use(_ position: AVCaptureDevice.Position) -> Bool {
+        if input?.device.position == position { return true }
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
+              let newInput = try? AVCaptureDeviceInput(device: device) else { return false }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        if let input { session.removeInput(input) }
+        if session.canAddInput(newInput) {
+            session.addInput(newInput)
+            input = newInput
+            return true
+        }
+        if let input { session.addInput(input) }
+        return false
+    }
+
+    private func capture(mirrored: Bool, _ completion: @escaping (UIImage?) -> Void) {
+        queue.async {
+            guard self.session.isRunning, let connection = self.output.connection(with: .video) else {
+                completion(nil)
+                return
+            }
+            if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = mirrored
+            }
+            self.pending = completion
+            self.output.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+        }
+    }
+
+    private func publish(_ state: State) {
+        DispatchQueue.main.async { self.state = state }
+    }
+}
+
+extension DualCamera: AVCapturePhotoCaptureDelegate {
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let image = error == nil ? photo.fileDataRepresentation().flatMap { UIImage(data: $0) } : nil
+        queue.async {
+            let completion = self.pending
+            self.pending = nil
+            completion?(image)
         }
     }
 }
+
+/// Live camera preview, filling its frame.
+private struct CameraPreview: UIViewRepresentable {
+    let session: AVCaptureSession
+
+    final class PreviewView: UIView {
+        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+        var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if let connection = previewLayer.connection, connection.isVideoRotationAngleSupported(90) {
+                connection.videoRotationAngle = 90
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> PreviewView {
+        let view = PreviewView()
+        view.backgroundColor = .black
+        view.previewLayer.session = session
+        view.previewLayer.videoGravity = .resizeAspectFill
+        return view
+    }
+
+    func updateUIView(_ view: PreviewView, context: Context) {
+        view.setNeedsLayout()
+    }
+}
+
+#if targetEnvironment(simulator)
+/// The simulator has no camera: plain placeholders so the flow can be tried and tested there.
+private enum SimulatorPhoto {
+    static func make(_ label: String, color: UIColor) -> UIImage {
+        let size = CGSize(width: 900, height: 1200)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            color.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            (label as NSString).draw(at: CGPoint(x: 60, y: 540), withAttributes: [
+                .font: UIFont.boldSystemFont(ofSize: 80),
+                .foregroundColor: UIColor.white
+            ])
+        }
+    }
+}
+#endif

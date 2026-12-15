@@ -47,6 +47,8 @@ struct DemoPost: Identifiable {
     let reactions: String
     let caption: String
     var photo: PhotoRef?
+    var avatarPath: String?
+    var date: Date?
 }
 
 /// One entry in a challenge's chat. Every check-in photo is posted to the chat of each
@@ -63,12 +65,38 @@ struct DemoChatItem: Identifiable {
     /// Only real check-ins have a photo.
     var photo: PhotoRef?
     var avatarPath: String?
+    var isMine = false
 }
 
 struct DemoReaction: Identifiable {
+    /// The server accepts only these.
+    static let choices = ["💪", "🔥", "👏", "😂", "🤨"]
     let emoji: String
     let count: Int
+    var mine = false
     var id: String { emoji }
+}
+
+/// How a real round ended. The server decides who won and who pays; ties share the place.
+struct DemoResult {
+    struct Row: Identifiable {
+        let member: DemoMember
+        let visits: Int
+        let won: Bool
+        let pays: Bool
+        var id: String { member.id }
+    }
+    let rows: [Row]
+    /// Visits a perfect round adds up to.
+    let goal: Int
+    let stakeKind: String
+
+    var winners: [DemoMember] { rows.filter(\.won).map(\.member) }
+    var headline: String {
+        if winners.isEmpty { return "It's a draw." }
+        if winners.count == 1 { return winners[0].isMe ? "You win." : "\(winners[0].name) wins." }
+        return "\(winners.map { $0.isMe ? "You" : $0.name }.formatted(.list(type: .and).locale(Locale(identifier: "en")))) win."
+    }
 }
 
 struct DemoChallenge: Identifiable {
@@ -91,6 +119,11 @@ struct DemoChallenge: Identifiable {
     var code: String?
     /// Days of this week the person went, 0 for Monday. Only real challenges fill it.
     var myWeekdays: Set<Int> = []
+    /// Whoever creates a challenge cancels it instead of leaving.
+    var createdByMe = false
+    /// Set once the round is over.
+    var result: DemoResult?
+    var rematchCode: String?
 
     /// Nobody joins a real challenge once it starts.
     var canInvite: Bool { code == nil || isUpcoming }
@@ -180,8 +213,16 @@ struct DemoChallenge: Identifiable {
 
     /// Running challenges: visits count in all of them.
     static var all: [DemoChallenge] {
-        live?.filter { !$0.isUpcoming } ?? (startedFresh ? [] : sampleActive)
+        live?.filter { !$0.isUpcoming && $0.result == nil } ?? (startedFresh ? [] : sampleActive)
     }
+
+    /// Whether a visit today would still count somewhere. Example data always has room for one more.
+    static var canCheckIn: Bool {
+        live == nil ? !all.isEmpty : all.contains { $0.me?.wentToday == false }
+    }
+
+    /// Real rounds that ended recently, newest first.
+    static var finished: [DemoChallenge] { live?.filter { $0.result != nil }.reversed() ?? [] }
 
     /// Created but not started yet: visits don't count there until day one.
     static var upcoming: [DemoChallenge] {
@@ -381,6 +422,14 @@ enum GymRules {
         }
     }
 
+    /// Who is last right now. Ties share the place, as they do in the final result; when everyone
+    /// is level nobody is in danger.
+    static func inDanger(_ members: [DemoMember]) -> [DemoMember] {
+        guard let least = members.map(\.verifiedTotal).min(),
+              let most = members.map(\.verifiedTotal).max(), least < most else { return [] }
+        return members.filter { $0.verifiedTotal == least }
+    }
+
     /// Final table of a round: most verified visits first; ties keep a stable order by id.
     static func finalStandings(_ standings: [DemoStanding]) -> [DemoStanding] {
         standings.sorted {
@@ -406,8 +455,6 @@ enum GymRules {
         max(0, target - max(0, weekCount))
     }
 
-    /// The challenge where the signed-in person is furthest from this week's target.
-    /// Returns nil when every weekly target is already met. Ties keep the original order.
     /// "Starts tomorrow", "Starts in 3 days", or "Started".
     static func startLabel(daysUntilStart days: Int) -> String {
         switch days {
@@ -448,6 +495,8 @@ enum GymRules {
         return days == 0 ? 7 : days
     }
 
+    /// The challenge where the signed-in person is furthest from this week's target.
+    /// Returns nil when every weekly target is already met. Ties keep the original order.
     static func mostUrgent(_ challenges: [DemoChallenge]) -> DemoChallenge? {
         var best: (challenge: DemoChallenge, missing: Int)?
         for challenge in challenges {

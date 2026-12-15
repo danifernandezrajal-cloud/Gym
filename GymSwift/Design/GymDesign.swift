@@ -140,7 +140,6 @@ struct GymCard<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
     }
 }
 
@@ -224,13 +223,12 @@ struct CheckInButton: View {
 extension View {
     /// Adds the floating check-in button on versions before iOS 26.1, which can't hide the tab bar accessory in You.
     @ViewBuilder
-    func checkInInset(_ action: @escaping () -> Void) -> some View {
+    func checkInInset(isEnabled: Bool = true, _ action: @escaping () -> Void) -> some View {
         if #available(iOS 26.1, *) {
             self
         } else {
             safeAreaInset(edge: .bottom) {
-                // Nothing to check in to before day one.
-                if !DemoChallenge.all.isEmpty {
+                if isEnabled, DemoChallenge.canCheckIn {
                     CheckInButton(action: action)
                         .padding(.vertical, 6)
                         .background(.ultraThinMaterial, in: Capsule())
@@ -240,23 +238,6 @@ extension View {
                 }
             }
         }
-    }
-}
-
-struct ProgressPips: View {
-    let completed: Int
-    let target: Int
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<max(0, target), id: \.self) { index in
-                Capsule()
-                    .fill(index < completed ? GymPalette.ink : GymPalette.soft)
-                    .frame(width: 16, height: 6)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(completed) of \(target) visits this week")
     }
 }
 

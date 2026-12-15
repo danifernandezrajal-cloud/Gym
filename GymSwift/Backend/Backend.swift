@@ -20,6 +20,18 @@ protocol Backend {
     /// Replaces the profile photo and returns where it is.
     func setAvatar(_ photo: Data) async throws -> String
     func photo(_ ref: PhotoRef) async throws -> Data
+    /// Safe to repeat with the same id: it posts once.
+    func sendMessage(id: UUID, _ text: String, to challenge: UUID) async throws
+    func react(_ emoji: String, to checkIn: UUID, in challenge: UUID, on: Bool) async throws
+    func leaveChallenge(_ id: UUID) async throws
+    func cancelChallenge(_ id: UUID) async throws
+    func createRematch(of id: UUID, stake: String, stakeKind: String) async throws
+    /// False for servers that can't send notifications.
+    var sendsNotifications: Bool { get }
+    func registerPushToken(_ token: String, sandbox: Bool) async throws
+    func removePushToken(_ token: String) async throws
+    func saveNotificationSettings(_ settings: NotificationPrefs.Saved) async throws
+    func nudge(_ person: UUID, in challenge: UUID) async throws
     func deleteAccount() async throws
 }
 
@@ -45,15 +57,39 @@ struct ServerChallenge: Decodable, Equatable {
             let checkIn: CheckIn?
             enum CodingKeys: String, CodingKey { case day, week, checkIn = "check_ins" }
         }
+        let id: UUID
         /// Nil once the person deleted their account.
         let userID: UUID?
         let acceptedRulesAt: Date
         let profile: ServerProfile?
         var visits: [Visit]
         enum CodingKeys: String, CodingKey {
-            case userID = "user_id", acceptedRulesAt = "accepted_rules_at", profile = "profiles"
+            case id, userID = "user_id", acceptedRulesAt = "accepted_rules_at", profile = "profiles"
             case visits = "challenge_visits"
         }
+    }
+
+    struct Message: Decodable, Equatable {
+        let id: UUID
+        let userID: UUID
+        let body: String
+        let createdAt: Date
+        enum CodingKeys: String, CodingKey { case id, body, userID = "user_id", createdAt = "created_at" }
+    }
+
+    struct Reaction: Decodable, Equatable {
+        let checkInID: UUID
+        let userID: UUID
+        let emoji: String
+        enum CodingKeys: String, CodingKey { case emoji, checkInID = "check_in_id", userID = "user_id" }
+    }
+
+    struct Result: Decodable, Equatable {
+        let memberID: UUID
+        let visits: Int
+        let won: Bool
+        let pays: Bool
+        enum CodingKeys: String, CodingKey { case visits, won, pays, memberID = "member_id" }
     }
 
     enum Status: String, Decodable {
@@ -71,17 +107,30 @@ struct ServerChallenge: Decodable, Equatable {
     let startsOn: String
     let code: String
     let status: Status
+    /// Nil once the creator deleted their account.
+    var creatorID: UUID?
+    var stakeKind = "forfeit"
     var members: [Member]
+    var messages: [Message] = []
+    var reactions: [Reaction] = []
+    /// Best first. Nil until the round is over.
+    var results: [Result]?
+    /// Nil when nobody started a rematch, or it can't be joined any more.
+    var rematchCode: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, stake, timezone, code
+        case creatorID = "creator_id", stakeKind = "stake_kind", messages = "challenge_messages"
+        case reactions = "check_in_reactions", results = "challenge_results", rematchCode = "rematch_code"
         case weeklyTarget = "weekly_target", durationWeeks = "duration_weeks", startsOn = "starts_on"
         case status = "challenge_status", members = "challenge_members"
     }
 
     static let columns = """
-        id,name,weekly_target,duration_weeks,stake,timezone,starts_on,code,challenge_status,\
-        challenge_members(user_id,accepted_rules_at,profiles(display_name,avatar_path),\
+        id,creator_id,name,weekly_target,duration_weeks,stake,stake_kind,timezone,starts_on,code,\
+        challenge_status,challenge_results,rematch_code,\
+        challenge_messages(id,user_id,body,created_at),check_in_reactions(check_in_id,user_id,emoji),\
+        challenge_members(id,user_id,accepted_rules_at,profiles(display_name,avatar_path),\
         challenge_visits(day,week,check_ins(id,checked_in_at,caption)))
         """
 }
@@ -122,6 +171,9 @@ enum BackendMessage {
         case "challenge_already_started": "This challenge has already started, so nobody else can join."
         case "already_checked_in_today": "You already checked in today. One visit a day counts."
         case "no_active_challenge": "None of your challenges is running right now, so this visit can't count."
+        case "already_nudged_today": "You already nudged them today."
+        case "rematch_exists": "The rematch has already been set up."
+        case "creator_must_cancel": "You created this challenge, so cancel it instead."
         case "challenge_full": "This challenge is full: 8 people are already in."
         default: "Something went wrong. Check your connection and try again."
         }
@@ -169,7 +221,10 @@ struct SupabaseBackend: Backend {
 
     func challenges() async throws -> [ServerChallenge] {
         try await client.from("challenges").select(ServerChallenge.columns)
-            .order("starts_on").order("created_at").execute().value
+            .order("starts_on").order("created_at")
+            .order("created_at", ascending: false, referencedTable: "challenge_messages")
+            .limit(60, referencedTable: "challenge_messages")
+            .execute().value
     }
 
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws {
@@ -238,6 +293,60 @@ struct SupabaseBackend: Backend {
             let removed = try await files.remove(paths: names.map { "\(folder)/\($0)" })
             if removed.isEmpty { throw URLError(.cannotRemoveFile) }
         }
+    }
+
+    func sendMessage(id: UUID, _ text: String, to challenge: UUID) async throws {
+        do {
+            try await client.from("challenge_messages")
+                .insert(["id": id.uuidString, "challenge_id": challenge.uuidString, "body": text]).execute()
+        } catch let error as PostgrestError where error.code == "23505" {
+            // An earlier try did arrive.
+        }
+    }
+
+    func react(_ emoji: String, to checkIn: UUID, in challenge: UUID, on: Bool) async throws {
+        let table = client.from("check_in_reactions")
+        if on {
+            do {
+                try await table.insert(["challenge_id": challenge.uuidString, "check_in_id": checkIn.uuidString, "emoji": emoji]).execute()
+            } catch let error as PostgrestError where error.code == "23505" {}
+        } else {
+            try await table.delete().eq("challenge_id", value: challenge).eq("check_in_id", value: checkIn)
+                .eq("user_id", value: userID()).eq("emoji", value: emoji).execute()
+        }
+    }
+
+    var sendsNotifications: Bool { true }
+
+    func registerPushToken(_ token: String, sandbox: Bool) async throws {
+        struct Params: Encodable { let p_token: String; let p_sandbox: Bool }
+        try await client.rpc("register_push_token", params: Params(p_token: token, p_sandbox: sandbox)).execute()
+    }
+
+    func removePushToken(_ token: String) async throws {
+        try await client.rpc("remove_push_token", params: ["p_token": token]).execute()
+    }
+
+    func saveNotificationSettings(_ settings: NotificationPrefs.Saved) async throws {
+        try await client.rpc("save_notification_settings", params: settings).execute()
+    }
+
+    func nudge(_ person: UUID, in challenge: UUID) async throws {
+        try await client.rpc("nudge", params: ["p_challenge_id": challenge.uuidString, "p_user_id": person.uuidString]).execute()
+    }
+
+    func leaveChallenge(_ id: UUID) async throws {
+        try await client.rpc("leave_challenge", params: ["p_challenge_id": id.uuidString]).execute()
+    }
+
+    func cancelChallenge(_ id: UUID) async throws {
+        try await client.rpc("cancel_challenge", params: ["p_challenge_id": id.uuidString]).execute()
+    }
+
+    func createRematch(of id: UUID, stake: String, stakeKind: String) async throws {
+        try await client.rpc("create_rematch", params: [
+            "p_challenge_id": id.uuidString, "p_stake": stake, "p_stake_kind": stakeKind
+        ]).execute()
     }
 
     /// Postgres writes ids in lowercase and the access rules compare them as text.

@@ -5,27 +5,21 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         launchFresh(app)
 
-        app.buttons["Start a challenge"].tap()
-        XCTAssertTrue(app.staticTexts["How often will you show up?"].waitForExistence(timeout: 5))
+        tap(app.buttons["Start a challenge"], until: app.staticTexts["How often will you show up?"])
         app.buttons["5 times per week"].tap()
-        app.buttons["Continue"].tap()
+        tap(app.buttons["Continue"], until: app.buttons["6 weeks"])
         app.buttons["6 weeks"].tap()
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["What's on the line?"].waitForExistence(timeout: 5))
         let stake = app.textFields["Reward or forfeit description"]
-        XCTAssertTrue(stake.waitForExistence(timeout: 5))
+        tap(app.buttons["Continue"], until: stake)
+        XCTAssertTrue(app.staticTexts["What's on the line?"].exists)
         stake.tap()
-        stake.typeText("Loser buys dinner")
-        if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
-        app.buttons["Continue"].tap()
-
+        stake.typeText("Loser buys dinner\n")
         let challengeName = app.textFields["Challenge name"]
-        XCTAssertTrue(challengeName.waitForExistence(timeout: 5))
+        tap(app.buttons["Continue"], until: challengeName)
         challengeName.tap()
-        challengeName.typeText("Morning Crew")
-        if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
+        challengeName.typeText("Morning Crew\n")
         XCTAssertTrue(app.staticTexts["5 visits per week"].exists)
-        app.buttons["Create challenge"].tap()
+        tap(app.buttons["Create challenge"], until: app.buttons["Continue with Apple"])
         signInAndName(in: app, provider: "Apple")
 
         // Right after creating: invite the crew. Sharing says invites aren't live yet.
@@ -49,18 +43,16 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         launchFresh(app)
 
-        app.buttons["Join with an invite"].tap()
         let explore = app.buttons["I'm in"]
-        XCTAssertTrue(explore.waitForExistence(timeout: 5))
-        XCTAssertFalse(explore.isEnabled)
         let code = app.textFields["Challenge code"]
+        tap(app.buttons["Join with an invite"], until: code)
+        XCTAssertFalse(explore.isEnabled)
         code.tap()
         code.typeText("MADRID24")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         XCTAssertTrue(app.staticTexts["Madrid Grind"].waitForExistence(timeout: 5))
         XCTAssertTrue(explore.isEnabled)
-        explore.tap()
-        XCTAssertTrue(app.buttons["Continue with Apple"].waitForExistence(timeout: 5))
+        tap(explore, until: app.buttons["Continue with Apple"])
         XCTAssertTrue(app.buttons["Continue with Google"].exists)
         signInAndName(in: app, provider: "Google")
         XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForExistence(timeout: 5))
@@ -294,19 +286,57 @@ final class OnboardingUITests: XCTestCase {
         let latest = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dani' AND label CONTAINS '1/4'")).firstMatch
         tap(done, until: latest)
 
-        // One visit a day: the second time there is no camera.
-        let gotIt = app.buttons["Got it"]
-        tap(app.buttons["Check in"].firstMatch, until: gotIt)
-        XCTAssertTrue(app.staticTexts["You're done for today."].exists)
-        XCTAssertFalse(shutter.exists)
-        gotIt.tap()
-        XCTAssertTrue(gotIt.waitForNonExistence(timeout: 10))
+        // One visit a day: the button goes away until tomorrow.
+        XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForNonExistence(timeout: 10))
 
         tap(app.tabBars.buttons.element(boundBy: 1), until: app.buttons["Chat"])
         tap(app.buttons["Chat"], until: post)
+        let message = app.textFields["Message Real Crew"]
+        message.tap()
+        message.typeText("See you tomorrow\n")
+        let sent = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'See you tomorrow'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        let react = app.buttons["Add a reaction"]
+        for _ in 0..<4 where !react.isHittable { app.swipeUp() }
+        let fire = app.buttons["🔥"]
+        tap(react, until: fire)
+        tap(fire, until: app.buttons["🔥 1"])
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    func testRealChallengeCanBeLeftBeforeItStarts() {
+        let app = XCUIApplication()
+        app.launchArguments.append("-fake-backend")
+        app.launch()
+        tap(app.buttons["Join with an invite"], until: app.buttons["Continue with Apple"])
+        let code = app.textFields["Challenge code"]
+        signInForReal(in: app, until: code)
+        code.tap()
+        code.typeText("FR2END22")
+        XCTAssertTrue(app.staticTexts["LUCAS INVITED YOU"].waitForExistence(timeout: 10))
+        tap(app.buttons["I'm in"], until: app.buttons["Invite friends"])
+        let leave = app.buttons["Leave challenge"]
+        tap(app.tabBars.buttons["Round"], until: leave)
+        for _ in 0..<4 where !leave.isHittable { app.swipeUp() }
+        let alert = app.alerts["Leave Real Crew?"]
+        tap(leave, until: alert)
+        tap(alert.buttons["Leave"], until: app.buttons["Join with an invite"])
+    }
+
+    func testRealResultShowsTheWinnerAndStartsARematch() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-fake-backend", "-fake-finished"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["You win."].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Check in"].firstMatch.exists)
+        let rematch = app.buttons["Start a rematch"]
+        tap(app.buttons["See the result"], until: rematch)
+        for _ in 0..<4 where !rematch.isHittable { app.swipeUp() }
+        // Straight to the new round's starting line.
+        tap(rematch, until: app.staticTexts["The starting line"])
     }
 
     /// Taps, and taps again only if the screen didn't move on: a tap that lands while an

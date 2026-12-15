@@ -6,9 +6,9 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 
 1. **Accounts and challenges**: database done and the app uses it, through `GymSwift/Backend`.
 2. **Check-ins**: private photo, server time, one visit counts in every challenge. Done and used by the app.
-3. Crew: chat, reactions, nudges.
-4. Results: ranking, winner, who pays, rematch, all computed on the server.
-5. Notifications. Account deletion works; still missing: revoking the Apple token.
+3. **Crew**: chat, reactions, nudges. Done and used by the app.
+4. **Results**: ranking, winner, who pays, rematch, all computed on the server. Done and used by the app.
+5. **Notifications**: built; nothing is sent until the Apple key is added (see below). Account deletion works; still missing: revoking the Apple token.
 
 ## Rules in phase 1
 
@@ -26,6 +26,17 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 - Check-ins can't be edited, backdated or given another photo. Only people sharing a challenge where it counts can see them.
 - Deleting an account deletes its photos and check-ins; friends keep the visit count. The app deletes the photos first, through the Storage API.
 
+## Rules in phases 3 to 5
+
+- Messages and reactions are only for the crew of that challenge. Nobody edits them or deletes other people's.
+- Results exist once a round is over. Each week counts at most its target. Most visits wins, fewest pays, ties share the place, and if everyone ties nobody does. Deleted accounts can't win or pay.
+- A rematch keeps the name, target, length and timezone, with a new stake, and only one can be waiting or running. Friends join with its code.
+- Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge.
+
+## Notifications
+
+Triggers and `private.queue_reminders()` fill `private.outbox`. Every minute `pg_cron` runs `private.dispatch_notifications()`, which calls the `send-notifications` Edge Function if something is waiting. The function shows a secret that only the database knows, claims what is due and sends it to Apple. It needs three secrets, set in the dashboard under Edge Functions > Secrets and never in this repository: `APNS_PRIVATE_KEY` (the contents of the `.p8` file), `APNS_KEY_ID` and `APNS_TEAM_ID`. Until then it claims nothing.
+
 ## API for signed-in people
 
 | Call | Result |
@@ -38,13 +49,20 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 | `rpc/check_in` | Nothing; counts today's visit in every running challenge |
 | `check_ins`, `challenge_visits` | Read; yours and the ones in your challenges |
 | `check-ins` bucket | Your photos go in `<your user id>/` (3 MB, JPEG); no replacing |
+| `challenge_messages` | Read, write with your own `id`, delete yours |
+| `check_in_reactions` | Read, add, take back yours; 💪 🔥 👏 😂 🤨 |
+| `rpc/create_rematch` | The new challenge's id |
+| `challenges?select=challenge_results,rematch_code` | The final table, best first, and the rematch's code; null when there is none |
+| `rpc/nudge` | Nothing; queues a notification |
+| `rpc/register_push_token`, `rpc/remove_push_token`, `rpc/save_notification_settings` | Nothing |
 | `rpc/delete_account` | Nothing; deletes the signed-in person |
 | `profiles` | Read; update your own `display_name` and `avatar_path` |
 | `avatars` bucket | Your photo goes in `<your user id>/` (2 MB; JPEG, PNG or HEIC) |
 
 Errors to handle: `not_signed_in`, `invalid_timezone`, `too_many_attempts`, `challenge_cancelled`,
 `challenge_already_started`, `challenge_full`, `challenge_not_found`, `creator_must_cancel`,
-`photo_missing`, `no_active_challenge`, `already_checked_in_today`.
+`photo_missing`, `no_active_challenge`, `already_checked_in_today`,
+`challenge_not_finished`, `rematch_exists`, `already_nudged_today`.
 
 ## Tests
 

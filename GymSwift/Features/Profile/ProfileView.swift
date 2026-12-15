@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 /// "You": the person's standing with their friends: rounds won, stakes paid, rivalries.
 struct ProfileView: View {
@@ -13,9 +14,6 @@ struct ProfileView: View {
     @State private var showingDelete = false
     /// No past rounds yet, so no stats, trophies or rivalries to show.
     private let fresh = DemoChallenge.startedFresh
-    @AppStorage(NotificationPrefs.quietFromKey) private var quietFrom = NotificationPrefs.defaultQuietFrom
-    @AppStorage(NotificationPrefs.quietToKey) private var quietTo = NotificationPrefs.defaultQuietTo
-    @AppStorage(NotificationPrefs.quietKey) private var quietOn = true
     @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some View {
@@ -23,17 +21,12 @@ struct ProfileView: View {
             GymBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    BrandWordmark(height: 30)
+                    BrandWordmark(height: 26)
                     VStack(spacing: 12) {
-                        ProfilePhotoPicker(name: name, size: 128)
+                        ProfilePhotoPicker(name: name, size: 104)
                         Text(name)
                             .font(BrandType.display(32))
                             .foregroundStyle(GymPalette.ink)
-                        if !fresh {
-                            Text("\(DemoChallenge.all.count) active challenges")
-                                .font(.subheadline)
-                                .foregroundStyle(GymPalette.muted)
-                        }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -128,7 +121,7 @@ struct ProfileView: View {
     private var myChallenges: some View {
         GymCard {
             VStack(spacing: 0) {
-                ForEach(Array((DemoChallenge.all + DemoChallenge.upcoming).enumerated()), id: \.element.id) { index, challenge in
+                ForEach(Array((DemoChallenge.all + DemoChallenge.upcoming + DemoChallenge.finished).enumerated()), id: \.element.id) { index, challenge in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(challenge.name)
@@ -139,10 +132,10 @@ struct ProfileView: View {
                                 .foregroundStyle(GymPalette.muted)
                         }
                         Spacer(minLength: 8)
-                        Text(challenge.isUpcoming ? GymRules.startLabel(daysUntilStart: challenge.startsIn)
+                        Text(challenge.result != nil ? "Finished" : challenge.isUpcoming ? GymRules.startLabel(daysUntilStart: challenge.startsIn)
                              : "Week \(challenge.currentWeek) of \(challenge.durationWeeks)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(GymPalette.accent)
+                            .font(.caption)
+                            .foregroundStyle(GymPalette.muted)
                     }
                     .padding(.vertical, index == 0 ? 0 : 12)
                     .overlay(alignment: .top) { if index > 0 { divider } }
@@ -155,8 +148,7 @@ struct ProfileView: View {
     /// Everything that isn't about the crew, in one list like the iPhone's own settings.
     private var settings: some View {
         VStack(spacing: 0) {
-            settingButton("Notifications", symbol: "bell.fill",
-                          detail: quietOn ? "Quiet \(GymRules.clock(quietFrom))–\(GymRules.clock(quietTo))" : nil) {
+            settingButton("Notifications", symbol: "bell.fill") {
                 showingNotifications = true
             }
             divider
@@ -189,7 +181,6 @@ struct ProfileView: View {
         }
         .padding(.horizontal, 16)
         .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
     }
 
     private var divider: some View {
@@ -208,17 +199,12 @@ struct ProfileView: View {
         .font(.body.weight(.medium))
     }
 
-    private func settingButton(_ title: String, symbol: String, detail: String? = nil, destructive: Bool = false,
+    private func settingButton(_ title: String, symbol: String, destructive: Bool = false,
                                action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 settingLabel(title, symbol: symbol, destructive: destructive)
                 Spacer(minLength: 8)
-                if let detail {
-                    Text(detail)
-                        .font(.subheadline)
-                        .foregroundStyle(GymPalette.muted)
-                }
             }
             .frame(minHeight: 52)
             .contentShape(Rectangle())
@@ -261,6 +247,26 @@ enum NotificationPrefs {
     static let defaultQuietTo = 8 * 60
     static let defaultReminder = 18 * 60 + 30
 
+    /// The choices in the shape the server stores them.
+    struct Saved: Encodable, Equatable {
+        let p_friends, p_nudges, p_chat, p_danger, p_week, p_round: Bool
+        let p_reminder_at, p_quiet_from, p_quiet_to: Int
+        let p_timezone: String
+    }
+
+    static func saved(defaults: UserDefaults = .standard, timezone: TimeZone = .current) -> Saved {
+        func isOn(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
+        func minute(_ key: String, _ fallback: Int) -> Int { defaults.object(forKey: key) as? Int ?? fallback }
+        let from = minute(quietFromKey, defaultQuietFrom)
+        return Saved(
+            p_friends: isOn("notify_friends"), p_nudges: isOn("notify_nudges"), p_chat: isOn("notify_chat"),
+            p_danger: isOn("notify_danger"), p_week: isOn("notify_week"), p_round: isOn("notify_round"),
+            p_reminder_at: minute(reminderKey, defaultReminder), p_quiet_from: from,
+            // Same start and end means no quiet hours.
+            p_quiet_to: isOn(quietKey) ? minute(quietToKey, defaultQuietTo) : from,
+            p_timezone: timezone.identifier)
+    }
+
     struct Kind: Identifiable {
         let id: String
         let title: String
@@ -270,23 +276,29 @@ enum NotificationPrefs {
     }
 
     static let kinds: [Kind] = [
-        .init(id: "notify_friends", title: "Friends at the gym", example: "Willy and Lucas went today",
-              when: "Grouped, once or twice a day", symbol: "figure.walk"),
+        .init(id: "notify_friends", title: "Friends at the gym", example: "Lucas checked in",
+              when: "Grouped", symbol: "figure.walk"),
         .init(id: "notify_nudges", title: "Nudges", example: "Lucas nudged you 👀",
               when: "Right away", symbol: "hand.point.right"),
-        .init(id: "notify_chat", title: "Reactions and messages", example: "3 reactions to your photo",
+        .init(id: "notify_chat", title: "Reactions and messages", example: "3 new in the chat",
               when: "Grouped", symbol: "bubble.left.and.bubble.right"),
         .init(id: "notify_danger", title: "Danger zone", example: "1 more, 2 days left",
               when: "Once a week, at your reminder time", symbol: "exclamationmark.triangle"),
-        .init(id: "notify_week", title: "Week wrap-up", example: "Week 3: Willy 4/4, you 3/4",
+        .init(id: "notify_week", title: "Week wrap-up", example: "Week 3: you 3/4",
               when: "Sunday night", symbol: "calendar"),
-        .init(id: "notify_round", title: "Round results", example: "Willy wins October. Santi buys dinner",
+        .init(id: "notify_round", title: "Round results", example: "The round is over. See who won.",
               when: "When the round closes", symbol: "trophy")
     ]
 }
 
 struct NotificationSettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var account: Account
+    @State private var denied = false
+    @State private var failed = false
+    @State private var saving: Task<Void, Never>?
     @AppStorage(NotificationPrefs.quietKey) private var quietOn = true
     @AppStorage(NotificationPrefs.quietFromKey) private var quietFrom = NotificationPrefs.defaultQuietFrom
     @AppStorage(NotificationPrefs.quietToKey) private var quietTo = NotificationPrefs.defaultQuietTo
@@ -311,9 +323,15 @@ struct NotificationSettingsView: View {
                             .font(BrandType.display(36))
                             .tracking(-1)
                             .foregroundStyle(GymPalette.ink)
-                        Text("At most 3 a day.")
+                        Text("Grouped, so they don't pile up.")
                             .font(.body)
                             .foregroundStyle(GymPalette.muted)
+                    }
+
+                    if denied {
+                        PrimaryAction(title: "Turn on in Settings", symbol: "bell.badge") {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
                     }
 
                     GymCard {
@@ -355,17 +373,41 @@ struct NotificationSettingsView: View {
                         }
                     }
 
-                    Label("Not sent yet. Your choices are saved.",
-                          systemImage: "info.circle")
-                        .font(.footnote)
-                        .foregroundStyle(GymPalette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !account.isLive {
+                        Label("Not sent with example data.", systemImage: "info.circle")
+                            .font(.footnote)
+                            .foregroundStyle(GymPalette.muted)
+                    }
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 16)
                 .padding(.bottom, 30)
             }
         }
+        .task(id: scenePhase) { await checkPermission() }
+        .onChange(of: NotificationPrefs.saved()) { save() }
+        // The switches keep their own state, so this view doesn't see them change.
+        .onDisappear { if account.isLive { Task { try? await account.saveNotificationSettings() } } }
+        .alert("Your choices weren't saved", isPresented: $failed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your connection and try again.")
+        }
+    }
+
+    private func save() {
+        guard account.isLive else { return }
+        saving?.cancel()
+        saving = Task {
+            // Wait for the time wheel to stop.
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            do { try await account.saveNotificationSettings() } catch { failed = !Task.isCancelled }
+        }
+    }
+
+    private func checkPermission() async {
+        guard account.isLive else { return }
+        denied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
     /// A time picker binding over minutes after midnight, stored as an Int.

@@ -29,7 +29,8 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Entrar con Apple | Funciona, probado en un iPhone real |
 | Entrar con Google | Sin empezar; el botón solo sale con datos de ejemplo |
 | Check-in con foto (fase 2) y foto de perfil compartida | Hecho; base de datos y app probadas por separado. Falta probarlo en un iPhone real |
-| Mensajes, reacciones, resultados y avisos reales | Sin empezar |
+| Chat, reacciones, resultados, revancha, salir o cancelar | Hecho; base de datos y app probadas por separado. Falta probarlo en iPhones reales |
+| Avisos y toques ("nudges") | Hecho, pero no se envía nada hasta poner la clave de Apple en Supabase |
 
 ## Siguiente paso
 
@@ -37,7 +38,10 @@ Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactiv
 acceso de Supabase. El lunes 21 de diciembre de 2026 empieza el primer reto real: ese día, hacer el primer
 check-in de verdad y comprobar que el amigo ve la foto. Hasta entonces la app no deja hacer check-in.
 
-Después, por orden: chat y reacciones, resultados y revancha, avisos.
+Para activar los avisos: crear en la web de Apple Developer una clave de tipo APNs y ponerla en Supabase (Edge Functions >
+Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Luego, probarlos en un iPhone real.
+
+Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empezar.
 
 ## Decisiones tomadas
 
@@ -47,12 +51,18 @@ Después, por orden: chat y reacciones, resultados y revancha, avisos.
 - Hay que iniciar sesión para ver una invitación: en la app se entra con Apple y luego se mete el código.
 - Los comodines y el mínimo del 90% no se muestran en los retos reales: el servidor aún no los tiene.
 - Una visita cuenta en todos los retos de la persona, como mucho una al día. La foto no se puede cambiar después.
+- Los empates en el último puesto se muestran como empate; si todos van igual, nadie va último.
 - Las visitas de más no pasan a otra semana.
+- Gana quien más visitas tenga y paga quien menos. Los empates comparten puesto; si empatan todos, nadie gana ni paga.
+- La revancha repite las reglas con una apuesta nueva. Solo puede haber una a la vez.
+- Los avisos van agrupados y respetan las horas de silencio. Un toque al día por amigo y reto.
 - El servidor calcula horas, recuentos y ganadores; la app nunca.
 - Al borrar una cuenta, los amigos conservan los retos ya empezados y esa persona queda como anónima.
 
 - Poco texto en pantalla: cada dato una sola vez y sin párrafos explicativos. El onboarding gusta como está.
-- Antes del día uno no hay botón de check-in, y en You no sale nunca. You no enseña estadísticas a cero.
+- Formato tranquilo: tarjetas sin borde, sin líneas discontinuas, el rojo solo para hoy, el último puesto y avisos.
+- El botón de check-in solo sale cuando la visita contaría: ni antes del día uno, ni si ya has ido hoy, ni en el chat.
+- En You no sale nunca. You no enseña estadísticas a cero.
 - Apariencia System / Light / Dark en You; se guarda solo en el iPhone.
 
 ## Problemas conocidos
@@ -60,7 +70,8 @@ Después, por orden: chat y reacciones, resultados y revancha, avisos.
 - Los tests de interfaz que usan datos de ejemplo fallan a veces: tocan un botón mientras el teclado aún se
   cierra y el toque se pierde. Es cosa del test, no de la app; al repetirlos pasan.
 - Con un reto en marcha, la app aún no deja crear otro ni unirse a otro.
-- Un reto terminado o que no llegó a empezar desaparece de la app hasta que haya resultados.
+- Un reto terminado se ve durante 30 días; el que no llegó a empezar o se canceló desaparece sin explicación.
+- La foto que demuestra que se pagó la apuesta y compartir el resultado siguen siendo solo de ejemplo.
 - Antes de publicar en la App Store: al borrar la cuenta hay que revocar también el acceso de Apple.
 
 ## Cómo trabajamos

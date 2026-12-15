@@ -2,8 +2,8 @@ import SwiftUI
 import PhotosUI
 
 /// "Round": the race of one challenge. Pick a challenge at the top; each friend is a token on
-/// a lane moving towards 100% of the target. The last place is marked as in danger with a
-/// dashed line, so it reads without relying on colour alone.
+/// a lane moving towards 100% of the target. The last place is also named under the lanes, so
+/// it reads without relying on colour alone.
 enum RoundMode: String, CaseIterable, Identifiable {
     case race = "Race"
     case chat = "Chat"
@@ -15,18 +15,22 @@ struct RoundView: View {
     @Binding var mode: RoundMode
     @State private var selectedID = (DemoChallenge.all + DemoChallenge.upcoming).first?.id ?? ""
     @State private var showingNudgeNotice = false
+    @State private var nudgeAnswer: String?
     @State private var showingVerdict = false
     @State private var showingInvite = false
+    /// Reading older messages: a new one must not pull the person down.
+    @State private var nearChatEnd = true
     @EnvironmentObject private var account: Account
     @AppStorage("gym_swift_demo_name") private var myName = ""
 
+    private var mine: [DemoChallenge] { DemoChallenge.all + DemoChallenge.upcoming + DemoChallenge.finished }
+
     private var challenge: DemoChallenge {
-        let mine = DemoChallenge.all + DemoChallenge.upcoming
-        return mine.first { $0.id == selectedID } ?? mine.first ?? .madrid
+        mine.first { $0.id == selectedID } ?? mine.first ?? .madrid
     }
 
     private var eyebrow: String {
-        challenge.isUpcoming
+        challenge.isUpcoming || challenge.result != nil
             ? "\(challenge.weeklyTarget) per week · \(challenge.durationWeeks) weeks"
             : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week"
     }
@@ -35,6 +39,7 @@ struct RoundView: View {
         NavigationStack {
             ZStack {
                 GymBackground()
+                ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         HStack(alignment: .bottom) {
@@ -42,7 +47,7 @@ struct RoundView: View {
                                 Text(eyebrow)
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(GymPalette.muted)
-                                Text(mode == .chat ? "The chat" : challenge.isUpcoming ? "The starting line" : "The race")
+                                Text(mode == .chat ? "The chat" : challenge.isUpcoming ? "The starting line" : challenge.result != nil ? "The result" : "The race")
                                     .font(BrandType.display(36))
                                     .tracking(-1)
                                     .foregroundStyle(GymPalette.ink)
@@ -59,13 +64,19 @@ struct RoundView: View {
                                 .accessibilityLabel("Invite friends to \(challenge.name)")
                             }
                         }
-                        picker
+                        if mine.count > 1 { picker }
                         Picker("View", selection: $mode) {
                             ForEach(RoundMode.allCases) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented)
                         if mode == .chat {
-                            ChallengeChat(challenge: challenge)
+                            ChallengeChat(challenge: challenge, nearEnd: nearChatEnd) {
+                                withAnimation { proxy.scrollTo(ChallengeChat.endID, anchor: .bottom) }
+                            }
+                            .id(challenge.id)
+                        } else if let result = challenge.result {
+                            ResultView(challenge: challenge, result: result)
+                                .id(challenge.id)
                         } else if challenge.isUpcoming {
                             StartingLine(challenge: challenge) {
                                 showingInvite = true
@@ -83,7 +94,20 @@ struct RoundView: View {
                     .padding(.top, 12)
                     .padding(.bottom, 24)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .refreshable { await account.refresh() }
+                .onScrollGeometryChange(for: Bool.self) { $0.visibleRect.maxY > $0.contentSize.height - 160 } action: { _, near in
+                    nearChatEnd = near
+                }
+                .safeAreaInset(edge: .bottom) {
+                    if mode == .chat {
+                        ChatComposer(challenge: challenge) {
+                            withAnimation { proxy.scrollTo(ChallengeChat.endID, anchor: .bottom) }
+                        }
+                        .id(challenge.id)
+                    }
+                }
+                }
             }
             .navigationDestination(for: String.self) { id in
                 if let challenge = DemoChallenge.all.first(where: { $0.id == id }) {
@@ -91,7 +115,7 @@ struct RoundView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .checkInInset(checkIn)
+            .checkInInset(isEnabled: mode != .chat, checkIn)
         }
         .sensoryFeedback(.selection, trigger: selectedID)
         .sensoryFeedback(.selection, trigger: mode)
@@ -100,6 +124,9 @@ struct RoundView: View {
         }
         .sheet(isPresented: $showingInvite) {
             InviteSheet(challenge: challenge, me: myName.isEmpty ? "Dani" : myName)
+        }
+        .alert(nudgeAnswer ?? "", isPresented: Binding(get: { nudgeAnswer != nil }, set: { if !$0 { nudgeAnswer = nil } })) {
+            Button("OK", role: .cancel) {}
         }
         .alert("Nudges aren't available yet", isPresented: $showingNudgeNotice) {
             Button("OK", role: .cancel) {}
@@ -135,7 +162,6 @@ struct RoundView: View {
             }
             .padding(14)
             .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("See \(round.month)'s verdict")
@@ -152,7 +178,6 @@ struct RoundView: View {
             .foregroundStyle(GymPalette.ink)
             .padding(16)
             .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(GymPalette.line))
         }
         .accessibilityLabel("Rules and history for \(challenge.name)")
     }
@@ -160,12 +185,13 @@ struct RoundView: View {
     private var picker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(DemoChallenge.all + DemoChallenge.upcoming) { item in
+                ForEach(mine) { item in
                     let selected = item.id == challenge.id
                     Button {
                         selectedID = item.id
                     } label: {
-                        Text(item.name)
+                        // A rematch has the same name as the round that ended.
+                        Text(item.result == nil ? item.name : "\(item.name) · Over")
                             .font(BrandType.title(15))
                             .foregroundStyle(selected ? GymPalette.background : GymPalette.ink)
                             .padding(.horizontal, 18)
@@ -186,107 +212,114 @@ struct RoundView: View {
         GymRules.ranked(challenge.members, target: challenge.weeklyTarget, weeks: challenge.currentWeek)
     }
 
-    /// The first days of a round, before anyone has checked in: nobody is in danger yet.
-    private var noOneYet: Bool { challenge.members.allSatisfy { $0.verifiedTotal == 0 } }
-
     private var race: some View {
         let members = ranked
+        let danger = GymRules.inDanger(members)
         return GymCard {
             VStack(alignment: .leading, spacing: 4) {
-                SectionHeader(title: challenge.stake, detail: "Goal 100%")
+                SectionHeader(title: challenge.stake)
                     .padding(.bottom, 6)
-                ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+                ForEach(members) { member in
                     RaceLane(member: member,
                              percent: member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek),
-                             inDanger: !noOneYet && members.count > 1 && index == members.count - 1)
+                             inDanger: danger.contains { $0.id == member.id })
                 }
-                if noOneYet {
-                    Label("Nobody has checked in yet. The first photo takes the lead.", systemImage: "flag")
+                if members.allSatisfy({ $0.verifiedTotal == 0 }) {
+                    Text("The first photo takes the lead.")
                         .font(.footnote)
                         .foregroundStyle(GymPalette.muted)
                         .padding(.top, 8)
-                } else if let last = members.last, members.count > 1 {
-                    let missing = GymRules.remaining(weekCount: last.weekCount, target: challenge.weeklyTarget)
+                } else if !danger.isEmpty {
                     HStack(spacing: 10) {
-                        Circle()
-                            .strokeBorder(GymPalette.accent, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
-                            .frame(width: 14, height: 14)
-                        Text("**\(last.isMe ? "You're" : "\(last.name) is")** in the danger zone: \(missing == 1 ? "1 visit" : "\(missing) visits") to go.")
+                        Text(dangerText(danger))
                             .font(.footnote)
-                            .foregroundStyle(GymPalette.ink)
+                            .foregroundStyle(GymPalette.muted)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
-                        if !last.isMe {
-                            Button("Nudge") { showingNudgeNotice = true }
+                        if let friend = danger.first(where: { !$0.isMe && !$0.id.hasPrefix("former-") }) {
+                            Button("Nudge") { nudge(friend) }
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GymPalette.ink)
                                 .padding(.horizontal, 14)
-                                .frame(minHeight: 44)
-                                .gymGlass(in: Capsule())
-                                .accessibilityLabel("Nudge \(last.name)")
+                                .frame(minHeight: 36)
+                                .background(GymPalette.raised, in: Capsule())
+                                .accessibilityLabel("Nudge \(friend.name)")
                         }
                     }
-                    .padding(.top, 8)
-                    .overlay(alignment: .top) { Rectangle().fill(GymPalette.line).frame(height: 1) }
+                    .frame(minHeight: 44)
                 }
+            }
+        }
+    }
+
+    /// "Santi is last · 3 to go this week"
+    private func dangerText(_ danger: [DemoMember]) -> String {
+        guard danger.count == 1 else { return "\(danger.count) tied for last" }
+        let missing = GymRules.remaining(weekCount: danger[0].weekCount, target: challenge.weeklyTarget)
+        let who = danger[0].isMe ? "You're last" : "\(danger[0].name) is last"
+        return missing == 0 ? who : "\(who) · \(missing) to go this week"
+    }
+
+    private func nudge(_ member: DemoMember) {
+        guard account.isLive else {
+            showingNudgeNotice = true
+            return
+        }
+        Task {
+            do {
+                try await account.nudge(member, in: challenge)
+                nudgeAnswer = "You nudged \(member.name)."
+            } catch {
+                nudgeAnswer = BackendMessage.text(for: error)
             }
         }
     }
 
     private var weekByWeek: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Week by week",
-                          detail: (1...challenge.durationWeeks).map { "W\($0)" }.joined(separator: " · "))
+        // Up to 12 weeks have to fit, so each one shows only its visits.
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Week by week", detail: "Visits, out of \(challenge.weeklyTarget)")
+                .padding(.bottom, 2)
             ForEach(ranked) { member in
                 HStack(spacing: 10) {
                     Text(member.isMe ? "You" : member.name)
                         .font(.footnote.weight(member.isMe ? .bold : .medium))
                         .foregroundStyle(GymPalette.ink)
-                        .frame(width: 52, alignment: .leading)
-                    HStack(spacing: 6) {
+                        .lineLimit(1)
+                        .frame(width: 64, alignment: .leading)
+                    HStack(spacing: 4) {
                         ForEach(0..<challenge.durationWeeks, id: \.self) { week in
                             weekCell(week < member.history.count ? member.history[week] : nil)
                         }
                     }
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(member.isMe ? "You" : member.name), visits per week: \(member.history.map(String.init).joined(separator: ", "))")
             }
         }
     }
 
-    @ViewBuilder
     private func weekCell(_ visits: Int?) -> some View {
-        let target = challenge.weeklyTarget
-        let shape = RoundedRectangle(cornerRadius: 8)
-        Group {
-            if let visits {
-                if visits >= target {
-                    Text("\(visits)/\(target)")
-                        .foregroundStyle(GymPalette.background)
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                        .background(GymPalette.ink, in: shape)
-                } else {
-                    Text("\(visits)/\(target)")
-                        .foregroundStyle(visits <= 1 ? GymPalette.accent : GymPalette.muted)
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                        .overlay(shape.strokeBorder(GymPalette.soft, lineWidth: 1.5))
-                }
-            } else {
-                Color.clear
-                    .frame(maxWidth: .infinity, minHeight: 30)
-                    .overlay(shape.strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
-                    .accessibilityLabel("Not played yet")
-            }
-        }
-        .font(.caption.weight(.semibold))
+        let met = (visits ?? 0) >= challenge.weeklyTarget
+        return Text(visits.map { "\(min($0, challenge.weeklyTarget))" } ?? "")
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(met ? GymPalette.background : GymPalette.ink)
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .background(met ? GymPalette.ink : GymPalette.raised.opacity(visits == nil ? 0.5 : 1),
+                        in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
 /// A challenge's chat: check-in photos as posts, friends' messages and short game notes.
-/// Posting, reacting and replying need the backend, so they say they are not available yet.
+/// With example data, posting and reacting say they are not available.
 struct ChallengeChat: View {
+    static let endID = "chat-end"
+
     let challenge: DemoChallenge
-    @State private var draft = ""
+    let nearEnd: Bool
+    let scrollToEnd: () -> Void
+    @EnvironmentObject private var account: Account
+    @State private var problem: String?
     @State private var showingNotice = false
 
     var body: some View {
@@ -294,15 +327,31 @@ struct ChallengeChat: View {
             ForEach(challenge.chat) { item in
                 switch item.kind {
                 case let .checkIn(person, visit, caption, reactions):
-                    checkInPost(person: person, visit: visit, caption: caption, reactions: reactions, time: item.time,
+                    checkInPost(id: item.id, person: person, visit: visit, caption: caption, reactions: reactions, time: item.time,
                                 photo: item.photo, avatarPath: item.avatarPath)
                 case let .message(person, text):
-                    message(person: person, text: text, time: item.time)
+                    message(person: person, text: text, time: item.time, isMine: item.isMine, avatarPath: item.avatarPath)
                 case let .system(text, symbol, alert):
                     systemNote(text: text, symbol: symbol, alert: alert)
                 }
             }
-            composer
+            Color.clear.frame(height: 1).id(Self.endID)
+        }
+        .onAppear { if account.isLive { scrollToEnd() } }
+        .onChange(of: challenge.chat.last?.id) {
+            if account.isLive, nearEnd || challenge.chat.last?.isMine == true { scrollToEnd() }
+        }
+        .task {
+            // New messages while the chat is open.
+            while account.isLive {
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                await account.refresh()
+            }
+        }
+        .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
         }
         .alert("Chat isn't available yet", isPresented: $showingNotice) {
             Button("OK", role: .cancel) {}
@@ -311,20 +360,15 @@ struct ChallengeChat: View {
         }
     }
 
-    private func checkInPost(person: String, visit: String, caption: String,
+    private func checkInPost(id: String, person: String, visit: String, caption: String,
                              reactions: [DemoReaction], time: String,
                              photo: PhotoRef?, avatarPath: String?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 PersonAvatar(name: person, size: 36, photoPath: avatarPath)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(person) checked in · \(visit)")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(GymPalette.ink)
-                    Text(time)
-                        .font(.caption)
-                        .foregroundStyle(GymPalette.muted)
-                }
+                Text("\(person) checked in · \(visit)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GymPalette.ink)
             }
             // Sample posts have no real photo: a dim stand-in with the same stamp a check-in gets.
             RoundedRectangle(cornerRadius: 16)
@@ -353,7 +397,7 @@ struct ChallengeChat: View {
             HStack(spacing: 8) {
                 ForEach(reactions) { reaction in
                     Button {
-                        showingNotice = true
+                        react(reaction.emoji, to: id, on: !reaction.mine)
                     } label: {
                         Text("\(reaction.emoji) \(reaction.count)")
                             .font(.footnote.weight(.semibold))
@@ -361,17 +405,21 @@ struct ChallengeChat: View {
                             .padding(.horizontal, 12)
                             .frame(minHeight: 36)
                             .background(GymPalette.raised, in: Capsule())
+                            .overlay(Capsule().strokeBorder(reaction.mine ? GymPalette.accent : .clear, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(reaction.emoji) \(reaction.count)")
+                    .accessibilityAddTraits(reaction.mine ? .isSelected : [])
                 }
-                Button {
-                    showingNotice = true
+                Menu {
+                    ForEach(DemoReaction.choices, id: \.self) { emoji in
+                        Button(emoji) { react(emoji, to: id, on: true) }
+                    }
                 } label: {
                     Image(systemName: "face.smiling")
                         .foregroundStyle(GymPalette.muted)
                         .frame(width: 36, height: 36)
-                        .overlay(Circle().strokeBorder(GymPalette.soft))
+                        .background(GymPalette.raised, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Add a reaction")
@@ -379,44 +427,65 @@ struct ChallengeChat: View {
         }
         .padding(14)
         .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
     }
 
-    private func message(person: String, text: String, time: String) -> some View {
+    private func message(person: String, text: String, time: String, isMine: Bool, avatarPath: String?) -> some View {
         HStack(alignment: .bottom, spacing: 8) {
-            PersonAvatar(name: person, size: 30)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(person)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(GymPalette.muted)
+            if isMine { Spacer(minLength: 40) } else { PersonAvatar(name: person, size: 30, photoPath: avatarPath) }
+            VStack(alignment: isMine ? .trailing : .leading, spacing: 3) {
+                if !isMine {
+                    Text(person)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(GymPalette.muted)
+                }
                 Text(text)
                     .font(.subheadline)
-                    .foregroundStyle(GymPalette.ink)
+                    .foregroundStyle(isMine ? GymPalette.background : GymPalette.ink)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(GymPalette.line))
+                    .background(isMine ? GymPalette.ink : GymPalette.surface, in: RoundedRectangle(cornerRadius: 18))
                 Text(time)
                     .font(.caption2)
                     .foregroundStyle(GymPalette.muted)
             }
-            Spacer(minLength: 40)
+            if !isMine { Spacer(minLength: 40) }
         }
         .accessibilityElement(children: .combine)
     }
 
     private func systemNote(text: String, symbol: String, alert: Bool) -> some View {
-        Label(text, systemImage: symbol)
-            .font(.caption.weight(.semibold))
+        Text(text)
+            .font(.caption)
             .foregroundStyle(alert ? GymPalette.accent : GymPalette.muted)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .overlay(Capsule().strokeBorder(alert ? GymPalette.accent : GymPalette.soft,
-                                            style: StrokeStyle(lineWidth: 1.2, dash: alert ? [4, 3] : [])))
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
     }
 
-    private var composer: some View {
+    private func react(_ emoji: String, to checkIn: String, on: Bool) {
+        guard account.isLive else {
+            showingNotice = true
+            return
+        }
+        Task {
+            do { try await account.react(emoji, to: checkIn, in: challenge, on: on) } catch { problem = BackendMessage.text(for: error) }
+        }
+    }
+}
+
+/// Where messages are written, always at hand under the chat.
+private struct ChatComposer: View {
+    let challenge: DemoChallenge
+    let scrollToEnd: () -> Void
+    @EnvironmentObject private var account: Account
+    @FocusState private var typing: Bool
+    @State private var draft = ""
+    /// Belongs to the draft: sending it again after a failure can't post it twice.
+    @State private var draftID = UUID()
+    @State private var sending = false
+    @State private var problem: String?
+    @State private var showingNotice = false
+
+    var body: some View {
         HStack(spacing: 8) {
             TextField("Message \(challenge.name)", text: $draft)
                 .font(.subheadline)
@@ -424,9 +493,14 @@ struct ChallengeChat: View {
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
                 .background(GymPalette.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(GymPalette.line))
                 .submitLabel(.send)
+                .focused($typing)
+                .onChange(of: typing) { _, on in if on { scrollToEnd() } }
                 .onSubmit { send() }
+                .onChange(of: draft) { _, text in
+                    if text.count > 500 { draft = String(text.prefix(500)) }
+                }
+                .disabled(sending)
             Button(action: send) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .bold))
@@ -435,15 +509,42 @@ struct ChallengeChat: View {
                     .background(draft.trimmingCharacters(in: .whitespaces).isEmpty ? GymPalette.soft : GymPalette.ink,
                                 in: Circle())
             }
-            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            .disabled(sending || draft.trimmingCharacters(in: .whitespaces).isEmpty)
             .accessibilityLabel("Send message")
         }
-        .padding(.top, 4)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 8)
+        .background(GymPalette.background)
+        .alert("Your message wasn't sent", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
+        .alert("Chat isn't available yet", isPresented: $showingNotice) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Nothing was posted or sent.")
+        }
     }
 
     private func send() {
-        guard !draft.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        showingNotice = true
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !sending else { return }
+        guard account.isLive else {
+            showingNotice = true
+            return
+        }
+        sending = true
+        Task {
+            do {
+                try await account.send(id: draftID, text, to: challenge)
+                draft = ""
+                draftID = UUID()
+            } catch {
+                problem = BackendMessage.text(for: error)
+            }
+            sending = false
+        }
     }
 }
 
@@ -464,26 +565,16 @@ private struct RaceLane: View {
                 let width = proxy.size.width
                 let progress = CGFloat(min(max(percent, 0), 100)) / 100
                 let tokenSize: CGFloat = 34
-                let tokenX = min(max(width * progress, tokenSize / 2), width - tokenSize / 2)
+                // The token travels the whole lane, so 92% and 100% don't look the same.
+                let travelled = (width - tokenSize) * progress
                 ZStack(alignment: .leading) {
-                    Line()
-                        .stroke(GymPalette.soft, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5]))
-                        .frame(height: 2)
-                    Group {
-                        if inDanger {
-                            Line()
-                                .stroke(GymPalette.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [6, 4]))
-                        } else {
-                            Capsule().fill(GymPalette.ink)
-                        }
-                    }
-                    .frame(width: width * progress, height: 4)
-                    FinishLine()
-                        .frame(width: 3, height: 26)
-                        .offset(x: width - 2)
+                    Capsule().fill(GymPalette.raised).frame(height: 4)
+                    Capsule().fill(inDanger ? GymPalette.accent : GymPalette.ink)
+                        .frame(width: travelled + tokenSize / 2, height: 4)
+                        .opacity(progress > 0 ? 1 : 0)
                     token
                         .frame(width: tokenSize, height: tokenSize)
-                        .offset(x: tokenX - tokenSize / 2)
+                        .offset(x: travelled)
                 }
                 .frame(height: proxy.size.height)
             }
@@ -495,50 +586,18 @@ private struct RaceLane: View {
         }
         .frame(height: 44)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(member.isMe ? "You" : member.name), \(percent)%\(inDanger ? ", in the danger zone" : "")")
+        .accessibilityLabel("\(member.isMe ? "You" : member.name), \(percent)%\(inDanger ? ", last" : "")")
     }
 
-    @ViewBuilder
     private var token: some View {
-        let initial = String(member.name.prefix(1)).uppercased()
-        if inDanger {
-            Text(initial)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(GymPalette.accent)
-                .frame(width: 34, height: 34)
-                .background(GymPalette.surface, in: Circle())
-                .overlay(Circle().strokeBorder(GymPalette.accent, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
-        } else {
-            Group {
-                if member.isMe {
-                    MyAvatar(name: member.name, size: 34)
-                } else {
-                    PersonAvatar(name: member.name, size: 34, photoPath: member.avatarPath)
-                }
-            }
-                .overlay(Circle().strokeBorder(GymPalette.surface, lineWidth: 2.5))
-        }
-    }
-}
-
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        return path
-    }
-}
-
-/// Chequered finish line drawn as alternating ink blocks.
-private struct FinishLine: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<6, id: \.self) { index in
-                Rectangle().fill(index.isMultiple(of: 2) ? GymPalette.ink : Color.clear)
+        Group {
+            if member.isMe {
+                MyAvatar(name: member.name, size: 34)
+            } else {
+                PersonAvatar(name: member.name, size: 34, photoPath: member.avatarPath)
             }
         }
-        .accessibilityHidden(true)
+        .overlay(Circle().strokeBorder(inDanger ? GymPalette.accent : GymPalette.surface, lineWidth: 2.5))
     }
 }
 
@@ -617,19 +676,14 @@ struct ChallengeDetailView: View {
                     .tracking(-0.6)
                     .foregroundStyle(GymPalette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Whoever finishes the round last pays, and posts a photo as proof in the chat.")
-                    .font(.subheadline)
-                    .foregroundStyle(GymPalette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
 
             GymCard {
                 VStack(alignment: .leading, spacing: 0) {
-                    SectionHeader(title: "The deal", detail: "Same for everyone")
+                    SectionHeader(title: "The deal")
                         .padding(.bottom, 4)
                     ForEach(Array(deal.enumerated()), id: \.offset) { index, item in
                         HStack(alignment: .top, spacing: 14) {
@@ -658,7 +712,7 @@ struct ChallengeDetailView: View {
                 }
             }
 
-            Label("Everyone accepted these rules when they joined. They can't change mid-round; a rematch can change them.",
+            Label("Same for everyone, and they can't change mid-round.",
                   systemImage: "lock")
                 .font(.footnote)
                 .foregroundStyle(GymPalette.muted)
@@ -733,7 +787,7 @@ struct ChallengeDetailView: View {
                 if challenge.pastRounds.isEmpty {
                     Text(challenge.isUpcoming
                          ? "Nothing yet. The first round starts soon."
-                         : "This is the first round. Its verdict lands here when it ends.")
+                         : "This is the first round.")
                         .font(.subheadline)
                         .foregroundStyle(GymPalette.muted)
                         .padding(16)
@@ -771,7 +825,6 @@ struct ChallengeDetailView: View {
         }
         .padding(16)
         .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GymPalette.line))
         .accessibilityElement(children: .contain)
     }
 
@@ -1009,7 +1062,6 @@ struct VerdictView: View {
             }
             .padding(18)
             .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
         }
     }
 
@@ -1180,6 +1232,11 @@ private struct VerdictStoryCard: View {
 private struct StartingLine: View {
     let challenge: DemoChallenge
     let invite: () -> Void
+    @EnvironmentObject private var account: Account
+    @State private var confirming = false
+    @State private var problem: String?
+
+    private var leaveTitle: String { challenge.createdByMe ? "Cancel challenge" : "Leave challenge" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -1199,6 +1256,26 @@ private struct StartingLine: View {
 
             if challenge.canInvite {
                 GlassAction(title: "Invite friends", symbol: "person.badge.plus", action: invite)
+            }
+            if account.isLive {
+                Button(leaveTitle, role: .destructive) { confirming = true }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GymPalette.accent)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .alert(challenge.createdByMe ? "Cancel \(challenge.name) for everyone?" : "Leave \(challenge.name)?",
+                           isPresented: $confirming) {
+                        Button(challenge.createdByMe ? "Cancel it" : "Leave", role: .destructive) {
+                            Task {
+                                do { try await account.leave(challenge) } catch { problem = BackendMessage.text(for: error) }
+                            }
+                        }
+                        Button("Keep it", role: .cancel) {}
+                    }
+                    .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                        Button("OK", role: .cancel) {}
+                    } message: {
+                        Text(problem ?? "")
+                    }
             }
         }
     }

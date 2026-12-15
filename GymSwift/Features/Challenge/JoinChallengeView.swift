@@ -14,6 +14,12 @@ struct JoinChallengeView: View {
 
     private static let codeLength = 8
 
+    init(account: Account, code: String = "", onJoined: @escaping () -> Void) {
+        self.account = account
+        self.onJoined = onJoined
+        _code = State(initialValue: code)
+    }
+
     var body: some View {
         ZStack {
             GymBackground()

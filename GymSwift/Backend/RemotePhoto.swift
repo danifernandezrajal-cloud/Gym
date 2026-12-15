@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 
 /// A photo in private storage.
@@ -13,6 +14,7 @@ struct RemotePhoto<Placeholder: View>: View {
     @ViewBuilder let placeholder: Placeholder
     @EnvironmentObject private var account: Account
     @State private var image: UIImage?
+    @State private var shown: PhotoRef?
 
     var body: some View {
         ZStack {
@@ -23,13 +25,30 @@ struct RemotePhoto<Placeholder: View>: View {
             }
         }
         .task(id: ref) {
+            // Coming back to the screen keeps the photo instead of blinking.
+            if shown == ref { return }
             image = nil
-            image = await account.photo(ref)
+            guard let loaded = await account.photo(ref), !Task.isCancelled else { return }
+            image = loaded
+            shown = ref
         }
     }
 }
 
 extension UIImage {
+    /// Decodes only the pixels needed: a chat full of whole photos would run out of memory.
+    static func downsampled(_ data: Data, maxPixels: CGFloat) -> UIImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels
+        ]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
     /// JPEG with its longest side at most `maxPixels`. Redrawing also drops metadata such as location.
     func jpeg(maxPixels: CGFloat) -> Data? {
         let ratio = min(1, maxPixels / max(size.width * scale, size.height * scale))

@@ -8,6 +8,7 @@ struct HomeView: View {
     let name: String
     let checkIn: () -> Void
     let openChat: () -> Void
+    let openRound: () -> Void
     @EnvironmentObject private var account: Account
     private var challenges: [DemoChallenge] { DemoChallenge.all }
 
@@ -20,21 +21,20 @@ struct HomeView: View {
         ZStack {
             GymBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    HStack {
-                        BrandWordmark(height: 30)
-                        Spacer()
-                        MyAvatar(name: name, size: 44)
-                    }
+                VStack(alignment: .leading, spacing: 28) {
+                    BrandWordmark(height: 26)
 
                     if challenges.isEmpty, let first = DemoChallenge.upcoming.first {
                         freshStart(first)
+                    } else if challenges.isEmpty, let last = DemoChallenge.finished.first, let result = last.result {
+                        roundOver(last, result)
                     } else {
                         headline
                         week
-                        challengeList
-                        today
                         lastCheckIn
+                        today
+                        // With a single challenge, everything above is already about it.
+                        if challenges.count + DemoChallenge.upcoming.count > 1 { challengeList }
                     }
                 }
                 .padding(.horizontal, 22)
@@ -80,26 +80,38 @@ struct HomeView: View {
         if DemoChallenge.upcoming.count > 1 { challengeList }
     }
 
+    private func roundOver(_ challenge: DemoChallenge, _ result: DemoResult) -> some View {
+        VStack(spacing: 14) {
+            Text("\(challenge.name) is over")
+                .font(BrandType.title(20))
+                .foregroundStyle(GymPalette.muted)
+            Text(result.headline)
+                .font(BrandType.display(44))
+                .tracking(-1.2)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(GymPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            PrimaryAction(title: "See the result", symbol: "trophy", action: openRound)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 60)
+    }
+
     private var headline: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let current = urgent ?? challenges.first {
-                Text("Week \(current.currentWeek) of \(current.durationWeeks)")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(GymPalette.muted)
-            }
             Group {
                 if let urgent, let me = urgent.me {
                     let missing = GymRules.remaining(weekCount: me.weekCount, target: urgent.weeklyTarget)
                     Text("\(missing) more for \(urgent.name).")
                 } else {
-                    Text("Week done in every challenge.")
+                    Text(challenges.count == 1 ? "Week done." : "Week done in every challenge.")
                 }
             }
             .font(BrandType.display(36))
             .tracking(-1)
             .foregroundStyle(GymPalette.ink)
             .fixedSize(horizontal: false, vertical: true)
-            Text(DemoDay.daysLeft == 1 ? "Last day of the week." : "\(DemoDay.daysLeft) days left this week.")
+            Text(DemoDay.daysLeft == 1 ? "Last day of the week" : "\(DemoDay.daysLeft) days left")
                 .font(.subheadline)
                 .foregroundStyle(GymPalette.muted)
         }
@@ -107,23 +119,19 @@ struct HomeView: View {
     }
 
     private var week: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Your week",
-                          detail: visitsThisWeek == 1 ? "1 visit" : "\(visitsThisWeek) visits")
-            HStack(spacing: 0) {
-                ForEach(DemoDay.week) { day in
-                    VStack(spacing: 7) {
-                        dayDot(day.mark)
-                        Text(day.label)
-                            .font(.caption.weight(day.mark == .today ? .bold : .medium))
-                            .foregroundStyle(day.mark == .today ? GymPalette.accent : GymPalette.muted)
-                    }
-                    .frame(maxWidth: .infinity)
+        HStack(spacing: 0) {
+            ForEach(DemoDay.week) { day in
+                VStack(spacing: 7) {
+                    dayDot(day.mark)
+                    Text(day.label)
+                        .font(.caption.weight(day.mark == .today ? .bold : .medium))
+                        .foregroundStyle(day.mark == .today ? GymPalette.accent : GymPalette.muted)
                 }
+                .frame(maxWidth: .infinity)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(visitsThisWeek) visits this week")
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(visitsThisWeek == 1 ? "1 visit this week" : "\(visitsThisWeek) visits this week")
     }
 
     @ViewBuilder
@@ -156,12 +164,9 @@ struct HomeView: View {
                                 .foregroundStyle(GymPalette.muted)
                         }
                         Spacer(minLength: 8)
-                        VStack(alignment: .trailing, spacing: 6) {
-                            Text(met ? "\(done)/\(challenge.weeklyTarget) ✓" : "\(done)/\(challenge.weeklyTarget)")
-                                .font(BrandType.display(20))
-                                .foregroundStyle(met ? GymPalette.muted : GymPalette.ink)
-                            ProgressPips(completed: done, target: challenge.weeklyTarget)
-                        }
+                        Text(met ? "\(done)/\(challenge.weeklyTarget) ✓" : "\(done)/\(challenge.weeklyTarget)")
+                            .font(BrandType.title(17))
+                            .foregroundStyle(met ? GymPalette.muted : GymPalette.ink)
                     }
                     .padding(.vertical, 12)
                     .overlay(alignment: .top) {
@@ -175,17 +180,14 @@ struct HomeView: View {
                             Text(challenge.name)
                                 .font(BrandType.title(17))
                                 .foregroundStyle(GymPalette.ink)
-                            Text("\(challenge.members.count) in · \(challenge.weeklyTarget) per week · \(challenge.stake)")
+                            Text(challenge.stake)
                                 .font(.caption)
                                 .foregroundStyle(GymPalette.muted)
                         }
                         Spacer(minLength: 8)
-                        Label(GymRules.startLabel(daysUntilStart: challenge.startsIn), systemImage: "clock")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(GymPalette.accent)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .overlay(Capsule().strokeBorder(GymPalette.accent, style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
+                        Text(GymRules.startLabel(daysUntilStart: challenge.startsIn))
+                            .font(.caption)
+                            .foregroundStyle(GymPalette.muted)
                     }
                     .padding(.vertical, 12)
                     .overlay(alignment: .top) { Rectangle().fill(GymPalette.line).frame(height: 1) }
@@ -204,15 +206,10 @@ struct HomeView: View {
                     ForEach(friends) { friend in
                         VStack(spacing: 6) {
                             PersonAvatar(name: friend.name, size: 46, photoPath: friend.avatarPath)
-                                .opacity(friend.wentToday ? 1 : 0.5)
+                                .opacity(friend.wentToday ? 1 : 0.4)
                                 .padding(3)
                                 .overlay {
-                                    if friend.wentToday {
-                                        Circle().strokeBorder(GymPalette.accent, lineWidth: 2.5)
-                                    } else {
-                                        Circle().strokeBorder(GymPalette.soft,
-                                                              style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                                    }
+                                    if friend.wentToday { Circle().strokeBorder(GymPalette.accent, lineWidth: 2) }
                                 }
                             Text(friend.name)
                                 .font(.caption.weight(friend.wentToday ? .semibold : .medium))
@@ -226,49 +223,51 @@ struct HomeView: View {
         }
     }
 
+    /// The newest photo of any crew. Example posts have no date, and the first one is the newest.
+    private var latestPost: DemoPost? {
+        let posts = challenges.compactMap(\.posts.first)
+        return posts.max { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }.flatMap { $0.date == nil ? posts.first : $0 }
+    }
+
     @ViewBuilder
     private var lastCheckIn: some View {
-        if let post = challenges.first?.posts.first {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(title: "Latest check-in")
-                Button(action: openChat) {
-                    HStack(spacing: 12) {
-                        RoundedRectangle(cornerRadius: 14)
-                            .fill(LinearGradient(colors: [Color(white: 0.36), Color(white: 0.12)],
-                                                 startPoint: .top, endPoint: .bottom))
-                            .frame(width: 64, height: 64)
-                            .overlay(alignment: .bottomLeading) {
-                                Circle().fill(GymPalette.accent).frame(width: 7, height: 7).padding(7)
-                            }
-                            .overlay {
-                                Image(systemName: "dumbbell.fill")
-                                    .foregroundStyle(.white.opacity(0.22))
-                            }
-                            .overlay {
-                                if let photo = post.photo {
-                                    RemotePhoto(ref: photo) { Color.clear }
-                                        .frame(width: 64, height: 64)
-                                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                                }
-                            }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("\(post.person) checked in · \(post.visit)")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(GymPalette.ink)
-                            Text(post.caption.isEmpty ? post.time : "\(post.time) · \(post.caption)")
-                                .font(.caption)
-                                .foregroundStyle(GymPalette.muted)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
+        if let post = latestPost {
+            Button(action: openChat) {
+                LinearGradient(colors: [Color(white: 0.36), Color(white: 0.12)], startPoint: .top, endPoint: .bottom)
+                    // Square, so who it is shows above the check-in button without scrolling.
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        if let photo = post.photo {
+                            RemotePhoto(ref: photo) { ProgressView().tint(.white) }
+                        } else {
+                            Image(systemName: "dumbbell.fill")
+                                .font(.system(size: 54))
+                                .foregroundStyle(.white.opacity(0.18))
                         }
-                        Spacer(minLength: 0)
-                        Image(systemName: "bubble.left.and.bubble.right")
-                            .foregroundStyle(GymPalette.muted)
                     }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(post.person) checked in, \(post.visit). Open the chat")
+                    .overlay(alignment: .bottom) {
+                        HStack(spacing: 10) {
+                            PersonAvatar(name: post.person, size: 40, photoPath: post.avatarPath)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(post.person) · \(post.visit)")
+                                    .font(.headline)
+                                Text(post.caption.isEmpty ? post.time : "\(post.time) · \(post.caption)")
+                                    .font(.caption)
+                                    .opacity(0.85)
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(.white)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(16)
+                        .padding(.top, 40)
+                        .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .contentShape(RoundedRectangle(cornerRadius: 24))
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(post.person) checked in, \(post.visit). Open the chat")
         }
     }
 }
@@ -371,7 +370,7 @@ struct CheckInSheet: View {
                 .tracking(-0.8)
                 .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Today's visit is already counted. One a day counts, so come back tomorrow.")
+            Text("One visit a day counts.")
                 .font(.body)
                 .foregroundStyle(GymPalette.muted)
                 .fixedSize(horizontal: false, vertical: true)

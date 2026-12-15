@@ -17,8 +17,19 @@ final class Account: ObservableObject {
     }
 
     private let backend: Backend?
-    private let photos = NSCache<NSString, UIImage>()
+    private let photos: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 80_000_000
+        return cache
+    }()
+    private var syncingPhoto = false
+    /// Loads overlap (the chat asks every few seconds): an older answer must not replace a newer one.
+    private var loadsStarted = 0
+    private var newestLoad = 0
     private var avatarPath: String?
+    private var pushToken: String?
+    /// What `shown` was made from, to leave the screens alone when nothing changed.
+    private var loaded: (challenges: [ServerChallenge], day: Date)?
 
     var isLive: Bool { backend != nil }
     var hasChallenges: Bool { !shown.isEmpty }
@@ -111,21 +122,84 @@ final class Account: ObservableObject {
         try? await load()
     }
 
+    /// Like a check-in, once the server has it a failed reload doesn't make it fail.
+    func send(id: UUID, _ text: String, to challenge: DemoChallenge) async throws {
+        guard let backend, let challengeID = UUID(uuidString: challenge.id) else { return }
+        try await backend.sendMessage(id: id, text, to: challengeID)
+        try? await load()
+    }
+
+    func react(_ emoji: String, to checkIn: String, in challenge: DemoChallenge, on: Bool) async throws {
+        guard let backend, let checkInID = UUID(uuidString: checkIn), let challengeID = UUID(uuidString: challenge.id) else { return }
+        try await backend.react(emoji, to: checkInID, in: challengeID, on: on)
+        try? await load()
+    }
+
+    /// Once the person is in a challenge: that's when notifications make sense.
+    func startNotifications() async {
+        guard let backend, backend.sendsNotifications else { return }
+        PushDelegate.onToken = { [weak self] token in
+            Task { @MainActor in
+                guard let self, backend.currentUserID != nil else { return }
+                self.pushToken = token
+                try? await backend.registerPushToken(token, sandbox: PushDelegate.isSandbox)
+            }
+        }
+        await PushDelegate.register()
+        try? await saveNotificationSettings()
+    }
+
+    func saveNotificationSettings() async throws {
+        try await backend?.saveNotificationSettings(NotificationPrefs.saved())
+    }
+
+    func nudge(_ member: DemoMember, in challenge: DemoChallenge) async throws {
+        guard let backend, let person = UUID(uuidString: member.id), let id = UUID(uuidString: challenge.id) else { return }
+        try await backend.nudge(person, in: id)
+    }
+
+    /// Leaves a challenge that hasn't started, or cancels it for everyone if this person created it.
+    func leave(_ challenge: DemoChallenge) async throws {
+        guard let backend, let id = UUID(uuidString: challenge.id) else { return }
+        if challenge.createdByMe { try await backend.cancelChallenge(id) } else { try await backend.leaveChallenge(id) }
+        await refresh()
+    }
+
+    func rematch(_ challenge: DemoChallenge, stake: String) async throws {
+        guard let backend, let id = UUID(uuidString: challenge.id) else { return }
+        do {
+            try await backend.createRematch(of: id, stake: stake, stakeKind: challenge.result?.stakeKind ?? "forfeit")
+        } catch {
+            // A friend may have been faster: show theirs.
+            try? await load()
+            throw error
+        }
+        try? await load()
+    }
+
     func photo(_ ref: PhotoRef) async -> UIImage? {
         let key = "\(ref.bucket.rawValue)/\(ref.path)" as NSString
         if let image = photos.object(forKey: key) { return image }
-        guard let data = try? await backend?.photo(ref), let image = UIImage(data: data) else { return nil }
-        photos.setObject(image, forKey: key)
+        guard let data = try? await backend?.photo(ref) else { return nil }
+        let side: CGFloat = ref.bucket == .avatars ? 400 : 1200
+        guard let image = await Task.detached(operation: { UIImage.downsampled(data, maxPixels: side) }).value else { return nil }
+        photos.setObject(image, forKey: key, cost: Int(image.size.width * image.size.height * 4))
         return image
     }
 
     /// Keeps the profile photo the same here and on the server. A new one that couldn't be
     /// sent is sent the next time the app opens.
     func syncProfilePhoto() async {
-        guard let backend, let me = backend.currentUserID else { return }
+        // Two uploads at once would delete each other's photo.
+        guard !syncingPhoto, let backend, let me = backend.currentUserID else { return }
+        syncingPhoto = true
+        let version = ProfilePhoto.version
+        defer {
+            syncingPhoto = false
+            if version != ProfilePhoto.version, ProfilePhoto.needsUpload { Task { await syncProfilePhoto() } }
+        }
         if let local = ProfilePhoto.current {
             guard avatarPath == nil || ProfilePhoto.needsUpload, let data = local.jpeg(maxPixels: 640) else { return }
-            let version = ProfilePhoto.version
             guard let path = try? await backend.setAvatar(data), backend.currentUserID == me else { return }
             avatarPath = path
             // Unless another one was chosen meanwhile.
@@ -140,6 +214,9 @@ final class Account: ObservableObject {
     }
 
     func signOut() async {
+        // This iPhone must stop getting this person's notifications.
+        if let pushToken { try? await backend?.removePushToken(pushToken) }
+        pushToken = nil
         try? await backend?.signOut()
         clear()
     }
@@ -151,17 +228,26 @@ final class Account: ObservableObject {
 
     private func load() async throws {
         guard let backend, let me = backend.currentUserID else { return }
+        loadsStarted += 1
+        let number = loadsStarted
         async let loadedProfile = backend.profile()
-        async let loaded = backend.challenges()
-        let (profile, challenges) = try await (loadedProfile, loaded)
+        async let loadedChallenges = backend.challenges()
+        let (profile, challenges) = try await (loadedProfile, loadedChallenges)
+        // Signed out meanwhile, or a later load already arrived.
+        guard backend.currentUserID == me, number > newestLoad else { return }
+        newestLoad = number
         avatarPath = profile.avatarPath
         keepName(profile.displayName)
-        shown = challenges.compactMap { DemoChallenge(server: $0, me: me) }
+        let today = Calendar.current.startOfDay(for: .now)
+        if loaded?.challenges != challenges || loaded?.day != today {
+            loaded = (challenges, today)
+            shown = challenges.compactMap { DemoChallenge(server: $0, me: me) }
+        }
         Task { await syncProfilePhoto() }
     }
 
     private func keepName(_ newName: String) {
-        name = newName
+        if name != newName { name = newName }
         UserDefaults.standard.set(newName, forKey: LocalAccount.nameKey)
     }
 
@@ -172,6 +258,7 @@ final class Account: ObservableObject {
         shown = []
         created = nil
         avatarPath = nil
+        loaded = nil
         photos.removeAllObjects()
         isInside = false
         phase = .signedOut
@@ -179,9 +266,12 @@ final class Account: ObservableObject {
 }
 
 extension DemoChallenge {
-    /// Nil for rounds the screens don't show yet: finished, cancelled, or that never started.
+    /// Days a finished round stays on screen.
+    private static let daysShownAfterEnd = 30
+
+    /// Nil for rounds the screens don't show: cancelled, never started, or finished long ago.
     init?(server: ServerChallenge, me: UUID, now: Date = .now) {
-        guard server.status == .upcoming || server.status == .active,
+        guard [.upcoming, .active, .finished].contains(server.status),
               let timezone = TimeZone(identifier: server.timezone) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timezone
@@ -190,8 +280,9 @@ extension DemoChallenge {
               let start = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
               let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: start).day
         else { return nil }
+        if server.status == .finished, -days > server.durationWeeks * 7 + Self.daysShownAfterEnd { return nil }
 
-        let currentWeek = server.status == .active ? min(max(-days, 0) / 7 + 1, server.durationWeeks) : 0
+        let currentWeek = server.status != .upcoming ? min(max(-days, 0) / 7 + 1, server.durationWeeks) : 0
         let today = calendar.dateComponents([.year, .month, .day], from: now)
         let todayText = String(format: "%04d-%02d-%02d", today.year ?? 0, today.month ?? 0, today.day ?? 0)
 
@@ -225,12 +316,20 @@ extension DemoChallenge {
                 let label = "\(nth)/\(server.weeklyTarget)"
                 dated.append((checkIn.checkedInAt, DemoChatItem(
                     id: checkIn.id.uuidString, time: time,
-                    kind: .checkIn(person: person.name, visit: label, caption: checkIn.caption ?? "", reactions: []),
+                    kind: .checkIn(person: person.name, visit: label, caption: checkIn.caption ?? "",
+                                   reactions: Self.reactions(to: checkIn.id, in: server, me: me)),
                     photo: photo, avatarPath: person.avatarPath)))
                 posts.append((checkIn.checkedInAt, DemoPost(
                     id: checkIn.id.uuidString, person: person.name, visit: label, time: time, reactions: "",
-                    caption: checkIn.caption ?? "", photo: photo)))
+                    caption: checkIn.caption ?? "", photo: photo, avatarPath: person.avatarPath, date: checkIn.checkedInAt)))
             }
+        }
+        for message in server.messages {
+            let author = zip(members, people).first { $0.0.userID == message.userID }?.1
+            dated.append((message.createdAt, DemoChatItem(
+                id: message.id.uuidString, time: Self.time(message.createdAt),
+                kind: .message(person: author?.name ?? "Former member", text: message.body),
+                avatarPath: author?.avatarPath, isMine: message.userID == me)))
         }
         dated.sort { $0.date < $1.date }
         posts.sort { $0.date > $1.date }
@@ -241,7 +340,7 @@ extension DemoChallenge {
             durationWeeks: server.durationWeeks, weeklyTarget: server.weeklyTarget, stake: server.stake,
             members: people, posts: posts.prefix(1).map(\.post),
             // Enough to catch up without loading every photo of a long round.
-            chat: dated.suffix(30).map(\.item),
+            chat: dated.suffix(60).map(\.item),
             startsIn: server.status == .upcoming ? max(days, 1) : 0,
             openSeats: min(3, max(0, 8 - people.count)),
             code: server.code,
@@ -252,7 +351,25 @@ extension DemoChallenge {
                           let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
                           let offset = calendar.dateComponents([.day], from: start, to: day).day else { return nil }
                     return offset % 7
-                } ?? []))
+                } ?? []),
+            createdByMe: server.creatorID == me,
+            result: server.results.map { results in
+                DemoResult(
+                    rows: results.compactMap { row in
+                        zip(members, people).first { $0.0.id == row.memberID }
+                            .map { .init(member: $0.1, visits: row.visits, won: row.won, pays: row.pays) }
+                    },
+                    goal: server.weeklyTarget * server.durationWeeks, stakeKind: server.stakeKind)
+            },
+            rematchCode: server.rematchCode)
+    }
+
+    private static func reactions(to checkIn: UUID, in server: ServerChallenge, me: UUID) -> [DemoReaction] {
+        let all = server.reactions.filter { $0.checkInID == checkIn }
+        return DemoReaction.choices.compactMap { emoji in
+            let same = all.filter { $0.emoji == emoji }
+            return same.isEmpty ? nil : .init(emoji: emoji, count: same.count, mine: same.contains { $0.userID == me })
+        }
     }
 
     private static func time(_ date: Date) -> String {

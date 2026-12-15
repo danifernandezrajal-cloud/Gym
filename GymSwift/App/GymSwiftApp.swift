@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct GymSwiftApp: App {
+    @UIApplicationDelegateAdaptor private var push: PushDelegate
     @AppStorage("gym_swift_demo_name") private var demoName = ""
     @AppStorage(Appearance.key) private var appearance = Appearance.system
     @StateObject private var account = Account.forLaunch()
@@ -61,6 +62,7 @@ struct GymSwiftApp: App {
             case .signedOut, .signedIn:
                 if account.isInside {
                     MainTabs(name: account.name) { Task { await account.signOut() } }
+                        .task { await account.startNotifications() }
                 } else {
                     OnboardingFlow(demoName: $demoName)
                 }
@@ -89,7 +91,7 @@ private struct MainTabs: View {
             if #available(iOS 26.1, *) {
                 TabView(selection: $selection) {
                     Tab("Today", systemImage: "sun.max.fill", value: MainTab.today) {
-                        HomeView(name: name, checkIn: openCheckIn, openChat: openChat)
+                        HomeView(name: name, checkIn: openCheckIn, openChat: openChat, openRound: openRound)
                     }
                     Tab("Round", systemImage: "flag.checkered", value: MainTab.round) {
                         RoundView(checkIn: openCheckIn, mode: $roundMode)
@@ -98,13 +100,14 @@ private struct MainTabs: View {
                         ProfileView(name: name, reset: reset)
                     }
                 }
-                // Only where it makes sense: not in You, and not before day one.
-                .tabViewBottomAccessory(isEnabled: selection != .you && !DemoChallenge.all.isEmpty) {
+                // Only when a visit would count, and not in You or over the chat.
+                .tabViewBottomAccessory(isEnabled: DemoChallenge.canCheckIn && selection != .you
+                                        && !(selection == .round && roundMode == .chat)) {
                     CheckInButton(action: openCheckIn)
                 }
             } else {
                 TabView(selection: $selection) {
-                    HomeView(name: name, checkIn: openCheckIn, openChat: openChat)
+                    HomeView(name: name, checkIn: openCheckIn, openChat: openChat, openRound: openRound)
                         .tabItem { Label("Today", systemImage: "sun.max.fill") }
                         .tag(MainTab.today)
                     RoundView(checkIn: openCheckIn, mode: $roundMode)
@@ -125,6 +128,11 @@ private struct MainTabs: View {
 
     private func openCheckIn() {
         showingCheckIn = true
+    }
+
+    private func openRound() {
+        roundMode = .race
+        selection = .round
     }
 
     private func openChat() {

@@ -3,7 +3,7 @@ import Foundation
 
 /// A server in memory, so UI tests can walk the real sign-in, create and join flows.
 /// The invite code FR2END22 exists. With -fake-running the person is signed in, in a challenge
-/// that started this Monday.
+/// that started this Monday; with -fake-finished, in one that just ended.
 final class FakeBackend: Backend {
     private let me = UUID()
     private var signedIn = false
@@ -13,10 +13,18 @@ final class FakeBackend: Backend {
     private var avatarPath: String?
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
-        guard arguments.contains("-fake-running") else { return }
+        let finished = arguments.contains("-fake-finished")
+        guard finished || arguments.contains("-fake-running") else { return }
         signedIn = true
         name = "Dani"
         add(name: "Real Crew", target: 4, weeks: 8, stake: "Loser buys dinner", code: "FR2END22", others: ["Lucas"], running: true)
+        if finished {
+            mine[0] = ServerChallenge(id: mine[0].id, name: "Real Crew", weeklyTarget: 4, durationWeeks: 4, stake: "Loser buys dinner",
+                timezone: TimeZone.current.identifier, startsOn: Self.day(.now.addingTimeInterval(-29 * 86_400)),
+                code: "FR2END22", status: .finished, members: mine[0].members,
+                results: [.init(memberID: mine[0].members[1].id, visits: 15, won: true, pays: false),
+                          .init(memberID: mine[0].members[0].id, visits: 9, won: false, pays: true)])
+        }
     }
 
     var currentUserID: UUID? { signedIn ? me : nil }
@@ -28,7 +36,7 @@ final class FakeBackend: Backend {
 
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws {
         add(name: draft.name, target: draft.weeklyTarget, weeks: draft.durationWeeks, stake: draft.stake,
-            code: "NEWC2DE3", others: [])
+            code: "NEWC2DE3", others: [], createdByMe: true)
     }
 
     func previewInvite(code: String) async throws -> InvitePreview? {
@@ -65,13 +73,40 @@ final class FakeBackend: Backend {
         return data
     }
 
+    func sendMessage(id: UUID, _ text: String, to challenge: UUID) async throws {
+        guard let c = mine.firstIndex(where: { $0.id == challenge }) else { return }
+        mine[c].messages.append(.init(id: id, userID: me, body: text, createdAt: .now))
+    }
+
+    func react(_ emoji: String, to checkIn: UUID, in challenge: UUID, on: Bool) async throws {
+        guard let c = mine.firstIndex(where: { $0.id == challenge }) else { return }
+        mine[c].reactions.removeAll { $0.checkInID == checkIn && $0.userID == me && $0.emoji == emoji }
+        if on { mine[c].reactions.append(.init(checkInID: checkIn, userID: me, emoji: emoji)) }
+    }
+
+    var sendsNotifications: Bool { false }
+    func registerPushToken(_ token: String, sandbox: Bool) async throws {}
+    func removePushToken(_ token: String) async throws {}
+    func saveNotificationSettings(_ settings: NotificationPrefs.Saved) async throws {}
+    func nudge(_ person: UUID, in challenge: UUID) async throws {}
+
+    func leaveChallenge(_ id: UUID) async throws { mine.removeAll { $0.id == id } }
+    func cancelChallenge(_ id: UUID) async throws { mine.removeAll { $0.id == id } }
+
+    func createRematch(of id: UUID, stake: String, stakeKind: String) async throws {
+        guard let c = mine.firstIndex(where: { $0.id == id }) else { return }
+        mine[c].rematchCode = "REMATCH2"
+        add(name: mine[c].name, target: 4, weeks: 4, stake: stake, code: "REMATCH2", others: [], createdByMe: true)
+    }
+
     func deleteAccount() async throws {
         signedIn = false
         name = ""
         mine = []
     }
 
-    private func add(name: String, target: Int, weeks: Int, stake: String, code: String, others: [String], running: Bool = false) {
+    private func add(name: String, target: Int, weeks: Int, stake: String, code: String, others: [String],
+                     running: Bool = false, createdByMe: Bool = false) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let days = GymRules.daysUntilNextMonday(from: .now, calendar: calendar) - (running ? 7 : 0)
@@ -80,8 +115,9 @@ final class FakeBackend: Backend {
             id: UUID(), name: name, weeklyTarget: target, durationWeeks: weeks, stake: stake,
             timezone: TimeZone.current.identifier,
             startsOn: Self.day(monday), code: code, status: running ? .active : .upcoming,
-            members: others.map { .init(userID: UUID(), acceptedRulesAt: .now.addingTimeInterval(-60), profile: .init(displayName: $0), visits: []) }
-                + [.init(userID: me, acceptedRulesAt: .now, profile: .init(displayName: self.name), visits: [])]))
+            creatorID: createdByMe ? me : nil,
+            members: others.map { .init(id: UUID(), userID: UUID(), acceptedRulesAt: .now.addingTimeInterval(-60), profile: .init(displayName: $0), visits: []) }
+                + [.init(id: UUID(), userID: me, acceptedRulesAt: .now, profile: .init(displayName: self.name), visits: [])]))
     }
 
     private static func day(_ date: Date) -> String {

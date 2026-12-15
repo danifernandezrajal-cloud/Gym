@@ -42,7 +42,9 @@ struct RoundView: View {
                 ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        HStack(alignment: .bottom) {
+                        HStack(alignment: .bottom, spacing: 14) {
+                            ChallengePhotoPicker(challenge: challenge, size: 56)
+                                .id(challenge.id)
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(eyebrow)
                                     .font(.footnote.weight(.semibold))
@@ -51,6 +53,8 @@ struct RoundView: View {
                                     .font(BrandType.display(36))
                                     .tracking(-1)
                                     .foregroundStyle(GymPalette.ink)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
                             }
                             Spacer()
                             if challenge.canInvite {

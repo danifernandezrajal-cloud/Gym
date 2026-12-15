@@ -18,6 +18,7 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 - Joining is accepting the rules. Nobody joins, leaves or cancels after the start.
 - Seeing an invite requires being signed in; 20 code lookups per person every 15 minutes.
 - Only members can read a challenge, its crew, and their names and photos.
+- A challenge can have a crew photo. Only its creator sets, changes or removes it, until it is cancelled; only its crew sees it.
 
 ## Rules in phase 2
 
@@ -58,11 +59,13 @@ Triggers and `private.queue_reminders()` fill `private.outbox`. Every minute `pg
 | `rpc/delete_account` | Nothing; deletes the signed-in person |
 | `profiles` | Read; update your own `display_name` and `avatar_path` |
 | `avatars` bucket | Your photo goes in `<your user id>/` (2 MB; JPEG, PNG or HEIC) |
+| `challenge-photos` bucket | The crew photo goes in `<challenge id>/` (2 MB, JPEG); only its creator adds or deletes |
+| `rpc/set_challenge_photo` | Nothing; points the challenge at an uploaded photo, or at none with null |
 
 Errors to handle: `not_signed_in`, `invalid_timezone`, `too_many_attempts`, `challenge_cancelled`,
 `challenge_already_started`, `challenge_full`, `challenge_not_found`, `creator_must_cancel`,
 `photo_missing`, `no_active_challenge`, `already_checked_in_today`,
-`challenge_not_finished`, `rematch_exists`, `already_nudged_today`.
+`challenge_not_finished`, `rematch_exists`, `already_nudged_today`, `not_the_creator`.
 
 ## Tests
 

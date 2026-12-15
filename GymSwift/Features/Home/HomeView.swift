@@ -52,6 +52,8 @@ struct HomeView: View {
     /// Nothing has started yet: a countdown, and getting the crew in before day one.
     @ViewBuilder
     private func freshStart(_ challenge: DemoChallenge) -> some View {
+        ChallengePhotoPicker(challenge: challenge, size: 72)
+            .frame(maxWidth: .infinity)
         VStack(spacing: 4) {
             Text(challenge.name)
                 .font(BrandType.title(20))
@@ -160,6 +162,7 @@ struct HomeView: View {
                     let done = challenge.me?.weekCount ?? 0
                     let met = done >= challenge.weeklyTarget
                     HStack(spacing: 12) {
+                        ChallengePhoto(challenge: challenge, size: 40)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(challenge.name)
                                 .font(BrandType.title(17))
@@ -181,6 +184,7 @@ struct HomeView: View {
                 }
                 ForEach(DemoChallenge.upcoming) { challenge in
                     HStack(spacing: 12) {
+                        ChallengePhoto(challenge: challenge, size: 40)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(challenge.name)
                                 .font(BrandType.title(17))

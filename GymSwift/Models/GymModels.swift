@@ -124,6 +124,8 @@ struct DemoChallenge: Identifiable {
     /// Set once the round is over.
     var result: DemoResult?
     var rematchCode: String?
+    /// The crew's photo, which only the creator sets. Nil in the example data.
+    var photoPath: String?
 
     /// Nobody joins a real challenge once it starts.
     var canInvite: Bool { code == nil || isUpcoming }

@@ -177,11 +177,23 @@ final class Account: ObservableObject {
         try? await load()
     }
 
+    /// Sets the crew's photo, or removes it with nil. Only the challenge's creator can.
+    func setPhoto(_ image: UIImage?, for challenge: DemoChallenge) async throws {
+        guard let backend, let id = UUID(uuidString: challenge.id) else { return }
+        var data: Data?
+        if let image {
+            guard let jpeg = image.jpeg(maxPixels: 800) else { throw CocoaError(.fileWriteUnknown) }
+            data = jpeg
+        }
+        try await backend.setChallengePhoto(data, for: id)
+        await refresh()
+    }
+
     func photo(_ ref: PhotoRef) async -> UIImage? {
         let key = "\(ref.bucket.rawValue)/\(ref.path)" as NSString
         if let image = photos.object(forKey: key) { return image }
         guard let data = try? await backend?.photo(ref) else { return nil }
-        let side: CGFloat = ref.bucket == .avatars ? 400 : 1200
+        let side: CGFloat = ref.bucket == .checkIns ? 1200 : 400
         guard let image = await Task.detached(operation: { UIImage.downsampled(data, maxPixels: side) }).value else { return nil }
         photos.setObject(image, forKey: key, cost: Int(image.size.width * image.size.height * 4))
         return image
@@ -361,7 +373,8 @@ extension DemoChallenge {
                     },
                     goal: server.weeklyTarget * server.durationWeeks, stakeKind: server.stakeKind)
             },
-            rematchCode: server.rematchCode)
+            rematchCode: server.rematchCode,
+            photoPath: server.photoPath)
     }
 
     private static func reactions(to checkIn: UUID, in server: ServerChallenge, me: UUID) -> [DemoReaction] {

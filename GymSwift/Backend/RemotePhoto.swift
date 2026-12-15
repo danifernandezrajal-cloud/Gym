@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A photo in private storage.
 struct PhotoRef: Hashable {
-    enum Bucket: String { case avatars, checkIns = "check-ins" }
+    enum Bucket: String { case avatars, checkIns = "check-ins", challengePhotos = "challenge-photos" }
     let bucket: Bucket
     let path: String
 }

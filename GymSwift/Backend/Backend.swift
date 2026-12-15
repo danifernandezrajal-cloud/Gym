@@ -20,6 +20,8 @@ protocol Backend {
     /// Replaces the profile photo and returns where it is.
     func setAvatar(_ photo: Data) async throws -> String
     func photo(_ ref: PhotoRef) async throws -> Data
+    /// Only for the challenge's creator. Nil removes it.
+    func setChallengePhoto(_ photo: Data?, for challenge: UUID) async throws
     /// Safe to repeat with the same id: it posts once.
     func sendMessage(id: UUID, _ text: String, to challenge: UUID) async throws
     func react(_ emoji: String, to checkIn: UUID, in challenge: UUID, on: Bool) async throws
@@ -117,17 +119,20 @@ struct ServerChallenge: Decodable, Equatable {
     var results: [Result]?
     /// Nil when nobody started a rematch, or it can't be joined any more.
     var rematchCode: String?
+    /// The crew's photo, set by the creator.
+    var photoPath: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, stake, timezone, code
         case creatorID = "creator_id", stakeKind = "stake_kind", messages = "challenge_messages"
         case reactions = "check_in_reactions", results = "challenge_results", rematchCode = "rematch_code"
+        case photoPath = "photo_path"
         case weeklyTarget = "weekly_target", durationWeeks = "duration_weeks", startsOn = "starts_on"
         case status = "challenge_status", members = "challenge_members"
     }
 
     static let columns = """
-        id,creator_id,name,weekly_target,duration_weeks,stake,stake_kind,timezone,starts_on,code,\
+        id,creator_id,name,weekly_target,duration_weeks,stake,stake_kind,timezone,starts_on,code,photo_path,\
         challenge_status,challenge_results,rematch_code,\
         challenge_messages(id,user_id,body,created_at),check_in_reactions(check_in_id,user_id,emoji),\
         challenge_members(id,user_id,accepted_rules_at,profiles(display_name,avatar_path),\
@@ -175,6 +180,7 @@ enum BackendMessage {
         case "rematch_exists": "The rematch has already been set up."
         case "creator_must_cancel": "You created this challenge, so cancel it instead."
         case "challenge_full": "This challenge is full: 8 people are already in."
+        case "not_the_creator": "Only whoever created this challenge can change its photo."
         default: "Something went wrong. Check your connection and try again."
         }
     }
@@ -278,14 +284,33 @@ struct SupabaseBackend: Backend {
         try await client.storage.from(ref.bucket.rawValue).download(path: ref.path)
     }
 
+    func setChallengePhoto(_ photo: Data?, for challenge: UUID) async throws {
+        struct Params: Encodable {
+            let p_challenge_id: String
+            let p_path: String?
+        }
+        let folder = challenge.uuidString.lowercased()
+        var kept: String?
+        if let photo {
+            // A new name each time, so nobody keeps seeing the old photo.
+            let name = "\(UUID().uuidString.lowercased()).jpg"
+            try await upload(photo, to: .init(bucket: .challengePhotos, path: "\(folder)/\(name)"))
+            kept = name
+        }
+        try await client.rpc("set_challenge_photo",
+                             params: Params(p_challenge_id: challenge.uuidString, p_path: kept.map { "\(folder)/\($0)" }))
+            .execute()
+        try? await removePhotos(in: .challengePhotos, folder: folder, except: kept)
+    }
+
     private func upload(_ data: Data, to ref: PhotoRef) async throws {
         try await client.storage.from(ref.bucket.rawValue)
             .upload(ref.path, data: data, options: FileOptions(contentType: "image/jpeg"))
     }
 
-    private func removePhotos(in bucket: PhotoRef.Bucket, except kept: String? = nil) async throws {
+    private func removePhotos(in bucket: PhotoRef.Bucket, folder other: String? = nil, except kept: String? = nil) async throws {
         let files = client.storage.from(bucket.rawValue)
-        let folder = try folder()
+        let folder = try other ?? self.folder()
         while true {
             let names = try await files.list(path: folder, options: SearchOptions(limit: 100))
                 .map(\.name).filter { $0 != kept }

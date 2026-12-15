@@ -447,14 +447,16 @@ struct ProfilePhotoPicker: View {
     }
 }
 
-/// The system camera, starting on the front lens. Returns nil when the person cancels.
-private struct SelfieCamera: UIViewControllerRepresentable {
+/// The system camera, starting on the front lens unless told otherwise. Returns nil when the
+/// person cancels.
+struct SelfieCamera: UIViewControllerRepresentable {
+    var front = true
     let done: (UIImage?) -> Void
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
-        if UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
+        if front, UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
         picker.delegate = context.coordinator
         return picker
     }
@@ -562,5 +564,126 @@ private struct SeededGenerator: RandomNumberGenerator {
         var z = state
         z = (z ^ (z >> 33)) &* 0xff51afd7ed558ccd
         return z ^ (z >> 33)
+    }
+}
+
+/// A challenge's crew photo, or its first letter on the challenge's colour until the creator
+/// sets one.
+struct ChallengePhoto: View {
+    let challenge: DemoChallenge
+    var size: CGFloat = 44
+
+    var body: some View {
+        Group {
+            if let path = challenge.photoPath {
+                RemotePhoto(ref: .init(bucket: .challengePhotos, path: path)) { initial }
+            } else {
+                initial
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(challenge.name) photo")
+    }
+
+    private var initial: some View {
+        Text(String(challenge.name.prefix(1)).uppercased())
+            .font(.system(size: size * 0.42, weight: .heavy))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(GymPalette.tint(for: challenge.id))
+    }
+}
+
+/// The crew photo, which its creator can tap to take, choose or remove. Everyone else just sees it.
+struct ChallengePhotoPicker: View {
+    let challenge: DemoChallenge
+    var size: CGFloat = 56
+    @EnvironmentObject private var account: Account
+    @State private var selection: PhotosPickerItem?
+    @State private var showingLibrary = false
+    @State private var showingCamera = false
+    @State private var cameraDenied = false
+    @State private var saving = false
+    @State private var problem: String?
+    private static let hasCamera = AVCaptureDevice.default(for: .video) != nil
+        && UIImagePickerController.isSourceTypeAvailable(.camera)
+
+    private var canEdit: Bool { account.isLive && challenge.createdByMe }
+
+    var body: some View {
+        if canEdit {
+            Menu {
+                if Self.hasCamera {
+                    Button("Take photo", systemImage: "camera") { openCamera() }
+                }
+                Button("Choose from library", systemImage: "photo.on.rectangle") { showingLibrary = true }
+                if challenge.photoPath != nil {
+                    Button("Remove photo", systemImage: "trash", role: .destructive) { save(nil) }
+                }
+            } label: {
+                ChallengePhoto(challenge: challenge, size: size)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: saving ? "ellipsis" : "camera.fill")
+                            .font(.system(size: size * 0.18, weight: .semibold))
+                            .foregroundStyle(GymPalette.background)
+                            .frame(width: size * 0.36, height: size * 0.36)
+                            .background(GymPalette.ink, in: Circle())
+                            .overlay(Circle().strokeBorder(GymPalette.background, lineWidth: 2.5))
+                            .offset(x: 4, y: 4)
+                    }
+            }
+            .buttonStyle(.plain)
+            .disabled(saving)
+            .accessibilityLabel("Change \(challenge.name) photo")
+            .photosPicker(isPresented: $showingLibrary, selection: $selection, matching: .images)
+            .fullScreenCover(isPresented: $showingCamera) {
+                SelfieCamera(front: false) { image in
+                    showingCamera = false
+                    if let image { save(image) }
+                }
+                .ignoresSafeArea()
+            }
+            .alert("allin can't use your camera", isPresented: $cameraDenied) {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Turn on Camera for allin in Settings, or choose a photo from your library.")
+            }
+            .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(problem ?? "")
+            }
+            .task(id: selection) {
+                guard let selection else { return }
+                self.selection = nil
+                guard let data = try? await selection.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else {
+                    problem = "Couldn't open this photo. Try another one."
+                    return
+                }
+                save(image)
+            }
+        } else {
+            ChallengePhoto(challenge: challenge, size: size)
+        }
+    }
+
+    private func save(_ image: UIImage?) {
+        saving = true
+        Task {
+            do { try await account.setPhoto(image, for: challenge) } catch { problem = BackendMessage.text(for: error) }
+            saving = false
+        }
+    }
+
+    private func openCamera() {
+        Task {
+            if await AVCaptureDevice.requestAccess(for: .video) { showingCamera = true } else { cameraDenied = true }
+        }
     }
 }

@@ -30,6 +30,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Entrar con Google | Sin empezar; el botón solo sale con datos de ejemplo |
 | Check-in con foto (fase 2) y foto de perfil compartida | Hecho; base de datos y app probadas por separado. Falta probarlo en un iPhone real |
 | Chat, reacciones, resultados, revancha, salir o cancelar | Hecho; base de datos y app probadas por separado. Falta probarlo en iPhones reales |
+| Foto de grupo de cada reto | Hecho; solo la pone quien crea el reto y solo la ve el grupo. Base de datos probada; la app, sin compilar |
 | Avisos y toques ("nudges") | Hecho, pero no se envía nada hasta poner la clave de Apple en Supabase |
 
 ## Siguiente paso
@@ -43,8 +44,8 @@ Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Luego, probarl
 
 Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empezar.
 
-Colores nuevos (verde, dorado, color por amigo, confeti): hechos sin poder compilar; falta compilarlos en el Mac,
-pasar los tests y revisar cómo se ven. Propuesto después: foto de grupo para cada reto.
+Colores nuevos (verde, dorado, color por amigo, confeti) y foto de grupo: hechos sin poder compilar, en la rama
+`claude/vibrant-cori-b0lxdb`. Falta compilarlos en el Mac, pasar los tests y revisar cómo se ven.
 
 ## Decisiones tomadas
 
@@ -69,6 +70,8 @@ pasar los tests y revisar cómo se ven. Propuesto después: foto de grupo para c
 - El botón de check-in solo sale cuando la visita contaría: ni antes del día uno, ni si ya has ido hoy, ni en el chat.
 - En You no sale nunca. You no enseña estadísticas a cero.
 - Apariencia System / Light / Dark en You; se guarda solo en el iPhone.
+- La foto de grupo solo la pone, cambia o quita quien creó el reto. Sale en la cabecera de Round, en la cuenta
+  atrás y en la lista de retos. Sin foto, se ve la inicial del reto en su color. La revancha empieza sin foto.
 
 ## Problemas conocidos
 

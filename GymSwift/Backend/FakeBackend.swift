@@ -68,6 +68,18 @@ final class FakeBackend: Backend {
         return path
     }
 
+    func setChallengePhoto(_ photo: Data?, for challenge: UUID) async throws {
+        guard let c = mine.firstIndex(where: { $0.id == challenge }) else { return }
+        guard mine[c].creatorID == me else { throw URLError(.noPermissionsToReadFile) }
+        if let photo {
+            let path = "\(challenge.uuidString)/\(UUID().uuidString).jpg".lowercased()
+            photos[.init(bucket: .challengePhotos, path: path)] = photo
+            mine[c].photoPath = path
+        } else {
+            mine[c].photoPath = nil
+        }
+    }
+
     func photo(_ ref: PhotoRef) async throws -> Data {
         guard let data = photos[ref] else { throw URLError(.fileDoesNotExist) }
         return data

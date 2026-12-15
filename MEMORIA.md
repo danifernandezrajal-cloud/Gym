@@ -43,6 +43,9 @@ Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Luego, probarl
 
 Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empezar.
 
+Colores nuevos (verde, dorado, color por amigo, confeti): hechos sin poder compilar; falta compilarlos en el Mac,
+pasar los tests y revisar cómo se ven. Propuesto después: foto de grupo para cada reto.
+
 ## Decisiones tomadas
 
 - Las reglas de un reto no cambian después de crearlo: se cancela y se crea otro.
@@ -61,6 +64,8 @@ Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empeza
 
 - Poco texto en pantalla: cada dato una sola vez y sin párrafos explicativos. El onboarding gusta como está.
 - Formato tranquilo: tarjetas sin borde, sin líneas discontinuas, el rojo solo para hoy, el último puesto y avisos.
+- Colores con significado: verde para una visita o semana hecha, dorado para quien gana, y cada amigo tiene su
+  color (su avatar y su línea en la carrera). Confeti al completar la semana y al ver quién ganó, una sola vez.
 - El botón de check-in solo sale cuando la visita contaría: ni antes del día uno, ni si ya has ido hoy, ni en el chat.
 - En You no sale nunca. You no enseña estadísticas a cero.
 - Apariencia System / Light / Dark en You; se guarda solo en el iPhone.

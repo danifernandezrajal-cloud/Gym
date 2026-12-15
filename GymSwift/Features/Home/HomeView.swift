@@ -138,7 +138,12 @@ struct HomeView: View {
     private func dayDot(_ mark: DemoDay.Mark) -> some View {
         switch mark {
         case .visited:
-            Circle().fill(GymPalette.ink).frame(width: 34, height: 34)
+            Circle().fill(GymPalette.good).frame(width: 34, height: 34)
+                .overlay {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundStyle(.white)
+                }
         case .today:
             Circle().strokeBorder(GymPalette.accent, lineWidth: 2.5).frame(width: 34, height: 34)
         case .rest, .upcoming:
@@ -209,7 +214,7 @@ struct HomeView: View {
                                 .opacity(friend.wentToday ? 1 : 0.4)
                                 .padding(3)
                                 .overlay {
-                                    if friend.wentToday { Circle().strokeBorder(GymPalette.accent, lineWidth: 2) }
+                                    if friend.wentToday { Circle().strokeBorder(GymPalette.good, lineWidth: 2) }
                                 }
                             Text(friend.name)
                                 .font(.caption.weight(friend.wentToday ? .semibold : .medium))
@@ -364,7 +369,7 @@ struct CheckInSheet: View {
             Spacer()
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(GymPalette.accent)
+                .foregroundStyle(GymPalette.good)
             Text("You're done for today.")
                 .font(BrandType.display(32))
                 .tracking(-0.8)
@@ -671,7 +676,7 @@ private struct CheckInResult: View {
 
                 ZStack {
                     Circle()
-                        .fill(GymPalette.accent)
+                        .fill(GymPalette.good)
                         .frame(width: 96, height: 96)
                     Image(systemName: "checkmark")
                         .font(.system(size: 40, weight: .heavy))
@@ -700,7 +705,7 @@ private struct CheckInResult: View {
                                         .foregroundStyle(GymPalette.ink)
                                     Text(item.completesWeek ? "Week done" : item.wasAlreadyDone ? "Already done · keeps your streak safe" : "\(item.target - item.after) to go")
                                         .font(.caption.weight(item.completesWeek ? .semibold : .regular))
-                                        .foregroundStyle(item.completesWeek ? GymPalette.accent : GymPalette.muted)
+                                        .foregroundStyle(item.completesWeek ? GymPalette.good : GymPalette.muted)
                                 }
                                 Spacer()
                                 HStack(spacing: 6) {
@@ -750,6 +755,9 @@ private struct CheckInResult: View {
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 20)
+        }
+        .overlay {
+            if appeared, outcome.contains(where: \.completesWeek) { Confetti() }
         }
         .sensoryFeedback(.success, trigger: appeared)
         .onAppear {

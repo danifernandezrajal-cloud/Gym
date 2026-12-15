@@ -4,7 +4,8 @@ import UIKit
 import PhotosUI
 
 /// allin palette. Every colour adapts to light (warm paper and ink) and dark (black and white)
-/// appearance; the poker-chip red accent and the avatar tints keep colour in both.
+/// appearance. Red is only for today, last place and warnings; green is for a visit or a week
+/// that's done; gold is for the winner. Each friend has their own colour.
 struct GymPalette {
     static let background = Color(light: 0xF4F1EA, dark: 0x0B0A09)
     static let surface = Color(light: 0xFFFFFF, dark: 0x171615)
@@ -14,19 +15,31 @@ struct GymPalette {
     static let line = Color(light: 0xE2DCD0, dark: 0x2B2927)
     static let soft = Color(light: 0xD3CCBF, dark: 0x45413D)
     static let accent = Color(light: 0xD2401F, dark: 0xFF5A36)
+    /// A visit or a week that's done.
+    static let good = Color(light: 0x14874C, dark: 0x3DD68C)
+    /// The winner: crown, first place.
+    static let gold = Color(light: 0x9E6A00, dark: 0xF2B53A)
 
-    /// Avatar tints, picked per person so the same friend keeps the same colour everywhere.
+    /// Friend colours, picked per person so the same friend keeps the same colour everywhere:
+    /// their avatar, their lane in the race. None of them is red, green or gold, and all of them
+    /// carry a white initial in light and dark.
     static let tints: [Color] = [
-        Color(light: 0xE7D7C1, dark: 0x5A4632),
-        Color(light: 0xD6DDE4, dark: 0x2F4A63),
-        Color(light: 0xE4D9E2, dark: 0x563A55),
-        Color(light: 0xDCE2D3, dark: 0x3D5234),
-        Color(light: 0xE9DFD0, dark: 0x5C4A2E)
+        Color(light: 0x3E6FE0, dark: 0x4C7CF0),
+        Color(light: 0x8A4DE8, dark: 0x9358F0),
+        Color(light: 0x0F8F8F, dark: 0x139A9A),
+        Color(light: 0xD9488F, dark: 0xE0559A),
+        Color(light: 0xB8661A, dark: 0xC4712A),
+        Color(light: 0x4F5BD5, dark: 0x5C68E0)
     ]
 
     static func tint(for id: String) -> Color {
         let sum = id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         return tints[sum % tints.count]
+    }
+
+    /// A person's colour: ink for you, their own colour for a friend.
+    static func color(for name: String, isMe: Bool) -> Color {
+        isMe ? ink : tint(for: name)
     }
 }
 
@@ -265,7 +278,7 @@ struct PersonAvatar: View {
     private var initial: some View {
         Text(String(name.prefix(1)).uppercased())
             .font(.system(size: size * 0.38, weight: .bold))
-            .foregroundStyle(isMe ? GymPalette.background : GymPalette.ink)
+            .foregroundStyle(isMe ? GymPalette.background : .white)
             .frame(width: size, height: size)
             .background(isMe ? GymPalette.ink : GymPalette.tint(for: name), in: Circle())
     }
@@ -483,5 +496,71 @@ struct PhotoStamp: View {
         .padding(.vertical, 8)
         .background(.black.opacity(0.55), in: Capsule())
         .accessibilityHidden(true)
+    }
+}
+
+/// A short burst of confetti in the friends' colours, for a week done or a round won.
+/// Draws nothing with Reduce Motion on. It never takes touches.
+struct Confetti: View {
+    var pieces = 60
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+
+    private struct Piece {
+        let x: Double, drift: Double, speed: Double, spin: Double, delay: Double, size: Double, color: Color
+    }
+
+    private var colors: [Color] { GymPalette.tints + [GymPalette.good, GymPalette.gold, GymPalette.accent] }
+
+    private var all: [Piece] {
+        var generator = SeededGenerator(seed: 7)
+        return (0..<pieces).map { index in
+            Piece(x: .random(in: 0...1, using: &generator),
+                  drift: .random(in: -60...60, using: &generator),
+                  speed: .random(in: 380...620, using: &generator),
+                  spin: .random(in: 180...720, using: &generator),
+                  delay: .random(in: 0...0.35, using: &generator),
+                  size: .random(in: 6...11, using: &generator),
+                  color: colors[index % colors.count])
+        }
+    }
+
+    var body: some View {
+        if !reduceMotion {
+            TimelineView(.animation) { timeline in
+                let elapsed = timeline.date.timeIntervalSince(start)
+                Canvas { context, size in
+                    for piece in all {
+                        let t = elapsed - piece.delay
+                        guard t > 0, t < 2.6 else { continue }
+                        let y = -20 + piece.speed * t + 120 * t * t
+                        guard y < size.height + 20 else { continue }
+                        let x = piece.x * size.width + piece.drift * t
+                        var copy = context
+                        copy.opacity = min(1, max(0, 2.6 - t))
+                        copy.translateBy(x: x, y: y)
+                        copy.rotate(by: .degrees(piece.spin * t))
+                        let rect = CGRect(x: -piece.size / 2, y: -piece.size / 4, width: piece.size, height: piece.size / 2)
+                        copy.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(piece.color))
+                    }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear { start = Date() }
+        }
+    }
+}
+
+/// The same confetti every time, so the burst doesn't change between redraws.
+private struct SeededGenerator: RandomNumberGenerator {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed }
+
+    mutating func next() -> UInt64 {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        var z = state
+        z = (z ^ (z >> 33)) &* 0xff51afd7ed558ccd
+        return z ^ (z >> 33)
     }
 }

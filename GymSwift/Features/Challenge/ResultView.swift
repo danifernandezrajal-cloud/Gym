@@ -9,6 +9,9 @@ struct ResultView: View {
     @State private var joining = false
     @State private var sending = false
     @State private var problem: String?
+    /// The last result that got confetti on this iPhone, so it bursts once, not every visit.
+    @AppStorage("gym_swift_celebrated_result") private var celebrated = ""
+    @State private var celebrating = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -18,7 +21,7 @@ struct ResultView: View {
                         PersonAvatar(name: winner.name, size: 110, isMe: winner.isMe, photoPath: winner.avatarPath)
                             .padding(5)
                             .background(GymPalette.background, in: Circle())
-                            .overlay(Circle().strokeBorder(GymPalette.accent, lineWidth: 3))
+                            .overlay(Circle().strokeBorder(GymPalette.gold, lineWidth: 3))
                     }
                 }
                 Text(result.headline)
@@ -45,7 +48,7 @@ struct ResultView: View {
                                 if row.won || row.pays {
                                     Text(row.won ? "Winner" : "Last place")
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(GymPalette.accent)
+                                        .foregroundStyle(row.won ? GymPalette.gold : GymPalette.accent)
                                 }
                             }
                             Spacer()
@@ -62,6 +65,14 @@ struct ResultView: View {
                 }
             }
             rematch
+        }
+        .overlay(alignment: .top) {
+            if celebrating { Confetti() }
+        }
+        .onAppear {
+            guard celebrated != challenge.id else { return }
+            celebrated = challenge.id
+            celebrating = true
         }
         .sheet(isPresented: $joining) {
             JoinChallengeView(account: account, code: challenge.rematchCode ?? "") { joining = false }

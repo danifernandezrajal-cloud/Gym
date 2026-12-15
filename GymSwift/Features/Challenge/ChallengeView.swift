@@ -569,7 +569,7 @@ private struct RaceLane: View {
                 let travelled = (width - tokenSize) * progress
                 ZStack(alignment: .leading) {
                     Capsule().fill(GymPalette.raised).frame(height: 4)
-                    Capsule().fill(inDanger ? GymPalette.accent : GymPalette.ink)
+                    Capsule().fill(inDanger ? GymPalette.accent : GymPalette.color(for: member.name, isMe: member.isMe))
                         .frame(width: travelled + tokenSize / 2, height: 4)
                         .opacity(progress > 0 ? 1 : 0)
                     token
@@ -764,7 +764,7 @@ struct ChallengeDetailView: View {
                                     ZStack(alignment: .leading) {
                                         Capsule().fill(GymPalette.raised)
                                         Capsule()
-                                            .fill(week.done >= week.target ? GymPalette.accent : GymPalette.ink)
+                                            .fill(week.done >= week.target ? GymPalette.good : GymPalette.ink)
                                             .frame(width: proxy.size.width * CGFloat(week.done) / CGFloat(max(week.target, 1)))
                                     }
                                 }
@@ -815,7 +815,7 @@ struct ChallengeDetailView: View {
                     .foregroundStyle(GymPalette.muted)
             }
             HStack(spacing: 18) {
-                outcome(name: round.winner, label: "Won", symbol: "crown.fill", tint: GymPalette.accent)
+                outcome(name: round.winner, label: "Won", symbol: "crown.fill", tint: GymPalette.gold)
                 outcome(name: round.payer, label: round.paid ? "Paid up ✓" : "Still owes", symbol: nil,
                         tint: round.paid ? GymPalette.muted : GymPalette.accent)
             }
@@ -897,6 +897,7 @@ struct VerdictView: View {
                 .padding(.horizontal, 22)
                 .padding(.vertical, 20)
             }
+            if revealed { Confetti() }
         }
         .sensoryFeedback(.success, trigger: revealed)
         .onAppear {
@@ -933,11 +934,11 @@ struct VerdictView: View {
             ZStack(alignment: .top) {
                 PersonAvatar(name: round.winner, size: 120)
                     .padding(6)
-                    .overlay(Circle().strokeBorder(GymPalette.accent, lineWidth: 3))
+                    .overlay(Circle().strokeBorder(GymPalette.gold, lineWidth: 3))
                     .padding(.top, 26)
                 Image(systemName: "crown.fill")
                     .font(.system(size: 34))
-                    .foregroundStyle(GymPalette.accent)
+                    .foregroundStyle(GymPalette.gold)
                     .rotationEffect(.degrees(revealed ? -8 : -30))
                     .offset(x: 34)
                     .opacity(revealed ? 1 : 0)
@@ -971,7 +972,7 @@ struct VerdictView: View {
                         HStack(spacing: 12) {
                             Text("\(index + 1)")
                                 .font(BrandType.display(17))
-                                .foregroundStyle(index == 0 ? GymPalette.accent : GymPalette.muted)
+                                .foregroundStyle(index == 0 ? GymPalette.gold : GymPalette.muted)
                                 .frame(width: 18)
                             if row.isMe {
                                 MyAvatar(name: row.name, size: 36)
@@ -984,7 +985,7 @@ struct VerdictView: View {
                                     .foregroundStyle(GymPalette.ink)
                                 Text(index == 0 ? "Winner" : pays ? "Pays up" : "\(row.visits)/\(round.targetVisits) visits")
                                     .font(.caption.weight(pays || index == 0 ? .semibold : .regular))
-                                    .foregroundStyle(pays || index == 0 ? GymPalette.accent : GymPalette.muted)
+                                    .foregroundStyle(pays ? GymPalette.accent : index == 0 ? GymPalette.gold : GymPalette.muted)
                             }
                             Spacer()
                             Text(verbatim: "\(percent)%")

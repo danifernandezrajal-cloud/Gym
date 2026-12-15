@@ -11,6 +11,8 @@ protocol Backend {
     func setDisplayName(_ name: String) async throws
     func challenges() async throws -> [ServerChallenge]
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws
+    /// For the creator, once a friend is in: it starts today.
+    func startChallengeNow(_ id: UUID) async throws
     /// Nil when the code doesn't exist.
     func previewInvite(code: String) async throws -> InvitePreview?
     /// False when the code doesn't exist.
@@ -160,7 +162,8 @@ struct InvitePreview: Decodable, Equatable {
         switch status {
         case .upcoming: isFull ? BackendMessage.text(for: "challenge_full") : nil
         case .cancelled: BackendMessage.text(for: "challenge_cancelled")
-        case .active, .finished, .notStarted: BackendMessage.text(for: "challenge_already_started")
+        case .notStarted: BackendMessage.text(for: "challenge_expired")
+        case .active, .finished: BackendMessage.text(for: "challenge_already_started")
         }
     }
 }
@@ -180,6 +183,9 @@ enum BackendMessage {
         case "rematch_exists": "The rematch has already been set up."
         case "creator_must_cancel": "You created this challenge, so cancel it instead."
         case "challenge_full": "This challenge is full: 8 people are already in."
+        case "needs_a_friend": "A friend has to join before it can start."
+        case "challenge_expired": "This challenge waited too long for a friend. Ask for a new one."
+        case "invalid_start_day": "Pick a start day from today up to 60 days ahead."
         case "not_the_creator": "Only whoever created this challenge can change its photo."
         default: "Something went wrong. Check your connection and try again."
         }
@@ -235,13 +241,18 @@ struct SupabaseBackend: Backend {
 
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws {
         struct Params: Encodable {
-            let p_name, p_stake, p_stake_kind, p_timezone: String
+            let p_name, p_stake, p_stake_kind, p_timezone, p_starts_on: String
             let p_weekly_target, p_duration_weeks: Int
         }
         try await client.rpc("create_challenge", params: Params(
             p_name: draft.name, p_stake: draft.stake, p_stake_kind: draft.stakeKind == .reward ? "reward" : "forfeit",
-            p_timezone: timezone, p_weekly_target: draft.weeklyTarget, p_duration_weeks: draft.durationWeeks
+            p_timezone: timezone, p_starts_on: draft.startDayText,
+            p_weekly_target: draft.weeklyTarget, p_duration_weeks: draft.durationWeeks
         )).execute()
+    }
+
+    func startChallengeNow(_ id: UUID) async throws {
+        try await client.rpc("start_challenge_now", params: ["p_challenge_id": id.uuidString]).execute()
     }
 
     func previewInvite(code: String) async throws -> InvitePreview? {

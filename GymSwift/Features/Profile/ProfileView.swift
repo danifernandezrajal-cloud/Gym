@@ -132,7 +132,7 @@ struct ProfileView: View {
                                 .foregroundStyle(GymPalette.muted)
                         }
                         Spacer(minLength: 8)
-                        Text(challenge.result != nil ? "Finished" : challenge.isUpcoming ? GymRules.startLabel(daysUntilStart: challenge.startsIn)
+                        Text(challenge.result != nil ? "Finished" : challenge.isUpcoming ? challenge.startLabel
                              : "Week \(challenge.currentWeek) of \(challenge.durationWeeks)")
                             .font(.caption)
                             .foregroundStyle(GymPalette.muted)

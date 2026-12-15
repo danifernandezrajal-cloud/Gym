@@ -103,6 +103,13 @@ final class Account: ObservableObject {
         created = shown.first { !before.contains($0.id) }
     }
 
+    /// Starts a challenge today, for its creator, once a friend is in.
+    func startNow(_ challenge: DemoChallenge) async throws {
+        guard let backend, let id = UUID(uuidString: challenge.id) else { return }
+        try await backend.startChallengeNow(id)
+        try? await load()
+    }
+
     func preview(code: String) async throws -> InvitePreview? {
         try await backend?.previewInvite(code: code)
     }
@@ -353,7 +360,10 @@ extension DemoChallenge {
             members: people, posts: posts.prefix(1).map(\.post),
             // Enough to catch up without loading every photo of a long round.
             chat: dated.suffix(60).map(\.item),
-            startsIn: server.status == .upcoming ? max(days, 1) : 0,
+            startsIn: server.status == .upcoming ? max(days, 0) : 0,
+            waitingForFriend: server.status == .upcoming && days <= 0,
+            firstWeekday: (calendar.component(.weekday, from: start) + 5) % 7,
+            dayInWeek: server.status == .active ? max(-days, 0) % 7 : 0,
             openSeats: min(3, max(0, 8 - people.count)),
             code: server.code,
             myWeekdays: Set(members.first { $0.userID == me }?.visits.filter { $0.week == currentWeek }

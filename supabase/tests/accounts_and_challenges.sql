@@ -117,13 +117,16 @@ begin
     assert sqlerrm = 'too_many_attempts', sqlerrm;
   end;
 
-  -- A solo challenge doesn't start; a cancelled one can't be joined
+  -- A solo challenge waits for a friend, and expires 30 days past its day; a cancelled one can't be joined
   solo := public.create_challenge('Solo', 3, 4, 'Coffee', 'reward', 'America/New_York');
   perform set_config('role', 'postgres', true);
   update public.challenges set starts_on = starts_on - 14 where id in (c.id, solo.id);
   select * into c from public.challenges where id = c.id;
   select * into solo from public.challenges where id = solo.id;
-  assert public.challenge_status(solo) = 'not_started', 'solo does not start';
+  assert public.challenge_status(solo) = 'upcoming', 'solo waits for a friend';
+  update public.challenges set starts_on = starts_on - 30 where id = solo.id;
+  select * into solo from public.challenges where id = solo.id;
+  assert public.challenge_status(solo) = 'not_started', 'solo expires';
   assert public.challenge_status(c) = 'active', 'active with a crew';
   delete from private.invite_lookups;
 

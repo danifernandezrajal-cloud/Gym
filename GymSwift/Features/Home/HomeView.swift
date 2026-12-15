@@ -16,13 +16,25 @@ struct HomeView: View {
     private var visitsThisWeek: Int { DemoDay.week.filter { $0.mark == .visited }.count }
     private var friends: [DemoMember] { GymRules.friends(in: challenges) }
     @State private var invitingTo: DemoChallenge?
+    @State private var adding: AddChallenge?
+    @State private var problem: String?
+
+    /// Another challenge, from inside the app: a new one, or one a friend made.
+    private enum AddChallenge: String, Identifiable {
+        case create, join
+        var id: String { rawValue }
+    }
 
     var body: some View {
         ZStack {
             GymBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    BrandWordmark(height: 26)
+                    HStack {
+                        BrandWordmark(height: 26)
+                        Spacer()
+                        if account.isLive { addMenu }
+                    }
 
                     if challenges.isEmpty, let first = DemoChallenge.upcoming.first {
                         freshStart(first)
@@ -47,6 +59,45 @@ struct HomeView: View {
         .sheet(item: $invitingTo) { challenge in
             InviteSheet(challenge: challenge, me: name)
         }
+        .sheet(item: $adding) { path in
+            switch path {
+            case .join:
+                JoinChallengeView(account: account) { adding = nil }
+            case .create:
+                ChallengeSetupPreview { draft in
+                    Task {
+                        do {
+                            try await account.create(draft)
+                            adding = nil
+                            // Once this sheet is gone, so the invite can open.
+                            try? await Task.sleep(for: .milliseconds(600))
+                            invitingTo = account.created
+                        } catch {
+                            problem = BackendMessage.text(for: error)
+                        }
+                    }
+                }
+                .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(problem ?? "")
+                }
+            }
+        }
+    }
+
+    private var addMenu: some View {
+        Menu {
+            Button("New challenge", systemImage: "plus") { adding = .create }
+            Button("Join with a code", systemImage: "envelope.open") { adding = .join }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(GymPalette.ink)
+                .frame(width: 44, height: 44)
+                .gymGlass(in: Circle())
+        }
+        .accessibilityLabel("Add a challenge")
     }
 
     /// Nothing has started yet: a countdown, and getting the crew in before day one.
@@ -58,14 +109,22 @@ struct HomeView: View {
             Text(challenge.name)
                 .font(BrandType.title(20))
                 .foregroundStyle(GymPalette.ink)
-            Text(verbatim: "\(challenge.startsIn)")
-                .font(BrandType.display(150))
-                .tracking(-6)
-                .foregroundStyle(GymPalette.accent)
-                .contentTransition(.numericText())
-            Text(challenge.startsIn == 1 ? "day to go" : "days to go")
-                .font(BrandType.title(22))
-                .foregroundStyle(GymPalette.ink)
+            if challenge.waitingForFriend {
+                Text("Waiting for a friend")
+                    .font(BrandType.display(38))
+                    .tracking(-1)
+                    .foregroundStyle(GymPalette.accent)
+                    .padding(.vertical, 12)
+            } else {
+                Text(verbatim: "\(challenge.startsIn)")
+                    .font(BrandType.display(150))
+                    .tracking(-6)
+                    .foregroundStyle(GymPalette.accent)
+                    .contentTransition(.numericText())
+                Text(challenge.startsIn == 1 ? "day to go" : "days to go")
+                    .font(BrandType.title(22))
+                    .foregroundStyle(GymPalette.ink)
+            }
             Text("\(challenge.weeklyTarget) per week · \(challenge.stake)")
                 .font(.subheadline)
                 .foregroundStyle(GymPalette.muted)
@@ -76,7 +135,12 @@ struct HomeView: View {
         .accessibilityElement(children: .combine)
 
         CrewLobby(me: name, others: challenge.members.filter { !$0.isMe }, openSeats: challenge.openSeats)
-        PrimaryAction(title: "Invite friends", symbol: "person.badge.plus") { invitingTo = challenge }
+        if challenge.canStartNow {
+            StartNowButton(challenge: challenge)
+            GlassAction(title: "Invite friends", symbol: "person.badge.plus") { invitingTo = challenge }
+        } else {
+            PrimaryAction(title: "Invite friends", symbol: "person.badge.plus") { invitingTo = challenge }
+        }
 
         // The countdown already covers the only one.
         if DemoChallenge.upcoming.count > 1 { challengeList }
@@ -194,7 +258,7 @@ struct HomeView: View {
                                 .foregroundStyle(GymPalette.muted)
                         }
                         Spacer(minLength: 8)
-                        Text(GymRules.startLabel(daysUntilStart: challenge.startsIn))
+                        Text(challenge.startLabel)
                             .font(.caption)
                             .foregroundStyle(GymPalette.muted)
                     }
@@ -413,7 +477,7 @@ struct CheckInSheet: View {
                 .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let next = DemoChallenge.upcoming.first {
-                Text("\(next.name) \(GymRules.startLabel(daysUntilStart: next.startsIn).lowercased()).")
+                Text("\(next.name) \(next.startLabel.lowercased()).")
                     .font(.body)
                     .foregroundStyle(GymPalette.muted)
                     .fixedSize(horizontal: false, vertical: true)

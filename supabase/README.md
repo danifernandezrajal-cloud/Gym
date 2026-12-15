@@ -13,8 +13,10 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 ## Rules in phase 1
 
 - Rules are fixed from creation. To change them, cancel and create another challenge.
-- A challenge starts at 00:00 on the Monday after it was created, in its creator's timezone.
-- 2 to 8 people. With fewer than 2 on day one its status is `not_started`.
+- Its creator picks the day it starts, from today up to 60 days ahead (without one, the next Monday). It begins at 00:00 that day in the creator's timezone, and weeks run 7 days from there.
+- It never starts alone: if the day comes with only its creator, it stays `upcoming` and starts the day a friend joins. 30 days past its day with nobody else, it is `not_started` and can't be joined.
+- Once a friend is in, the creator can start it today with `start_challenge_now`.
+- 2 to 8 people.
 - Joining is accepting the rules. Nobody joins, leaves or cancels after the start.
 - Seeing an invite requires being signed in; 20 code lookups per person every 15 minutes.
 - Only members can read a challenge, its crew, and their names and photos.
@@ -46,6 +48,7 @@ Triggers and `private.queue_reminders()` fill `private.outbox`. Every minute `pg
 | `rpc/preview_invite` | The rules, or no rows if the code doesn't exist |
 | `rpc/join_challenge` | The challenge id, or null if the code doesn't exist |
 | `rpc/leave_challenge`, `rpc/cancel_challenge` | Nothing; cancelling is for the creator |
+| `rpc/start_challenge_now` | Nothing; the creator starts it today once a friend is in |
 | `challenges?select=*,challenge_status,challenge_members(*,profiles(*))` | My challenges |
 | `rpc/check_in` | Nothing; counts today's visit in every running challenge |
 | `check_ins`, `challenge_visits` | Read; yours and the ones in your challenges |
@@ -65,7 +68,8 @@ Triggers and `private.queue_reminders()` fill `private.outbox`. Every minute `pg
 Errors to handle: `not_signed_in`, `invalid_timezone`, `too_many_attempts`, `challenge_cancelled`,
 `challenge_already_started`, `challenge_full`, `challenge_not_found`, `creator_must_cancel`,
 `photo_missing`, `no_active_challenge`, `already_checked_in_today`,
-`challenge_not_finished`, `rematch_exists`, `already_nudged_today`, `not_the_creator`.
+`challenge_not_finished`, `rematch_exists`, `already_nudged_today`, `not_the_creator`,
+`invalid_start_day`, `needs_a_friend`, `challenge_expired`.
 
 ## Tests
 

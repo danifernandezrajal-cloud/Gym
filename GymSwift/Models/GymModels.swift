@@ -6,6 +6,15 @@ struct ChallengeDraft: Equatable {
     var durationWeeks = 4
     var stake = ""
     var stakeKind: StakeKind = .forfeit
+    /// The day it starts, at midnight on this iPhone: today up to 60 days ahead. If nobody else
+    /// is in by then, it waits and starts the day a friend joins.
+    var startDay = Calendar.current.startOfDay(for: .now)
+
+    /// "yyyy-MM-dd" in this iPhone's calendar, as the server takes it.
+    var startDayText: String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: startDay)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
 
     var isValid: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -113,11 +122,17 @@ struct DemoChallenge: Identifiable {
     var pastRounds: [DemoPastRound] = []
     /// Days until the round starts; 0 once it is running. Visits only count from the start.
     var startsIn = 0
+    /// Its day has come but nobody else is in yet: it starts the day a friend joins.
+    var waitingForFriend = false
+    /// Weekday its weeks begin on, 0 for Monday: weeks run 7 days from the start day.
+    var firstWeekday = 0
+    /// Days into the current week, 0 on its first day.
+    var dayInWeek = 0
     /// Seats still open for invited friends.
     var openSeats = 0
     /// The server's invite code; nil in the example data.
     var code: String?
-    /// Days of this week the person went, 0 for Monday. Only real challenges fill it.
+    /// Days of this week the person went, 0 for its first day. Only real challenges fill it.
     var myWeekdays: Set<Int> = []
     /// Whoever creates a challenge cancels it instead of leaving.
     var createdByMe = false
@@ -130,7 +145,15 @@ struct DemoChallenge: Identifiable {
     /// Nobody joins a real challenge once it starts.
     var canInvite: Bool { code == nil || isUpcoming }
 
-    var isUpcoming: Bool { startsIn > 0 }
+    var isUpcoming: Bool { startsIn > 0 || waitingForFriend }
+
+    /// "Starts tomorrow", "Starts in 3 days", or "Starts when a friend joins".
+    var startLabel: String {
+        waitingForFriend ? "Starts when a friend joins" : GymRules.startLabel(daysUntilStart: startsIn)
+    }
+
+    /// Its creator can start a real one early, once a friend is in.
+    var canStartNow: Bool { createdByMe && code != nil && isUpcoming && members.count >= 2 }
 
     /// The signed-in person in the sample data. Their visits count in every challenge they belong to.
     static let meID = "dani"
@@ -322,19 +345,26 @@ struct DemoDay: Identifiable {
         .init(id: 6, label: "S", mark: .upcoming)
     ]
 
-    /// This week, Monday first.
+    /// This week of the challenge that needs the person most, from its first day. Weeks run
+    /// 7 days from each challenge's start, so they can begin on any weekday.
     static var week: [DemoDay] {
         guard DemoChallenge.live != nil else { return sampleWeek }
-        let today = todayIndex
-        let visited = Set(DemoChallenge.all.flatMap(\.myWeekdays))
-        return sampleWeek.map {
-            .init(id: $0.id, label: $0.label, mark: visited.contains($0.id) ? .visited
-                  : $0.id < today ? .rest : $0.id == today ? .today : .upcoming)
+        let current = shown
+        let today = current?.dayInWeek ?? todayIndex
+        let first = current?.firstWeekday ?? 0
+        let visited = current?.myWeekdays ?? []
+        return (0..<7).map { day in
+            .init(id: day, label: sampleWeek[(first + day) % 7].label,
+                  mark: visited.contains(day) ? .visited : day < today ? .rest : day == today ? .today : .upcoming)
         }
     }
 
     /// Days left this week, counting today.
-    static var daysLeft: Int { DemoChallenge.live == nil ? 2 : 7 - todayIndex }
+    static var daysLeft: Int { DemoChallenge.live == nil ? 2 : 7 - (shown?.dayInWeek ?? todayIndex) }
+
+    private static var shown: DemoChallenge? {
+        GymRules.mostUrgent(DemoChallenge.all) ?? DemoChallenge.all.first
+    }
 
     private static var todayIndex: Int {
         (Calendar(identifier: .gregorian).component(.weekday, from: .now) + 5) % 7

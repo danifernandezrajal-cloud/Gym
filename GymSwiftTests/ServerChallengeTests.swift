@@ -133,6 +133,28 @@ final class ServerChallengeTests: XCTestCase {
         XCTAssertEqual(sent.size, CGSize(width: 1200, height: 1600))
     }
 
+    func testAChallengeWhoseDayCameAloneWaitsForAFriend() throws {
+        let server = try challenge(status: "upcoming", startsOn: "2026-12-21")
+        let shown = try XCTUnwrap(DemoChallenge(server: server, me: me, now: at("2026-12-22T10:00:00Z")))
+        XCTAssertTrue(shown.waitingForFriend)
+        XCTAssertTrue(shown.isUpcoming)
+        XCTAssertEqual(shown.startsIn, 0)
+        XCTAssertEqual(shown.startLabel, "Starts when a friend joins")
+        XCTAssertTrue(shown.canStartNow)
+    }
+
+    func testWeeksRunSevenDaysFromAnyStartDay() throws {
+        // Starts on Wednesday the 23rd; Friday the 25th is its third day.
+        let server = try challenge(status: "active", startsOn: "2026-12-23")
+        let shown = try XCTUnwrap(DemoChallenge(server: server, me: me, now: at("2026-12-25T10:00:00Z")))
+        XCTAssertEqual(shown.firstWeekday, 2)
+        XCTAssertEqual(shown.dayInWeek, 2)
+        XCTAssertEqual(shown.currentWeek, 1)
+        let later = try XCTUnwrap(DemoChallenge(server: server, me: me, now: at("2026-12-30T10:00:00Z")))
+        XCTAssertEqual(later.currentWeek, 2)
+        XCTAssertEqual(later.dayInWeek, 0)
+    }
+
     func testRoundsThatAreOverOrNeverStartedAreNotShown() throws {
         for status in ["cancelled", "not_started"] {
             XCTAssertNil(DemoChallenge(server: try challenge(status: status), me: me))

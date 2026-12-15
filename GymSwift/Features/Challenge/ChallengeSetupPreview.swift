@@ -161,7 +161,57 @@ struct ChallengeSetupPreview: View {
             Text("Friends see these rules before they join. \(DemoChallenge.live == nil ? "They can't change once the round starts." : "They can't change once you create it.")")
                 .font(.caption)
                 .foregroundStyle(GymPalette.muted)
+            startDay
         }
+    }
+
+    private var today: Date { Calendar.current.startOfDay(for: .now) }
+
+    private func day(after days: Int) -> Date {
+        Calendar.current.date(byAdding: .day, value: days, to: today) ?? today
+    }
+
+    /// Today, tomorrow or any day up to 60 days ahead. It starts once a friend is in.
+    private var startDay: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Starts")
+            HStack(spacing: 8) {
+                dayChip("Today", day: today)
+                dayChip("Tomorrow", day: day(after: 1))
+                Spacer(minLength: 0)
+                DatePicker("Start day", selection: $draft.startDay, in: today...day(after: 60), displayedComponents: .date)
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .tint(GymPalette.accent)
+            }
+            Text("Day one waits until a friend is in.")
+                .font(.caption)
+                .foregroundStyle(GymPalette.muted)
+        }
+        .onChange(of: draft.startDay) { _, picked in
+            let clean = Calendar.current.startOfDay(for: picked)
+            if clean != picked { draft.startDay = clean }
+        }
+        .onAppear {
+            if draft.startDay < today { draft.startDay = today }
+        }
+    }
+
+    private func dayChip(_ label: String, day: Date) -> some View {
+        let selected = Calendar.current.isDate(draft.startDay, inSameDayAs: day)
+        return Button {
+            draft.startDay = day
+        } label: {
+            Text(label)
+                .font(BrandType.title(15))
+                .foregroundStyle(selected ? GymPalette.background : GymPalette.ink)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(selected ? GymPalette.ink : GymPalette.surface, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Start \(label.lowercased())")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func title(_ heading: String, subtitle: String) -> some View {

@@ -204,7 +204,7 @@ struct RoundView: View {
                             .overlay(Capsule().strokeBorder(selected ? Color.clear : GymPalette.soft, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(item.isUpcoming ? "\(item.name), \(GymRules.startLabel(daysUntilStart: item.startsIn).lowercased())" : item.name)
+                    .accessibilityLabel(item.isUpcoming ? "\(item.name), \(item.startLabel.lowercased())" : item.name)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
@@ -733,9 +733,9 @@ struct ChallengeDetailView: View {
     private var allRules: [(symbol: String, title: String, detail: String)] {
         [
             ("calendar", "\(challenge.weeklyTarget) visits a week",
-             "Monday to Sunday. Extra visits don't carry over to the next week."),
+             "7 days from the start. Extra visits don't carry over to the next week."),
             ("clock", "\(challenge.durationWeeks) weeks",
-             challenge.isUpcoming ? GymRules.startLabel(daysUntilStart: challenge.startsIn) + "."
+             challenge.isUpcoming ? challenge.startLabel + "."
                  : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) now."),
             ("camera", "One photo per visit",
              "Taken on the spot with the camera, rear or selfie. One visit a day counts."),
@@ -1245,7 +1245,8 @@ private struct StartingLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(challenge.startsIn == 1 ? "Day one is tomorrow." : "Day one is in \(challenge.startsIn) days.")
+            Text(challenge.waitingForFriend ? "Day one is the day a friend joins."
+                 : challenge.startsIn == 1 ? "Day one is tomorrow." : "Day one is in \(challenge.startsIn) days.")
                 .font(BrandType.title(20))
                 .foregroundStyle(GymPalette.accent)
 
@@ -1259,6 +1260,9 @@ private struct StartingLine: View {
                 }
             }
 
+            if challenge.canStartNow {
+                StartNowButton(challenge: challenge)
+            }
             if challenge.canInvite {
                 GlassAction(title: "Invite friends", symbol: "person.badge.plus", action: invite)
             }
@@ -1282,6 +1286,38 @@ private struct StartingLine: View {
                         Text(problem ?? "")
                     }
             }
+        }
+    }
+}
+
+/// Starts a real challenge today, for its creator, once a friend is in. Nobody else can join after.
+struct StartNowButton: View {
+    let challenge: DemoChallenge
+    @EnvironmentObject private var account: Account
+    @State private var confirming = false
+    @State private var busy = false
+    @State private var problem: String?
+
+    var body: some View {
+        PrimaryAction(title: busy ? "Starting…" : "Start today", symbol: "flag.checkered", enabled: !busy) {
+            confirming = true
+        }
+        .alert("Start \(challenge.name) today?", isPresented: $confirming) {
+            Button("Start today") {
+                busy = true
+                Task {
+                    do { try await account.startNow(challenge) } catch { problem = BackendMessage.text(for: error) }
+                    busy = false
+                }
+            }
+            Button("Not yet", role: .cancel) {}
+        } message: {
+            Text("Once it starts, nobody else can join.")
+        }
+        .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
         }
     }
 }

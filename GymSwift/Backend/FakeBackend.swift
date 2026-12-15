@@ -36,7 +36,16 @@ final class FakeBackend: Backend {
 
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws {
         add(name: draft.name, target: draft.weeklyTarget, weeks: draft.durationWeeks, stake: draft.stake,
-            code: "NEWC2DE3", others: [], createdByMe: true)
+            code: "NEWC2DE3", others: [], createdByMe: true, startsOn: draft.startDay)
+    }
+
+    func startChallengeNow(_ id: UUID) async throws {
+        guard let c = mine.firstIndex(where: { $0.id == id }), mine[c].members.count >= 2 else { return }
+        let old = mine[c]
+        mine[c] = ServerChallenge(id: old.id, name: old.name, weeklyTarget: old.weeklyTarget, durationWeeks: old.durationWeeks,
+            stake: old.stake, timezone: old.timezone, startsOn: Self.day(.now), code: old.code, status: .active,
+            creatorID: old.creatorID, members: old.members, messages: old.messages, reactions: old.reactions,
+            photoPath: old.photoPath)
     }
 
     func previewInvite(code: String) async throws -> InvitePreview? {
@@ -118,15 +127,15 @@ final class FakeBackend: Backend {
     }
 
     private func add(name: String, target: Int, weeks: Int, stake: String, code: String, others: [String],
-                     running: Bool = false, createdByMe: Bool = false) {
+                     running: Bool = false, createdByMe: Bool = false, startsOn: Date? = nil) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let days = GymRules.daysUntilNextMonday(from: .now, calendar: calendar) - (running ? 7 : 0)
-        let monday = calendar.date(byAdding: .day, value: days, to: .now)!
+        let start = startsOn ?? calendar.date(byAdding: .day, value: days, to: .now)!
         mine.append(ServerChallenge(
             id: UUID(), name: name, weeklyTarget: target, durationWeeks: weeks, stake: stake,
             timezone: TimeZone.current.identifier,
-            startsOn: Self.day(monday), code: code, status: running ? .active : .upcoming,
+            startsOn: Self.day(start), code: code, status: running ? .active : .upcoming,
             creatorID: createdByMe ? me : nil,
             members: others.map { .init(id: UUID(), userID: UUID(), acceptedRulesAt: .now.addingTimeInterval(-60), profile: .init(displayName: $0), visits: []) }
                 + [.init(id: UUID(), userID: me, acceptedRulesAt: .now, profile: .init(displayName: self.name), visits: [])]))

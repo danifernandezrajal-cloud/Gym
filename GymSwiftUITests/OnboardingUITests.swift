@@ -178,7 +178,6 @@ final class OnboardingUITests: XCTestCase {
         let latest = app.buttons["Willy checked in, 4/4. Open the chat"]
         XCTAssertTrue(latest.waitForExistence(timeout: 5))
         latest.tap()
-        XCTAssertTrue(app.staticTexts["The chat"].waitForExistence(timeout: 5))
         let field = app.textFields["Message Madrid Grind"]
         app.swipeUp()
         XCTAssertTrue(field.waitForExistence(timeout: 5))

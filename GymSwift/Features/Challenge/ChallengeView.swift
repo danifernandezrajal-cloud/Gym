@@ -30,8 +30,9 @@ struct RoundView: View {
     }
 
     /// The starting line has its own invite button, so the header one would repeat it.
+    /// Not tied to Race or Chat, so the header stays still when switching between them.
     private var showsStartingLine: Bool {
-        mode != .chat && challenge.result == nil && challenge.isUpcoming
+        challenge.result == nil && challenge.isUpcoming
     }
 
     private var eyebrow: String {
@@ -54,7 +55,7 @@ struct RoundView: View {
                                 Text(eyebrow)
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(GymPalette.muted)
-                                Text(mode == .chat ? "The chat" : challenge.isUpcoming ? "The starting line" : challenge.result != nil ? "The result" : "The race")
+                                Text(challenge.isUpcoming ? "The starting line" : challenge.result != nil ? "The result" : "The race")
                                     .font(BrandType.display(36))
                                     .tracking(-1)
                                     .foregroundStyle(GymPalette.ink)

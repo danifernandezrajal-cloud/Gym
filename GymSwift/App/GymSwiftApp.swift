@@ -148,9 +148,9 @@ private struct MainTabs: View {
             } label: {
                 Image(systemName: "camera.fill")
                     .font(.system(size: 19, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(GymPalette.background)
                     .frame(width: 54, height: 54)
-                    .gymGlass(in: Circle(), tint: .black)
+                    .gymGlass(in: Circle(), tint: GymPalette.ink)
             }
             .accessibilityLabel("Check in")
         }

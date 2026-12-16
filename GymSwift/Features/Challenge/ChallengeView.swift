@@ -135,14 +135,17 @@ struct RoundView: View {
                 if challenge.canInvite && !showsStartingLine {
                     headerButton("person.badge.plus", label: "Invite friends to \(challenge.name)") { showingInvite = true }
                 }
-                headerButton("bubble.left.and.bubble.right", label: "Chat") { mode = .chat }
+                // While the race is on, chat is the big button under the countdown.
+                if challenge.result != nil || showsStartingLine {
+                    headerButton("bubble.left.and.bubble.right", label: "Chat") { mode = .chat }
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
             .padding(.bottom, 12)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 36) {
                     if let result = challenge.result {
                         ResultView(challenge: challenge, result: result)
                             .id(challenge.id)
@@ -154,7 +157,13 @@ struct RoundView: View {
                             showingInvite = true
                         }
                     } else {
-                        CountdownRing(challenge: challenge)
+                        GymCard {
+                            VStack(spacing: 22) {
+                                CountdownRing(challenge: challenge)
+                                chatButton
+                            }
+                            .padding(.top, 8)
+                        }
                         leaderboard
                     }
                 }
@@ -164,6 +173,21 @@ struct RoundView: View {
             }
             .refreshable { await account.refresh() }
         }
+    }
+
+    private var chatButton: some View {
+        Button { mode = .chat } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "bubble.left.and.bubble.right.fill")
+                Text("Open chat")
+            }
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(GymPalette.background)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .gymGlass(in: RoundedRectangle(cornerRadius: 16), tint: GymPalette.ink)
+            .contentShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .accessibilityLabel("Chat")
     }
 
     private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -197,8 +221,7 @@ struct RoundView: View {
         } label: {
             HStack(spacing: 7) {
                 Text(challenge.name)
-                    .font(BrandType.display(27))
-                    .tracking(-0.7)
+                    .font(BrandType.display(42))
                     .foregroundStyle(GymPalette.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -239,10 +262,10 @@ struct RoundView: View {
         let nobodyYet = members.allSatisfy { $0.verifiedTotal == 0 }
         return VStack(alignment: .leading, spacing: 14) {
             Text(nobodyYet ? "The first photo takes the lead" : "Leading the race")
-                .font(BrandType.title(20))
+                .font(BrandType.display(36))
                 .foregroundStyle(GymPalette.ink)
-            GymCard {
-                VStack(spacing: 18) {
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 12) {
                     ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
                         LeaderRow(member: member,
                                   place: index + 1,
@@ -250,7 +273,6 @@ struct RoundView: View {
                                   leads: index == 0 && !nobodyYet,
                                   inDanger: danger.contains { $0.id == member.id })
                     }
-                }
             }
             if !nobodyYet, !danger.isEmpty {
                 HStack(spacing: 10) {
@@ -316,14 +338,12 @@ private struct CountdownRing: View {
                         .stroke(GymPalette.raised, lineWidth: 16)
                     Circle()
                         .trim(from: 0, to: progress)
-                        .stroke(AngularGradient(colors: [GymPalette.gold, GymPalette.accent, Color(light: 0xD9488F, dark: 0xE0559A)],
-                                                center: .center, startAngle: .zero, endAngle: .degrees(360 * progress)),
+                        .stroke(GymPalette.ink,
                                 style: StrokeStyle(lineWidth: 16, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
                         Text("\(days)")
-                            .font(.system(size: 88, weight: .heavy, design: .rounded))
-                            .tracking(-3)
+                            .font(BrandType.display(132))
                             .foregroundStyle(GymPalette.ink)
                             .contentTransition(.numericText())
                         Text(days == 1 ? "day left" : "days left")
@@ -331,23 +351,34 @@ private struct CountdownRing: View {
                             .foregroundStyle(GymPalette.muted)
                         Text(String(format: "%02d:%02d:%02d", left / 3600 % 24, left / 60 % 60, left % 60))
                             .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(GymPalette.accent)
+                            .foregroundStyle(GymPalette.muted)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
-                            .gymGlass(in: Capsule())
+                            .background(GymPalette.raised, in: Capsule())
                             .padding(.top, 12)
                     }
                 }
                 .frame(width: 264, height: 264)
-                VStack(spacing: 5) {
-                    Label(challenge.stake, systemImage: "trophy.fill")
-                        .font(BrandType.title(19))
+                HStack(spacing: 14) {
+                    Image(systemName: "trophy")
+                        .font(.system(size: 18))
                         .foregroundStyle(GymPalette.ink)
-                        .multilineTextAlignment(.center)
-                    Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
-                        .font(.footnote)
-                        .foregroundStyle(GymPalette.muted)
+                        .frame(width: 46, height: 46)
+                        .background(GymPalette.ink.opacity(0.05), in: Circle())
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(challenge.stake)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(GymPalette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
+                            .font(.subheadline)
+                            .foregroundStyle(GymPalette.muted)
+                    }
+                    Spacer(minLength: 0)
                 }
+                .padding(14)
+                .frame(maxWidth: .infinity)
+                .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 12))
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 10)
@@ -357,7 +388,7 @@ private struct CountdownRing: View {
     }
 }
 
-/// One person in the race: place, face, name and how far along they are.
+/// One person in the race, as an outlined card. Only the leader gets the accent border.
 private struct LeaderRow: View {
     let member: DemoMember
     let place: Int
@@ -365,59 +396,46 @@ private struct LeaderRow: View {
     let leads: Bool
     let inDanger: Bool
 
-    private var color: Color {
-        inDanger ? GymPalette.accent : GymPalette.color(for: member.name, isMe: member.isMe)
+    private var border: Color {
+        leads ? Color(light: 0xA238FF, dark: 0xB35CFF) : GymPalette.line
     }
 
     var body: some View {
-        let size: CGFloat = leads ? 58 : 42
-        HStack(spacing: 12) {
+        let shape = RoundedRectangle(cornerRadius: 14)
+        HStack(spacing: 14) {
             Text("\(place)")
-                .font(.system(size: 15, weight: .bold, design: .rounded))
-                .foregroundStyle(leads ? GymPalette.gold : GymPalette.muted)
-                .frame(width: 16)
+                .font(BrandType.display(30))
+                .foregroundStyle(leads ? border : GymPalette.muted)
+                .frame(width: 18)
             Group {
                 if member.isMe {
-                    MyAvatar(name: member.name, size: size)
+                    MyAvatar(name: member.name, size: 46)
                 } else {
-                    PersonAvatar(name: member.name, size: size, photoPath: member.avatarPath)
+                    PersonAvatar(name: member.name, size: 46, photoPath: member.avatarPath)
                 }
             }
-            .padding(leads ? 3 : 0)
-            .overlay {
-                if leads { Circle().strokeBorder(GymPalette.gold, lineWidth: 2.5) }
+            VStack(alignment: .leading, spacing: 1) {
+                Text((member.isMe ? "You" : member.name).uppercased())
+                    .font(BrandType.display(27))
+                    .foregroundStyle(GymPalette.ink)
+                    .lineLimit(1)
+                Text(member.verifiedTotal == 1 ? "1 visit" : "\(member.verifiedTotal) visits")
+                    .font(.subheadline)
+                    .foregroundStyle(GymPalette.muted)
             }
-            .overlay(alignment: .top) {
-                if leads {
-                    Image(systemName: "crown.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(GymPalette.gold)
-                        .offset(y: -15)
-                }
-            }
-            .frame(width: 64)
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(member.isMe ? "You" : member.name)
-                        .font(.system(size: leads ? 19 : 15, weight: leads || member.isMe ? .bold : .semibold))
-                        .foregroundStyle(GymPalette.ink)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(verbatim: "\(percent)%")
-                        .font(.system(size: leads ? 19 : 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(inDanger ? GymPalette.accent : GymPalette.ink)
-                }
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(GymPalette.raised)
-                        Capsule().fill(color)
-                            .frame(width: proxy.size.width * CGFloat(min(max(percent, 0), 100)) / 100)
-                    }
-                }
-                .frame(height: 6)
-            }
+            Spacer(minLength: 8)
+            Text(verbatim: "\(percent)%")
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .foregroundStyle(leads ? GymPalette.background : inDanger ? GymPalette.accent : GymPalette.ink)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(leads ? GymPalette.ink : inDanger ? GymPalette.accent.opacity(0.1) : GymPalette.raised,
+                            in: RoundedRectangle(cornerRadius: 6))
         }
-        .padding(.top, leads ? 12 : 0)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .gymGlass(in: shape)
+        .overlay(shape.strokeBorder(border, lineWidth: leads ? 2 : 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(place). \(member.isMe ? "You" : member.name), \(percent)%\(inDanger ? ", last" : "")")
     }

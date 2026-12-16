@@ -75,7 +75,8 @@ private extension UIColor {
 
 enum BrandType {
     static func display(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .heavy)
+        // Tall, tight and black for headlines: SF Pro's compressed cut.
+        .system(size: size, weight: .black).width(.compressed)
     }
 
     static func title(_ size: CGFloat) -> Font {

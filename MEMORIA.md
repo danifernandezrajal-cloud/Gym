@@ -36,8 +36,8 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 
 ## Siguiente paso
 
-En la rama `Lucas` está el rediseño de navegación (sin fusionar en `main`). Los tests de interfaz todavía buscan
-las pestañas Today y Round: hay que actualizarlos antes de fusionar.
+El rediseño de navegación ya está en `main`. Los tests de interfaz todavía buscan las pestañas Today y Round:
+hay que actualizarlos.
 
 Compilar `main` en el Mac (un solo botón de invitar antes de empezar y cabecera
 de Round fija al cambiar entre Race y Chat) y pasar los tests. Preparar TestFlight para que los amigos
@@ -79,7 +79,7 @@ Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empeza
   con un botón en su propia pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera
   (quien lo creó la cambia desde Rules & history).
 - Estilo: limpio tipo shadcn, fondo blanco con color (cada amigo el suyo, dorado quien gana, rojo el último), cristal
-  (Liquid Glass) en menú, tarjetas y botones, y botón de cámara negro. Confeti al completar la semana y al ver quién ganó.
+  (Liquid Glass) en menú, tarjetas y botones, y botón de cámara negro (blanco en modo oscuro). Confeti al completar la semana y al ver quién ganó.
 - You no enseña estadísticas a cero.
 - Apariencia System / Light / Dark en You; se guarda solo en el iPhone.
 - La foto de grupo solo la pone, cambia o quita quien creó el reto. Sale en la cabecera de Round, en la cuenta

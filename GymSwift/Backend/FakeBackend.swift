@@ -29,6 +29,7 @@ final class FakeBackend: Backend {
 
     var currentUserID: UUID? { signedIn ? me : nil }
     func signInWithApple(idToken: String, nonce: String) async throws { signedIn = true }
+    func signInAnonymously() async throws { signedIn = true }
     func signOut() async throws { signedIn = false }
     func profile() async throws -> ServerProfile { .init(displayName: name, avatarPath: avatarPath) }
     func setDisplayName(_ name: String) async throws { self.name = name }

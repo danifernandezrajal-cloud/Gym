@@ -19,8 +19,8 @@ final class OnboardingUITests: XCTestCase {
         challengeName.tap()
         challengeName.typeText("Morning Crew\n")
         XCTAssertTrue(app.staticTexts["5 visits per week"].exists)
-        tap(app.buttons["Create challenge"], until: app.buttons["Continue with Apple"])
-        signInAndName(in: app, provider: "Apple")
+        tap(app.buttons["Create challenge"], until: app.textFields["Your name"])
+        enterName(in: app)
 
         // Right after creating: invite the crew. Sharing says invites aren't live yet.
         XCTAssertTrue(app.staticTexts["Morning Crew"].waitForExistence(timeout: 5))
@@ -39,7 +39,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Check in"].firstMatch.exists)
     }
 
-    func testJoinNeedsTheCodeAndAsksToSignInOnlyAfterImIn() {
+    func testJoinNeedsTheCodeAndNeverAsksToSignIn() {
         let app = XCUIApplication()
         launchFresh(app)
 
@@ -52,9 +52,9 @@ final class OnboardingUITests: XCTestCase {
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         XCTAssertTrue(app.staticTexts["Madrid Grind"].waitForExistence(timeout: 5))
         XCTAssertTrue(explore.isEnabled)
-        tap(explore, until: app.buttons["Continue with Apple"])
-        XCTAssertTrue(app.buttons["Continue with Google"].exists)
-        signInAndName(in: app, provider: "Google")
+        tap(explore, until: app.textFields["Your name"])
+        XCTAssertFalse(app.buttons["Continue with Apple"].exists)
+        enterName(in: app)
         XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForExistence(timeout: 5))
     }
 
@@ -206,13 +206,13 @@ final class OnboardingUITests: XCTestCase {
 
     // MARK: Real accounts, against a server in memory
 
-    func testRealJoinSignsInFirstThenShowsTheRulesForTheCode() {
+    func testRealJoinAsksForANameThenShowsTheRulesForTheCode() {
         let app = XCUIApplication()
         app.launchArguments.append("-fake-backend")
         app.launch()
-        tap(app.buttons["Join with an invite"], until: app.buttons["Continue with Apple"])
+        tap(app.buttons["Join with an invite"], until: app.textFields["Your name"])
         let code = app.textFields["Challenge code"]
-        signInForReal(in: app, until: code)
+        nameForReal(in: app, until: code)
 
         XCTAssertTrue(code.waitForExistence(timeout: 10))
         code.tap()
@@ -259,8 +259,8 @@ final class OnboardingUITests: XCTestCase {
         tap(app.buttons["Continue"], until: name)
         name.tap()
         name.typeText("Night Crew\n")
-        tap(app.buttons["Create challenge"], until: app.buttons["Continue with Apple"])
-        signInForReal(in: app, until: app.buttons["Go to my challenge"])
+        tap(app.buttons["Create challenge"], until: app.textFields["Your name"])
+        nameForReal(in: app, until: app.buttons["Go to my challenge"])
 
         XCTAssertTrue(app.staticTexts["NEWC2DE3"].waitForExistence(timeout: 10)
                       || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'NEWC2DE3'")).firstMatch.exists)
@@ -310,9 +310,9 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments.append("-fake-backend")
         app.launch()
-        tap(app.buttons["Join with an invite"], until: app.buttons["Continue with Apple"])
+        tap(app.buttons["Join with an invite"], until: app.textFields["Your name"])
         let code = app.textFields["Challenge code"]
-        signInForReal(in: app, until: code)
+        nameForReal(in: app, until: code)
         code.tap()
         code.typeText("FR2END22")
         XCTAssertTrue(app.staticTexts["LUCAS INVITED YOU"].waitForExistence(timeout: 10))
@@ -349,10 +349,9 @@ final class OnboardingUITests: XCTestCase {
         XCTFail("Nothing happened after tapping \(element)", line: line)
     }
 
-    private func signInForReal(in app: XCUIApplication, until next: XCUIElement) {
-        XCTAssertFalse(app.buttons["Continue with Google"].exists)
+    private func nameForReal(in app: XCUIApplication, until next: XCUIElement) {
+        XCTAssertFalse(app.buttons["Continue with Apple"].exists)
         let name = app.textFields["Your name"]
-        tap(app.buttons["Continue with Apple"], until: name)
         name.tap()
         name.typeText("Dani\n")
         tap(app.buttons["Continue"], until: next)
@@ -365,8 +364,8 @@ final class OnboardingUITests: XCTestCase {
         code.tap()
         code.typeText("MADRID24")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
-        tap(app.buttons["I'm in"], until: app.buttons["Continue with Apple"])
-        signInAndName(in: app, provider: "Apple")
+        tap(app.buttons["I'm in"], until: app.textFields["Your name"])
+        enterName(in: app)
         XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 20))
     }
 
@@ -377,13 +376,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["All in.\nTogether."].exists)
     }
 
-    /// Sign-in is not available yet: the alert lets the person keep exploring with a local name.
-    private func signInAndName(in app: XCUIApplication, provider: String) {
-        let signIn = app.buttons["Continue with \(provider)"]
-        let alert = app.alerts["Sign-in isn't available yet"]
-        tap(signIn, until: alert)
+    private func enterName(in app: XCUIApplication) {
         let name = app.textFields["Your name"]
-        tap(alert.buttons["Keep exploring"], until: name)
         name.tap()
         name.typeText("Dani")
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }

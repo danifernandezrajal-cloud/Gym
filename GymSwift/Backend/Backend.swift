@@ -6,6 +6,8 @@ protocol Backend {
     /// The person signed in on this iPhone, if any. Works offline.
     var currentUserID: UUID? { get }
     func signInWithApple(idToken: String, nonce: String) async throws
+    /// An account with no Apple ID behind it. Fails unless the server allows anonymous sign-ins.
+    func signInAnonymously() async throws
     func signOut() async throws
     func profile() async throws -> ServerProfile
     func setDisplayName(_ name: String) async throws
@@ -214,6 +216,10 @@ struct SupabaseBackend: Backend {
 
     func signInWithApple(idToken: String, nonce: String) async throws {
         try await client.auth.signInWithIdToken(credentials: .init(provider: .apple, idToken: idToken, nonce: nonce))
+    }
+
+    func signInAnonymously() async throws {
+        try await client.auth.signInAnonymously()
     }
 
     func signOut() async throws {

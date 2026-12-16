@@ -2,22 +2,17 @@ import AuthenticationServices
 import SwiftUI
 
 /// Onboarding, with as little friction as possible:
-/// welcome → see the invite (or set up a challenge) → "I'm in" → sign in with Apple or Google →
-/// name, and for a new challenge, inviting the crew. Sign-in asks only at the moment of commitment, after the person has seen the challenge.
-/// With a real account the order differs: an invite can only be seen once signed in, so joining
-/// is sign in → name → code and rules → "I'm in". With example data, sign-in says it isn't available.
+/// welcome → see the invite (or set up a challenge) → "I'm in" → name, and for a new challenge,
+/// inviting the crew. Nobody is asked to sign in.
+/// With a server, an anonymous account is made behind the scenes, and an invite can only be seen
+/// with one, so joining is name → code and rules → "I'm in". Sign in with Apple only shows if the
+/// server doesn't allow anonymous accounts.
 private enum OnboardingStage: Int, CaseIterable {
     case welcome, signIn, profile, invite
 }
 
 private enum OnboardingPath: String, Identifiable {
     case join, create
-    var id: String { rawValue }
-}
-
-private enum SignInProvider: String, Identifiable {
-    case apple = "Apple"
-    case google = "Google"
     var id: String { rawValue }
 }
 
@@ -29,7 +24,6 @@ struct OnboardingFlow: View {
     @State private var name = ""
     @State private var sheet: OnboardingPath?
     @State private var chosenPath: OnboardingPath = .join
-    @State private var signInAttempt: SignInProvider?
     @State private var draft = ChallengeDraft()
     @State private var showingInviteNotice = false
     @EnvironmentObject private var account: Account
@@ -51,7 +45,7 @@ struct OnboardingFlow: View {
                     HStack {
                         Button {
                             nameFocused = false
-                            move(to: OnboardingStage(rawValue: stage.rawValue - 1) ?? .welcome)
+                            move(to: stage == .invite ? .profile : .welcome)
                         } label: {
                             Image(systemName: "arrow.left")
                                 .font(.headline)
@@ -111,16 +105,6 @@ struct OnboardingFlow: View {
         } message: {
             Text(problem ?? "")
         }
-        .alert("Sign-in isn't available yet", isPresented: signInAlertShown, presenting: signInAttempt) { _ in
-            Button("Keep exploring") { move(to: .profile) }
-            Button("Cancel", role: .cancel) {}
-        } message: { provider in
-            Text("Signing in with \(provider.rawValue) arrives with accounts. For now you can keep exploring with example data on this iPhone. No account is created.")
-        }
-    }
-
-    private var signInAlertShown: Binding<Bool> {
-        Binding(get: { signInAttempt != nil }, set: { if !$0 { signInAttempt = nil } })
     }
 
     // MARK: Stages
@@ -255,12 +239,7 @@ struct OnboardingFlow: View {
                 }
                 GlassAction(title: "Start a challenge", symbol: "plus") { sheet = .create }
             case .signIn:
-                if account.isLive {
-                    SignInButton(provider: .apple) { run { try await signInWithApple() } }
-                } else {
-                    SignInButton(provider: .apple) { signInAttempt = .apple }
-                    SignInButton(provider: .google) { signInAttempt = .google }
-                }
+                AppleSignInButton { run { try await signInWithApple() } }
             case .profile:
                 PrimaryAction(title: "Continue", symbol: "arrow.right", enabled: !validName.isEmpty) {
                     nameFocused = false
@@ -294,7 +273,7 @@ struct OnboardingFlow: View {
     private func committed(to path: OnboardingPath) {
         sheet = nil
         chosenPath = path
-        if account.isLive { continueLive() } else { move(to: .signIn) }
+        if account.isLive { continueLive() } else { move(to: .profile) }
     }
 
     // MARK: Real accounts
@@ -302,7 +281,14 @@ struct OnboardingFlow: View {
     /// The next thing missing: the account, the name, or the challenge itself.
     private func continueLive() {
         if account.phase != .signedIn {
-            move(to: .signIn)
+            run {
+                do {
+                    try await account.signInAnonymously()
+                } catch {
+                    return move(to: .signIn)
+                }
+                try await afterSignIn()
+            }
         } else {
             run { try await afterSignIn() }
         }
@@ -369,46 +355,23 @@ struct OnboardingFlow: View {
     }
 }
 
-/// Sign-in buttons. Apple's is black on light and white on dark, per Apple's guidelines, and is
-/// never less prominent than Google's. The real Google button needs Google's official mark from
-/// its SDK; this one uses a plain "G" until that is added.
-private struct SignInButton: View {
-    let provider: SignInProvider
+/// Black on light and white on dark, per Apple's guidelines.
+private struct AppleSignInButton: View {
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                switch provider {
-                case .apple:
-                    Image(systemName: "apple.logo").font(.system(size: 19, weight: .medium))
-                case .google:
-                    Text("G").font(.system(size: 19, weight: .bold))
-                }
-                Text("Continue with \(provider.rawValue)")
+                Image(systemName: "apple.logo").font(.system(size: 19, weight: .medium))
+                Text("Continue with Apple")
                     .font(.system(size: 17, weight: .semibold))
             }
-            .foregroundStyle(foreground)
+            .foregroundStyle(scheme == .dark ? Color.black : .white)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 56)
-            .background(background, in: Capsule())
-            .overlay(Capsule().strokeBorder(provider == .google ? GymPalette.soft : .clear, lineWidth: 1.5))
+            .background(scheme == .dark ? Color.white : .black, in: Capsule())
         }
-        .accessibilityLabel("Continue with \(provider.rawValue)")
-    }
-
-    private var foreground: Color {
-        switch provider {
-        case .apple: scheme == .dark ? .black : .white
-        case .google: GymPalette.ink
-        }
-    }
-
-    private var background: Color {
-        switch provider {
-        case .apple: scheme == .dark ? .white : .black
-        case .google: GymPalette.surface
-        }
+        .accessibilityLabel("Continue with Apple")
     }
 }

@@ -27,7 +27,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Base de datos, fase 1 (cuentas y retos) | Creada y probada en GymShift |
 | App: cuenta, crear reto, invitar, unirse y borrar cuenta | Hecho. Crear un reto, probado en un iPhone real; unirse desde otro teléfono, sin probar |
 | Entrar con Apple | Funciona, probado en un iPhone real |
-| Entrar con Google | Sin empezar; el botón solo sale con datos de ejemplo |
+| Entrar con Google | Sin empezar; sin botón |
 | Check-in con foto (fase 2) y foto de perfil compartida | Hecho; base de datos y app probadas por separado. Falta probarlo en un iPhone real |
 | Chat, reacciones, resultados, revancha, salir o cancelar | Hecho; base de datos y app probadas por separado. Falta probarlo en iPhones reales |
 | Elegir el día de empiece, empezar ya, y crear o unirse a más retos desde dentro | Hecho; ya funciona en un iPhone real. «Start today» sin probar (hace falta un amigo dentro) |
@@ -56,7 +56,8 @@ Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empeza
   un amigo. Si pasan 30 días esperando, caduca. Con un amigo dentro, el creador puede empezarlo ese mismo día.
 - Se puede estar en varios retos a la vez; se crean o se unen desde el «+» de Today.
 - Unirse es aceptar las reglas. Nadie entra, sale ni cancela una vez empezado.
-- Hay que iniciar sesión para ver una invitación: en la app se entra con Apple y luego se mete el código.
+- Por ahora no se pide iniciar sesión (rama `Lucas`): la app crea una cuenta anónima por detrás. Hace falta activar
+  «Anonymous sign-ins» en Supabase; si no está activado, sale Entrar con Apple. Sin probar contra Supabase.
 - Los comodines y el mínimo del 90% no se muestran en los retos reales: el servidor aún no los tiene.
 - Una visita cuenta en todos los retos de la persona, como mucho una al día. La foto no se puede cambiar después.
 - Los empates en el último puesto se muestran como empate; si todos van igual, nadie va último.

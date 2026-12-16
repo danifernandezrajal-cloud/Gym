@@ -89,6 +89,15 @@ final class Account: ObservableObject {
         phase = .signedIn
     }
 
+    func signInAnonymously() async throws {
+        guard let backend else { return }
+        // A session may already exist if loading failed on an earlier try.
+        if backend.currentUserID == nil { try await backend.signInAnonymously() }
+        try await load()
+        hasSavedName = !name.isEmpty
+        phase = .signedIn
+    }
+
     func setName(_ newName: String) async throws {
         try await backend?.setDisplayName(newName)
         keepName(newName)

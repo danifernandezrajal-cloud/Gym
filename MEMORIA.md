@@ -36,7 +36,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 
 ## Siguiente paso
 
-Compilar en el Mac la rama `claude/amazing-gauss-l05dme` (un solo botón de invitar antes de empezar y cabecera
+Compilar `main` en el Mac (un solo botón de invitar antes de empezar y cabecera
 de Round fija al cambiar entre Race y Chat) y pasar los tests. Preparar TestFlight para que los amigos
 instalen la app. Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los
 métodos de acceso de Supabase. El primer reto real (creado para el lunes 21) ya no empieza solo: espera a que entre

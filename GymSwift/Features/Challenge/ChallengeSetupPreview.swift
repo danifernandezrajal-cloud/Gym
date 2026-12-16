@@ -103,7 +103,7 @@ struct ChallengeSetupPreview: View {
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 48)
                             .background(draft.stakeKind == kind ? GymPalette.accent : GymPalette.surface,
-                                        in: RoundedRectangle(cornerRadius: 14))
+                                        in: RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(draft.stakeKind == kind ? .isSelected : [])
@@ -116,8 +116,7 @@ struct ChallengeSetupPreview: View {
                 .onSubmit { stakeFocused = false }
                 .font(.body)
                 .padding(18)
-                .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 17))
-                .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(GymPalette.line))
+                .shadSurface()
                 .accessibilityLabel("Reward or forfeit description")
                 .onChange(of: draft.stake) { _, text in
                     if text.count > 120 { draft.stake = String(text.prefix(120)) }
@@ -138,8 +137,7 @@ struct ChallengeSetupPreview: View {
                 .onSubmit { nameFocused = false }
                 .font(.title3.bold())
                 .padding(18)
-                .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 17))
-                .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(GymPalette.line))
+                .shadSurface()
                 .accessibilityLabel("Challenge name")
                 .onChange(of: draft.name) { _, text in
                     if text.count > 36 { draft.name = String(text.prefix(36)) }
@@ -239,8 +237,8 @@ struct ChallengeSetupPreview: View {
             .padding(20)
             .frame(minHeight: 62)
             .background(selected ? GymPalette.accent.opacity(0.14) : GymPalette.surface,
-                        in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18)
+                        in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12)
                 .strokeBorder(selected ? GymPalette.accent.opacity(0.70) : GymPalette.line))
         }
         .buttonStyle(.plain)

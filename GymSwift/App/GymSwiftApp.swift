@@ -74,69 +74,88 @@ struct GymSwiftApp: App {
     }
 }
 
-private enum MainTab: Hashable {
-    case today, round, you
+private enum MainTab: String, CaseIterable {
+    case challenge = "Challenge", you = "You"
+
+    var symbol: String {
+        switch self {
+        case .challenge: "flag.checkered"
+        case .you: "person"
+        }
+    }
 }
 
 private struct MainTabs: View {
     let name: String
     let reset: () -> Void
-    @EnvironmentObject private var account: Account
-    @State private var selection: MainTab = .today
+    @State private var selection: MainTab = .challenge
     @State private var showingCheckIn = false
     @State private var roundMode: RoundMode = .race
+    @State private var challengeID = ""
+    @State private var typing = false
 
     var body: some View {
         Group {
-            if #available(iOS 26.1, *) {
-                TabView(selection: $selection) {
-                    Tab("Today", systemImage: "sun.max.fill", value: MainTab.today) {
-                        HomeView(name: name, checkIn: openCheckIn, openChat: openChat, openRound: openRound)
-                    }
-                    Tab("Round", systemImage: "flag.checkered", value: MainTab.round) {
-                        RoundView(checkIn: openCheckIn, mode: $roundMode)
-                    }
-                    Tab("You", systemImage: "person.crop.circle.fill", value: MainTab.you) {
-                        ProfileView(name: name, reset: reset)
-                    }
-                }
-                // Only when a visit would count, and not in You or over the chat.
-                .tabViewBottomAccessory(isEnabled: DemoChallenge.canCheckIn && selection != .you
-                                        && !(selection == .round && roundMode == .chat)) {
-                    CheckInButton(action: openCheckIn)
-                }
-            } else {
-                TabView(selection: $selection) {
-                    HomeView(name: name, checkIn: openCheckIn, openChat: openChat, openRound: openRound)
-                        .tabItem { Label("Today", systemImage: "sun.max.fill") }
-                        .tag(MainTab.today)
-                    RoundView(checkIn: openCheckIn, mode: $roundMode)
-                        .tabItem { Label("Round", systemImage: "flag.checkered") }
-                        .tag(MainTab.round)
-                    ProfileView(name: name, reset: reset)
-                        .tabItem { Label("You", systemImage: "person.crop.circle.fill") }
-                        .tag(MainTab.you)
+                switch selection {
+                case .challenge:
+                    // The navigation stack doesn't pass the inset below on to its pages.
+                    RoundView(name: name, selectedID: $challengeID, mode: $roundMode,
+                              barHeight: typing ? 0 : 66)
+                case .you: ProfileView(name: name, reset: reset)
                 }
             }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Content scrolls under the glass. Out of the way while writing, so the message field
+        // sits on the keyboard.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typing && !(selection == .challenge && roundMode == .chat) { bar }
         }
-        .tint(GymPalette.accent)
+        .background(GymBackground())
+        .tint(GymPalette.ink)
         .sensoryFeedback(.selection, trigger: selection)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .fullScreenCover(isPresented: $showingCheckIn) {
             CheckInSheet()
         }
     }
 
-    private func openCheckIn() {
-        showingCheckIn = true
-    }
-
-    private func openRound() {
-        roundMode = .race
-        selection = .round
-    }
-
-    private func openChat() {
-        roundMode = .chat
-        selection = .round
+    private var bar: some View {
+        HStack {
+            HStack(spacing: 4) {
+                ForEach(MainTab.allCases, id: \.self) { tab in
+                    let selected = tab == selection
+                    Button {
+                        selection = tab
+                    } label: {
+                        Label(tab.rawValue, systemImage: tab.symbol)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(selected ? GymPalette.ink : GymPalette.muted)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 44)
+                            .background(selected ? GymPalette.ink.opacity(0.08) : .clear, in: Capsule())
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(4)
+            .gymGlass(in: Capsule())
+            Spacer()
+            Button {
+                showingCheckIn = true
+            } label: {
+                Image(systemName: "camera.fill")
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 54, height: 54)
+                    .gymGlass(in: Circle(), tint: .black)
+            }
+            .accessibilityLabel("Check in")
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
     }
 }

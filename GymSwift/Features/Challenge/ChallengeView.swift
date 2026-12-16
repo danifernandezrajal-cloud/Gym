@@ -1,7 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-/// "Round": the race of one challenge. Pick a challenge at the top; each friend is a token on
+/// "Challenge": the main page, about one challenge picked at the top. Each friend is a token on
 /// a lane moving towards 100% of the target. The last place is also named under the lanes, so
 /// it reads without relying on colour alone.
 enum RoundMode: String, CaseIterable, Identifiable {
@@ -11,31 +11,41 @@ enum RoundMode: String, CaseIterable, Identifiable {
 }
 
 struct RoundView: View {
-    let checkIn: () -> Void
+    let name: String
+    @Binding var selectedID: String
     @Binding var mode: RoundMode
-    @State private var selectedID = (DemoChallenge.all + DemoChallenge.upcoming).first?.id ?? ""
+    /// Room the floating menu takes at the bottom.
+    let barHeight: CGFloat
     @State private var showingNudgeNotice = false
     @State private var nudgeAnswer: String?
     @State private var showingVerdict = false
     @State private var showingInvite = false
+    @State private var showingRules = false
+    @State private var adding: AddChallenge?
+    @State private var problem: String?
     /// Reading older messages: a new one must not pull the person down.
     @State private var nearChatEnd = true
     @EnvironmentObject private var account: Account
-    @AppStorage("gym_swift_demo_name") private var myName = ""
+
+    /// Another challenge, from inside the app: a new one, or one a friend made.
+    private enum AddChallenge: String, Identifiable {
+        case create, join
+        var id: String { rawValue }
+    }
 
     private var mine: [DemoChallenge] { DemoChallenge.all + DemoChallenge.upcoming + DemoChallenge.finished }
 
-    private var challenge: DemoChallenge {
-        mine.first { $0.id == selectedID } ?? mine.first ?? .madrid
+    private var current: DemoChallenge? {
+        mine.first { $0.id == selectedID } ?? GymRules.mostUrgent(DemoChallenge.all) ?? mine.first
     }
 
-    /// The starting line has its own invite button, so the header one would repeat it.
-    /// Not tied to Race or Chat, so the header stays still when switching between them.
+    private var challenge: DemoChallenge { current ?? .madrid }
+
     private var showsStartingLine: Bool {
         challenge.result == nil && challenge.isUpcoming
     }
 
-    private var eyebrow: String {
+    private var subtitle: String {
         challenge.isUpcoming || challenge.result != nil
             ? "\(challenge.weeklyTarget) per week · \(challenge.durationWeeks) weeks"
             : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week"
@@ -45,87 +55,31 @@ struct RoundView: View {
         NavigationStack {
             ZStack {
                 GymBackground()
-                ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        HStack(alignment: .bottom, spacing: 14) {
-                            ChallengePhotoPicker(challenge: challenge, size: 56)
-                                .id(challenge.id)
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(eyebrow)
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(GymPalette.muted)
-                                Text(challenge.isUpcoming ? "The starting line" : challenge.result != nil ? "The result" : "The race")
-                                    .font(BrandType.display(36))
-                                    .tracking(-1)
-                                    .foregroundStyle(GymPalette.ink)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                            }
-                            Spacer()
-                            if challenge.canInvite && !showsStartingLine {
-                                Button { showingInvite = true } label: {
-                                    Image(systemName: "person.badge.plus")
-                                        .font(.system(size: 18, weight: .semibold))
-                                        .foregroundStyle(GymPalette.ink)
-                                        .frame(width: 44, height: 44)
-                                        .gymGlass(in: Circle())
-                                }
-                                .accessibilityLabel("Invite friends to \(challenge.name)")
-                            }
-                        }
-                        if mine.count > 1 { picker }
-                        Picker("View", selection: $mode) {
-                            ForEach(RoundMode.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        if mode == .chat {
-                            ChallengeChat(challenge: challenge, nearEnd: nearChatEnd) {
-                                withAnimation { proxy.scrollTo(ChallengeChat.endID, anchor: .bottom) }
-                            }
-                            .id(challenge.id)
-                        } else if let result = challenge.result {
-                            ResultView(challenge: challenge, result: result)
-                                .id(challenge.id)
-                        } else if showsStartingLine {
-                            StartingLine(challenge: challenge) {
-                                showingInvite = true
-                            }
-                        } else {
-                            if challenge.id == DemoChallenge.madrid.id {
-                                verdictBanner
-                            }
-                            race
-                            weekByWeek
-                            rulesLink
-                        }
-                    }
-                    .padding(.horizontal, 22)
-                    .padding(.top, 12)
-                    .padding(.bottom, 24)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .refreshable { await account.refresh() }
-                .onScrollGeometryChange(for: Bool.self) { $0.visibleRect.maxY > $0.contentSize.height - 160 } action: { _, near in
-                    nearChatEnd = near
-                }
-                .safeAreaInset(edge: .bottom) {
-                    if mode == .chat {
-                        ChatComposer(challenge: challenge) {
-                            withAnimation { proxy.scrollTo(ChallengeChat.endID, anchor: .bottom) }
-                        }
-                        .id(challenge.id)
-                    }
-                }
+                if current == nil {
+                    empty
+                } else {
+                    page
                 }
             }
-            .navigationDestination(for: String.self) { id in
-                if let challenge = DemoChallenge.all.first(where: { $0.id == id }) {
-                    ChallengeDetailView(challenge: challenge)
-                }
+            .navigationDestination(isPresented: $showingRules) {
+                ChallengeDetailView(challenge: challenge)
+            }
+            .navigationDestination(isPresented: Binding(get: { mode == .chat && current != nil },
+                                                        set: { if !$0 { mode = .race } })) {
+                ChatScreen(challenge: challenge)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .checkInInset(isEnabled: mode != .chat, checkIn)
+        }
+        .onAppear {
+            // Pinned once, so a check-in doesn't swap the challenge under the person.
+            if !mine.contains(where: { $0.id == selectedID }) { selectedID = current?.id ?? "" }
+        }
+        .onChange(of: mine.map(\.id)) { old, new in
+            // A challenge just created, joined or rematched opens straight away.
+            if let added = new.first(where: { !old.contains($0) }) {
+                selectedID = added
+                mode = .race
+            }
         }
         .sensoryFeedback(.selection, trigger: selectedID)
         .sensoryFeedback(.selection, trigger: mode)
@@ -133,7 +87,35 @@ struct RoundView: View {
             VerdictView(round: .october)
         }
         .sheet(isPresented: $showingInvite) {
-            InviteSheet(challenge: challenge, me: myName.isEmpty ? "Dani" : myName)
+            InviteSheet(challenge: challenge, me: name)
+        }
+        .sheet(item: $adding) { path in
+            switch path {
+            case .join:
+                JoinChallengeView(account: account) { adding = nil }
+            case .create:
+                ChallengeSetupPreview { draft in
+                    Task {
+                        do {
+                            try await account.create(draft)
+                            adding = nil
+                            // Once this sheet is gone, so the invite can open.
+                            try? await Task.sleep(for: .milliseconds(600))
+                            if let created = account.created {
+                                selectedID = created.id
+                                showingInvite = true
+                            }
+                        } catch {
+                            problem = BackendMessage.text(for: error)
+                        }
+                    }
+                }
+                .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(problem ?? "")
+                }
+            }
         }
         .alert(nudgeAnswer ?? "", isPresented: Binding(get: { nudgeAnswer != nil }, set: { if !$0 { nudgeAnswer = nil } })) {
             Button("OK", role: .cancel) {}
@@ -145,119 +127,149 @@ struct RoundView: View {
         }
     }
 
-    private var verdictBanner: some View {
-        let round = DemoMonthlyRound.october
-        return Button { showingVerdict = true } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "trophy.fill")
-                    .font(.system(size: 20))
-                    .foregroundStyle(GymPalette.accent)
-                    .frame(width: 46, height: 46)
-                    .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 13))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(round.month) is over")
-                        .font(BrandType.title(17))
-                        .foregroundStyle(GymPalette.ink)
-                    Text("\(round.winner) won · \(round.consequence)")
-                        .font(.caption)
-                        .foregroundStyle(GymPalette.muted)
+    private var page: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                selector
+                // The starting line has its own invite button.
+                if challenge.canInvite && !showsStartingLine {
+                    headerButton("person.badge.plus", label: "Invite friends to \(challenge.name)") { showingInvite = true }
                 }
-                Spacer(minLength: 8)
-                Text("Verdict")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(GymPalette.background)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 34)
-                    .background(GymPalette.ink, in: Capsule())
+                headerButton("bubble.left.and.bubble.right", label: "Chat") { mode = .chat }
             }
-            .padding(14)
-            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("See \(round.month)'s verdict")
-    }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
 
-    private var rulesLink: some View {
-        NavigationLink(value: challenge.id) {
-            HStack {
-                Text("Rules & history")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Image(systemName: "chevron.right")
-            }
-            .foregroundStyle(GymPalette.ink)
-            .padding(16)
-            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 16))
-        }
-        .accessibilityLabel("Rules and history for \(challenge.name)")
-    }
-
-    private var picker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(mine) { item in
-                    let selected = item.id == challenge.id
-                    Button {
-                        selectedID = item.id
-                    } label: {
-                        // A rematch has the same name as the round that ended.
-                        Text(item.result == nil ? item.name : "\(item.name) · Over")
-                            .font(BrandType.title(15))
-                            .foregroundStyle(selected ? GymPalette.background : GymPalette.ink)
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 44)
-                            .background(selected ? GymPalette.ink : Color.clear, in: Capsule())
-                            .overlay(Capsule().strokeBorder(selected ? Color.clear : GymPalette.soft, lineWidth: 1.5))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    if let result = challenge.result {
+                        ResultView(challenge: challenge, result: result)
+                            .id(challenge.id)
+                    } else if showsStartingLine {
+                        Text(subtitle)
+                            .font(.footnote)
+                            .foregroundStyle(GymPalette.muted)
+                        StartingLine(challenge: challenge) {
+                            showingInvite = true
+                        }
+                    } else {
+                        CountdownRing(challenge: challenge)
+                        leaderboard
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(item.isUpcoming ? "\(item.name), \(item.startLabel.lowercased())" : item.name)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 24 + barHeight)
+            }
+            .refreshable { await account.refresh() }
+        }
+    }
+
+    private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(GymPalette.ink)
+                .frame(width: 44, height: 44)
+                .gymGlass(in: Circle())
+        }
+        .accessibilityLabel(label)
+    }
+
+    private var selector: some View {
+        Menu {
+            Picker("Challenge", selection: Binding(get: { challenge.id }, set: { selectedID = $0 })) {
+                ForEach(mine) { item in
+                    // A rematch has the same name as the round that ended.
+                    Text(item.result != nil ? "\(item.name) · Over" : item.isUpcoming ? "\(item.name) · \(item.startLabel)" : item.name)
+                        .tag(item.id)
                 }
             }
+            Divider()
+            if challenge.result == nil && !challenge.isUpcoming {
+                Button("Rules & history", systemImage: "list.bullet") { showingRules = true }
+            }
+            if account.isLive {
+                Button("New challenge", systemImage: "plus") { adding = .create }
+                Button("Join with a code", systemImage: "envelope.open") { adding = .join }
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Text(challenge.name)
+                    .font(BrandType.display(27))
+                    .tracking(-0.7)
+                    .foregroundStyle(GymPalette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(GymPalette.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .accessibilityLabel("Your challenges")
+        .accessibilityIdentifier("challenge-select")
+        .accessibilityLabel("Challenge: \(challenge.name)")
+    }
+
+    private var empty: some View {
+        VStack(spacing: 12) {
+            Spacer()
+            Text("No challenges yet")
+                .font(BrandType.title(20))
+                .foregroundStyle(GymPalette.ink)
+                .padding(.bottom, 8)
+            if account.isLive {
+                PrimaryAction(title: "New challenge", symbol: "plus") { adding = .create }
+                GlassAction(title: "Join with a code", symbol: "envelope.open") { adding = .join }
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 20)
     }
 
     private var ranked: [DemoMember] {
         GymRules.ranked(challenge.members, target: challenge.weeklyTarget, weeks: challenge.currentWeek)
     }
 
-    private var race: some View {
+    private var leaderboard: some View {
         let members = ranked
         let danger = GymRules.inDanger(members)
-        return GymCard {
-            VStack(alignment: .leading, spacing: 4) {
-                SectionHeader(title: challenge.stake)
-                    .padding(.bottom, 6)
-                ForEach(members) { member in
-                    RaceLane(member: member,
-                             percent: member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek),
-                             inDanger: danger.contains { $0.id == member.id })
+        let nobodyYet = members.allSatisfy { $0.verifiedTotal == 0 }
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(nobodyYet ? "The first photo takes the lead" : "Leading the race")
+                .font(BrandType.title(20))
+                .foregroundStyle(GymPalette.ink)
+            GymCard {
+                VStack(spacing: 18) {
+                    ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+                        LeaderRow(member: member,
+                                  place: index + 1,
+                                  percent: member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek),
+                                  leads: index == 0 && !nobodyYet,
+                                  inDanger: danger.contains { $0.id == member.id })
+                    }
                 }
-                if members.allSatisfy({ $0.verifiedTotal == 0 }) {
-                    Text("The first photo takes the lead.")
+            }
+            if !nobodyYet, !danger.isEmpty {
+                HStack(spacing: 10) {
+                    Text(dangerText(danger))
                         .font(.footnote)
                         .foregroundStyle(GymPalette.muted)
-                        .padding(.top, 8)
-                } else if !danger.isEmpty {
-                    HStack(spacing: 10) {
-                        Text(dangerText(danger))
-                            .font(.footnote)
-                            .foregroundStyle(GymPalette.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                        if let friend = danger.first(where: { !$0.isMe && !$0.id.hasPrefix("former-") }) {
-                            Button("Nudge") { nudge(friend) }
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(GymPalette.ink)
-                                .padding(.horizontal, 14)
-                                .frame(minHeight: 36)
-                                .background(GymPalette.raised, in: Capsule())
-                                .accessibilityLabel("Nudge \(friend.name)")
-                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if let friend = danger.first(where: { !$0.isMe && !$0.id.hasPrefix("former-") }) {
+                        Button("Nudge") { nudge(friend) }
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(GymPalette.ink)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 38)
+                            .gymGlass(in: Capsule())
+                            .accessibilityLabel("Nudge \(friend.name)")
                     }
-                    .frame(minHeight: 44)
                 }
+                .padding(.horizontal, 4)
             }
         }
     }
@@ -285,38 +297,187 @@ struct RoundView: View {
         }
     }
 
-    private var weekByWeek: some View {
-        // Up to 12 weeks have to fit, so each one shows only its visits.
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Week by week", detail: "Visits, out of \(challenge.weeklyTarget)")
-                .padding(.bottom, 2)
-            ForEach(ranked) { member in
-                HStack(spacing: 10) {
+}
+
+/// How long is left to win the stake: a ring that fills as the challenge goes, ticking to the second.
+private struct CountdownRing: View {
+    let challenge: DemoChallenge
+
+    var body: some View {
+        let end = challenge.countdownEnd
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let left = max(0, Int(end.timeIntervalSince(context.date)))
+            let total = Double(challenge.durationWeeks * 7 * 86_400)
+            let progress = min(1, max(0.02, 1 - Double(left) / total))
+            let days = left / 86_400
+            VStack(spacing: 18) {
+                ZStack {
+                    Circle()
+                        .stroke(GymPalette.raised, lineWidth: 16)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(AngularGradient(colors: [GymPalette.gold, GymPalette.accent, Color(light: 0xD9488F, dark: 0xE0559A)],
+                                                center: .center, startAngle: .zero, endAngle: .degrees(360 * progress)),
+                                style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: 0) {
+                        Text("\(days)")
+                            .font(.system(size: 88, weight: .heavy, design: .rounded))
+                            .tracking(-3)
+                            .foregroundStyle(GymPalette.ink)
+                            .contentTransition(.numericText())
+                        Text(days == 1 ? "day left" : "days left")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(GymPalette.muted)
+                        Text(String(format: "%02d:%02d:%02d", left / 3600 % 24, left / 60 % 60, left % 60))
+                            .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(GymPalette.accent)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .gymGlass(in: Capsule())
+                            .padding(.top, 12)
+                    }
+                }
+                .frame(width: 264, height: 264)
+                VStack(spacing: 5) {
+                    Label(challenge.stake, systemImage: "trophy.fill")
+                        .font(BrandType.title(19))
+                        .foregroundStyle(GymPalette.ink)
+                        .multilineTextAlignment(.center)
+                    Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
+                        .font(.footnote)
+                        .foregroundStyle(GymPalette.muted)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(days) \(days == 1 ? "day" : "days") left. \(challenge.stake)")
+        }
+    }
+}
+
+/// One person in the race: place, face, name and how far along they are.
+private struct LeaderRow: View {
+    let member: DemoMember
+    let place: Int
+    let percent: Int
+    let leads: Bool
+    let inDanger: Bool
+
+    private var color: Color {
+        inDanger ? GymPalette.accent : GymPalette.color(for: member.name, isMe: member.isMe)
+    }
+
+    var body: some View {
+        let size: CGFloat = leads ? 58 : 42
+        HStack(spacing: 12) {
+            Text("\(place)")
+                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .foregroundStyle(leads ? GymPalette.gold : GymPalette.muted)
+                .frame(width: 16)
+            Group {
+                if member.isMe {
+                    MyAvatar(name: member.name, size: size)
+                } else {
+                    PersonAvatar(name: member.name, size: size, photoPath: member.avatarPath)
+                }
+            }
+            .padding(leads ? 3 : 0)
+            .overlay {
+                if leads { Circle().strokeBorder(GymPalette.gold, lineWidth: 2.5) }
+            }
+            .overlay(alignment: .top) {
+                if leads {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(GymPalette.gold)
+                        .offset(y: -15)
+                }
+            }
+            .frame(width: 64)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline) {
                     Text(member.isMe ? "You" : member.name)
-                        .font(.footnote.weight(member.isMe ? .bold : .medium))
+                        .font(.system(size: leads ? 19 : 15, weight: leads || member.isMe ? .bold : .semibold))
                         .foregroundStyle(GymPalette.ink)
                         .lineLimit(1)
-                        .frame(width: 64, alignment: .leading)
-                    HStack(spacing: 4) {
-                        ForEach(0..<challenge.durationWeeks, id: \.self) { week in
-                            weekCell(week < member.history.count ? member.history[week] : nil)
+                    Spacer(minLength: 8)
+                    Text(verbatim: "\(percent)%")
+                        .font(.system(size: leads ? 19 : 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(inDanger ? GymPalette.accent : GymPalette.ink)
+                }
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(GymPalette.raised)
+                        Capsule().fill(color)
+                            .frame(width: proxy.size.width * CGFloat(min(max(percent, 0), 100)) / 100)
+                    }
+                }
+                .frame(height: 6)
+            }
+        }
+        .padding(.top, leads ? 12 : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(place). \(member.isMe ? "You" : member.name), \(percent)%\(inDanger ? ", last" : "")")
+    }
+}
+
+/// A challenge's chat on its own screen, with a way back.
+private struct ChatScreen: View {
+    let challenge: DemoChallenge
+    @Environment(\.dismiss) private var dismiss
+    /// Reading older messages: a new one must not pull the person down.
+    @State private var nearEnd = true
+
+    var body: some View {
+        ZStack {
+            GymBackground()
+            VStack(spacing: 0) {
+                ZStack {
+                    Text(challenge.name)
+                        .font(BrandType.title(18))
+                        .foregroundStyle(GymPalette.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, 56)
+                    HStack {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(GymPalette.ink)
+                                .frame(width: 44, height: 44)
+                                .gymGlass(in: Circle())
+                        }
+                        .accessibilityLabel("Back")
+                        Spacer()
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        ChallengeChat(challenge: challenge, nearEnd: nearEnd) {
+                            withAnimation { proxy.scrollTo(ChallengeChat.endID, anchor: .bottom) }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 4)
+                        .padding(.bottom, 16)
+                    }
+                    .defaultScrollAnchor(.bottom)
+                    .scrollDismissesKeyboard(.interactively)
+                    .onScrollGeometryChange(for: Bool.self) { $0.visibleRect.maxY > $0.contentSize.height - 160 } action: { _, near in
+                        nearEnd = near
+                    }
+                    .safeAreaInset(edge: .bottom) {
+                        ChatComposer(challenge: challenge) {
+                            withAnimation { proxy.scrollTo(ChallengeChat.endID, anchor: .bottom) }
                         }
                     }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(member.isMe ? "You" : member.name), visits per week: \(member.history.map(String.init).joined(separator: ", "))")
             }
         }
-    }
-
-    private func weekCell(_ visits: Int?) -> some View {
-        let met = (visits ?? 0) >= challenge.weeklyTarget
-        return Text(visits.map { "\(min($0, challenge.weeklyTarget))" } ?? "")
-            .font(.caption.weight(.semibold).monospacedDigit())
-            .foregroundStyle(met ? GymPalette.background : GymPalette.ink)
-            .frame(maxWidth: .infinity, minHeight: 30)
-            .background(met ? GymPalette.ink : GymPalette.raised.opacity(visits == nil ? 0.5 : 1),
-                        in: RoundedRectangle(cornerRadius: 8))
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
@@ -381,7 +542,7 @@ struct ChallengeChat: View {
                     .foregroundStyle(GymPalette.ink)
             }
             // Sample posts have no real photo: a dim stand-in with the same stamp a check-in gets.
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 12)
                 .fill(LinearGradient(colors: [Color(white: 0.36), Color(white: 0.16), Color(white: 0.09)],
                                      startPoint: .top, endPoint: .bottom))
                 .aspectRatio(4 / 5, contentMode: .fit)
@@ -393,7 +554,7 @@ struct ChallengeChat: View {
                 .overlay {
                     if let photo { RemotePhoto(ref: photo) { Color.clear } }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .bottomLeading) {
                     PhotoStamp(text: time).padding(10)
                 }
@@ -414,7 +575,7 @@ struct ChallengeChat: View {
                             .foregroundStyle(GymPalette.ink)
                             .padding(.horizontal, 12)
                             .frame(minHeight: 36)
-                            .background(GymPalette.raised, in: Capsule())
+                            .gymGlass(in: Capsule())
                             .overlay(Capsule().strokeBorder(reaction.mine ? GymPalette.accent : .clear, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain)
@@ -436,7 +597,7 @@ struct ChallengeChat: View {
             }
         }
         .padding(14)
-        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+        .shadSurface()
     }
 
     private func message(person: String, text: String, time: String, isMine: Bool, avatarPath: String?) -> some View {
@@ -453,7 +614,7 @@ struct ChallengeChat: View {
                     .foregroundStyle(isMine ? GymPalette.background : GymPalette.ink)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(isMine ? GymPalette.ink : GymPalette.surface, in: RoundedRectangle(cornerRadius: 18))
+                    .background(isMine ? GymPalette.ink : GymPalette.raised, in: RoundedRectangle(cornerRadius: 12))
                 Text(time)
                     .font(.caption2)
                     .foregroundStyle(GymPalette.muted)
@@ -502,7 +663,7 @@ private struct ChatComposer: View {
                 .foregroundStyle(GymPalette.ink)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
-                .background(GymPalette.surface, in: Capsule())
+                .shadSurface()
                 .submitLabel(.send)
                 .focused($typing)
                 .onChange(of: typing) { _, on in if on { scrollToEnd() } }
@@ -522,9 +683,8 @@ private struct ChatComposer: View {
             .disabled(sending || draft.trimmingCharacters(in: .whitespaces).isEmpty)
             .accessibilityLabel("Send message")
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 20)
         .padding(.vertical, 8)
-        .background(GymPalette.background)
         .alert("Your message wasn't sent", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -650,6 +810,10 @@ struct ChallengeDetailView: View {
                             .foregroundStyle(GymPalette.ink)
                     }
 
+                    if challenge.createdByMe && challenge.code != nil {
+                        ChallengePhotoPicker(challenge: challenge, size: 72)
+                    }
+
                     Picker("Section", selection: $section) {
                         ForEach(DetailSection.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -689,7 +853,7 @@ struct ChallengeDetailView: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
+            .shadSurface()
 
             GymCard {
                 VStack(alignment: .leading, spacing: 0) {
@@ -802,7 +966,7 @@ struct ChallengeDetailView: View {
                         .foregroundStyle(GymPalette.muted)
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(RoundedRectangle(cornerRadius: 16)
+                        .overlay(RoundedRectangle(cornerRadius: 12)
                             .strokeBorder(GymPalette.soft, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
                 } else {
                     ForEach(challenge.pastRounds) { round in
@@ -834,7 +998,7 @@ struct ChallengeDetailView: View {
             }
         }
         .padding(16)
-        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+        .shadSurface()
         .accessibilityElement(children: .contain)
     }
 
@@ -1049,7 +1213,7 @@ struct VerdictView: View {
                         .scaledToFill()
                         .frame(maxWidth: .infinity)
                         .frame(height: 220)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                         .accessibilityLabel("Proof photo")
                     GlassAction(title: "Post proof to the chat", symbol: "paperplane.fill") { notice = .proof }
                 }
@@ -1072,7 +1236,7 @@ struct VerdictView: View {
                 proofImage = image
             }
             .padding(18)
-            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
+            .shadSurface()
         }
     }
 
@@ -1105,8 +1269,7 @@ struct VerdictView: View {
                 .onSubmit { stakeFocused = false }
                 .foregroundStyle(GymPalette.ink)
                 .padding(15)
-                .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(GymPalette.line))
+                .shadSurface()
                 .accessibilityLabel("Next round social stake")
                 .onChange(of: nextStake) { _, text in
                     if text.count > 120 { nextStake = String(text.prefix(120)) }
@@ -1189,7 +1352,7 @@ private struct VerdictStoryCard: View {
     let table: [DemoStanding]
     private let ink = Color(light: 0x1A1714, dark: 0x1A1714)
     private let paper = Color(light: 0xF4F1EA, dark: 0xF4F1EA)
-    private let red = Color(light: 0xFF5A36, dark: 0xFF5A36)
+    private let red = Color(light: 0xA1A1AA, dark: 0xA1A1AA)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1233,7 +1396,7 @@ private struct VerdictStoryCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(ink, in: RoundedRectangle(cornerRadius: 22))
+        .background(ink, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Story card: \(round.winner) wins \(round.month). \(round.consequence).")
     }

@@ -102,8 +102,7 @@ struct ResultView: View {
                     .submitLabel(.done)
                     .foregroundStyle(GymPalette.ink)
                     .padding(15)
-                    .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(GymPalette.line))
+                    .shadSurface()
                     .accessibilityLabel("Rematch stake")
                     .onChange(of: stake) { _, text in
                         if text.count > 120 { stake = String(text.prefix(120)) }

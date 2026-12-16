@@ -4,7 +4,7 @@ Contexto compartido entre chats. Léelo antes de empezar y actualízalo al termi
 cambia lo que ya no sea cierto en vez de añadir un diario. El repo es público: nada de claves,
 contraseñas ni datos personales.
 
-_Última actualización: 16 de diciembre de 2026 (tarde)_
+_Última actualización: 17 de diciembre de 2026_
 
 ## Qué es
 
@@ -36,6 +36,9 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 
 ## Siguiente paso
 
+En la rama `Lucas` está el rediseño de navegación (sin fusionar en `main`). Los tests de interfaz todavía buscan
+las pestañas Today y Round: hay que actualizarlos antes de fusionar.
+
 Compilar `main` en el Mac (un solo botón de invitar antes de empezar y cabecera
 de Round fija al cambiar entre Race y Chat) y pasar los tests. Preparar TestFlight para que los amigos
 instalen la app. Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los
@@ -54,7 +57,7 @@ Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empeza
   ese día, sea el día de la semana que sea. Va en la zona horaria de quien lo crea. De 2 a 8 personas.
 - Nunca empieza con una sola persona: si llega el día y nadie más ha entrado, espera y empieza el día que entra
   un amigo. Si pasan 30 días esperando, caduca. Con un amigo dentro, el creador puede empezarlo ese mismo día.
-- Se puede estar en varios retos a la vez; se crean o se unen desde el «+» de Today.
+- Se puede estar en varios retos a la vez; se crean o se unen desde el desplegable del nombre del reto.
 - Unirse es aceptar las reglas. Nadie entra, sale ni cancela una vez empezado.
 - Por ahora no se pide iniciar sesión (rama `Lucas`): la app crea una cuenta anónima por detrás. Hace falta activar
   «Anonymous sign-ins» en Supabase; si no está activado, sale Entrar con Apple. Sin probar contra Supabase.
@@ -70,10 +73,14 @@ Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empeza
 
 - Poco texto en pantalla: cada dato una sola vez y sin párrafos explicativos. El onboarding gusta como está.
 - Formato tranquilo: tarjetas sin borde, sin líneas discontinuas, el rojo solo para hoy, el último puesto y avisos.
-- Colores con significado: verde para una visita o semana hecha, dorado para quien gana, y cada amigo tiene su
-  color (su avatar y su línea en la carrera). Confeti al completar la semana y al ver quién ganó, una sola vez.
-- El botón de check-in solo sale cuando la visita contaría: ni antes del día uno, ni si ya has ido hoy, ni en el chat.
-- En You no sale nunca. You no enseña estadísticas a cero.
+- Navegación: menú abajo a la izquierda con Challenge y You, y botón de cámara aparte a la derecha, siempre visible.
+  No hay pantalla de lista de retos: se abre uno por defecto y el nombre del reto es el título y el selector.
+- Página del reto: solo dos cosas, la cuenta atrás hasta el final (con la apuesta) y quién va ganando. El chat se abre
+  con un botón en su propia pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera
+  (quien lo creó la cambia desde Rules & history).
+- Estilo: limpio tipo shadcn, fondo blanco con color (cada amigo el suyo, dorado quien gana, rojo el último), cristal
+  (Liquid Glass) en menú, tarjetas y botones, y botón de cámara negro. Confeti al completar la semana y al ver quién ganó.
+- You no enseña estadísticas a cero.
 - Apariencia System / Light / Dark en You; se guarda solo en el iPhone.
 - La foto de grupo solo la pone, cambia o quita quien creó el reto. Sale en la cabecera de Round, en la cuenta
   atrás y en la lista de retos. Sin foto, se ve la inicial del reto en su color. La revancha empieza sin foto.

@@ -40,8 +40,7 @@ struct JoinChallengePreview: View {
                             .onSubmit { codeFocused = false }
                             .font(.title3.bold().monospaced())
                             .padding(18)
-                            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 17))
-                            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(GymPalette.line))
+                            .shadSurface()
                             .accessibilityLabel("Challenge code")
                             .onChange(of: code) { _, text in
                                 if text.count > 16 { code = String(text.prefix(16)) }
@@ -145,12 +144,11 @@ struct InviteCard: View {
                     .foregroundStyle(GymPalette.ink)
             }
             .padding(14)
-            .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 14))
+            .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityElement(children: .combine)
         }
         .padding(18)
-        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GymPalette.line))
+        .shadSurface()
     }
 }
 
@@ -267,7 +265,7 @@ struct ShareInviteAction: View {
                     .foregroundStyle(GymPalette.background)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 56)
-                    .background(GymPalette.ink, in: Capsule())
+                    .gymGlass(in: Capsule(), tint: GymPalette.ink)
             }
         } else {
             PrimaryAction(title: "Share invite", symbol: "square.and.arrow.up", action: explain)

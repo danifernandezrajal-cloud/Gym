@@ -213,8 +213,7 @@ struct OnboardingFlow: View {
                 .font(.title3)
                 .foregroundStyle(GymPalette.ink)
                 .padding(18)
-                .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(GymPalette.line))
+                .shadSurface()
                 .accessibilityLabel("Your name")
                 .onChange(of: name) { _, newValue in
                     if newValue.count > 30 { name = String(newValue.prefix(30)) }

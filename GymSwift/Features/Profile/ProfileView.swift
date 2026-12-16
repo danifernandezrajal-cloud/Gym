@@ -50,7 +50,7 @@ struct ProfileView: View {
                                     .font(.system(size: 24))
                                     .foregroundStyle(GymPalette.accent)
                                     .frame(width: 52, height: 52)
-                                    .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 14))
+                                    .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 12))
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("September round")
                                         .font(.headline)
@@ -180,7 +180,7 @@ struct ProfileView: View {
             settingButton("Delete account", symbol: "trash", destructive: true) { showingDelete = true }
         }
         .padding(.horizontal, 16)
-        .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+        .shadSurface()
     }
 
     private var divider: some View {
@@ -548,8 +548,8 @@ struct DeleteAccountView: View {
                             .font(.headline)
                             .foregroundStyle(GymPalette.ink)
                             .padding(14)
-                            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14)
+                            .shadSurface()
+                            .overlay(RoundedRectangle(cornerRadius: 12)
                                 .strokeBorder(confirmed ? GymPalette.accent : GymPalette.line, lineWidth: confirmed ? 1.5 : 1))
                             .accessibilityLabel("Type DELETE to confirm")
                     }
@@ -564,8 +564,8 @@ struct DeleteAccountView: View {
                     } label: {
                         Text("Delete account")
                             .font(BrandType.title(17))
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .foregroundStyle(GymPalette.background)
+                            .frame(maxWidth: .infinity, minHeight: 48)
                             .background(confirmed ? GymPalette.accent : GymPalette.soft, in: Capsule())
                     }
                     .disabled(!confirmed || deleting)

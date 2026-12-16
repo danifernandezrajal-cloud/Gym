@@ -3,26 +3,24 @@ import SwiftUI
 import UIKit
 import PhotosUI
 
-/// allin palette. Every colour adapts to light (warm paper and ink) and dark (black and white)
-/// appearance. Red is only for today, last place and warnings; green is for a visit or a week
-/// that's done; gold is for the winner. Each friend has their own colour.
+/// allin palette: clean white (or near-black) with colour where it means something. Red-orange
+/// is the brand and last place; green is something done; gold is the winner. Each friend has
+/// their own colour.
 struct GymPalette {
-    static let background = Color(light: 0xF4F1EA, dark: 0x0B0A09)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x171615)
-    static let raised = Color(light: 0xEEE9DF, dark: 0x22201E)
-    static let ink = Color(light: 0x1A1714, dark: 0xFFFFFF)
-    static let muted = Color(light: 0x6B645B, dark: 0xA19C96)
-    static let line = Color(light: 0xE2DCD0, dark: 0x2B2927)
-    static let soft = Color(light: 0xD3CCBF, dark: 0x45413D)
-    static let accent = Color(light: 0xD2401F, dark: 0xFF5A36)
+    static let background = Color(light: 0xFFFFFF, dark: 0x09090B)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x09090B)
+    static let raised = Color(light: 0xF4F4F5, dark: 0x27272A)
+    static let ink = Color(light: 0x09090B, dark: 0xFAFAFA)
+    static let muted = Color(light: 0x71717A, dark: 0xA1A1AA)
+    static let line = Color(light: 0xE4E4E7, dark: 0x27272A)
+    static let soft = Color(light: 0xD4D4D8, dark: 0x3F3F46)
+    static let accent = Color(light: 0xE5431F, dark: 0xFF5A36)
     /// A visit or a week that's done.
     static let good = Color(light: 0x14874C, dark: 0x3DD68C)
     /// The winner: crown, first place.
-    static let gold = Color(light: 0x9E6A00, dark: 0xF2B53A)
+    static let gold = Color(light: 0xD99100, dark: 0xF2B53A)
 
-    /// Friend colours, picked per person so the same friend keeps the same colour everywhere:
-    /// their avatar, their lane in the race. None of them is red, green or gold, and all of them
-    /// carry a white initial in light and dark.
+    /// Friend colours, the same for a person everywhere. All of them carry a white initial.
     static let tints: [Color] = [
         Color(light: 0x3E6FE0, dark: 0x4C7CF0),
         Color(light: 0x8A4DE8, dark: 0x9358F0),
@@ -129,13 +127,22 @@ private struct WordmarkStrokes: Shape {
 }
 
 extension View {
+    /// Liquid Glass on iOS 26, material before that. A tint makes it a filled glass button.
     @ViewBuilder
-    func gymGlass<S: Shape>(in shape: S) -> some View {
+    func gymGlass<S: Shape>(in shape: S, tint: Color? = nil) -> some View {
         if #available(iOS 26.0, *) {
-            glassEffect(.regular, in: shape)
+            glassEffect(tint.map { Glass.regular.tint($0) } ?? .regular, in: shape)
+        } else if let tint {
+            background(tint, in: shape)
         } else {
             background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(GymPalette.line, lineWidth: 1))
         }
+    }
+
+    /// Cards and fields.
+    func shadSurface(_ radius: CGFloat = 20) -> some View {
+        gymGlass(in: RoundedRectangle(cornerRadius: radius))
     }
 }
 
@@ -152,7 +159,7 @@ struct GymCard<Content: View>: View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+            .shadSurface()
     }
 }
 
@@ -185,11 +192,11 @@ struct PrimaryAction: View {
                 if let symbol { Image(systemName: symbol) }
                 Text(title)
             }
-            .font(BrandType.title(17))
+            .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(GymPalette.background)
             .frame(maxWidth: .infinity)
-            .frame(minHeight: 56)
-            .background(enabled ? GymPalette.ink : GymPalette.soft, in: Capsule())
+            .frame(minHeight: 52)
+            .gymGlass(in: Capsule(), tint: enabled ? GymPalette.ink : GymPalette.soft)
         }
         .disabled(!enabled)
         .accessibilityLabel(title)
@@ -210,47 +217,8 @@ struct GlassAction: View {
                 .frame(minHeight: 48)
                 .padding(.horizontal, 12)
                 .gymGlass(in: Capsule())
-                .overlay(Capsule().strokeBorder(GymPalette.line))
         }
         .accessibilityLabel(title)
-    }
-}
-
-/// The check-in button. On iOS 26.1 it lives in the tab bar's glass accessory; on earlier
-/// versions it floats above the tab bar with a material background.
-struct CheckInButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label("Check in", systemImage: "camera.fill")
-                .font(BrandType.title(17))
-                .foregroundStyle(GymPalette.ink)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 44)
-        }
-        .accessibilityLabel("Check in")
-    }
-}
-
-extension View {
-    /// Adds the floating check-in button on versions before iOS 26.1, which can't hide the tab bar accessory in You.
-    @ViewBuilder
-    func checkInInset(isEnabled: Bool = true, _ action: @escaping () -> Void) -> some View {
-        if #available(iOS 26.1, *) {
-            self
-        } else {
-            safeAreaInset(edge: .bottom) {
-                if isEnabled, DemoChallenge.canCheckIn {
-                    CheckInButton(action: action)
-                        .padding(.vertical, 6)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(GymPalette.line))
-                        .padding(.horizontal, 22)
-                        .padding(.bottom, 8)
-                }
-            }
-        }
     }
 }
 
@@ -486,7 +454,7 @@ struct PhotoStamp: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle().fill(GymPalette.accent).frame(width: 8, height: 8)
+            Circle().fill(.white).frame(width: 8, height: 8)
             Text(text)
                 .font(.system(size: 13, weight: .bold).monospacedDigit())
             Text("allin")

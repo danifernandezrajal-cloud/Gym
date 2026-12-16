@@ -141,6 +141,16 @@ struct DemoChallenge: Identifiable {
     var rematchCode: String?
     /// The crew's photo, which only the creator sets. Nil in the example data.
     var photoPath: String?
+    /// When the last day is over, in the challenge's timezone. Nil in the example data.
+    var endsAt: Date?
+
+    /// Where the countdown runs to. Example data has no dates, so it ends 2 days into its last week.
+    var countdownEnd: Date {
+        if let endsAt { return endsAt }
+        let days = (durationWeeks - currentWeek) * 7 + 2
+        let today = Calendar.current.startOfDay(for: .now)
+        return Calendar.current.date(byAdding: .day, value: days, to: today) ?? today
+    }
 
     /// Nobody joins a real challenge once it starts.
     var canInvite: Bool { code == nil || isUpcoming }

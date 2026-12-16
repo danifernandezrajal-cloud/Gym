@@ -2,349 +2,6 @@ import SwiftUI
 import PhotosUI
 import AVFoundation
 
-/// "Today": what the signed-in person needs right now. Visits belong to the person, so the week
-/// is shown once and counts in every challenge they are in.
-struct HomeView: View {
-    let name: String
-    let checkIn: () -> Void
-    let openChat: () -> Void
-    let openRound: () -> Void
-    @EnvironmentObject private var account: Account
-    private var challenges: [DemoChallenge] { DemoChallenge.all }
-
-    private var urgent: DemoChallenge? { GymRules.mostUrgent(challenges) }
-    private var visitsThisWeek: Int { DemoDay.week.filter { $0.mark == .visited }.count }
-    private var friends: [DemoMember] { GymRules.friends(in: challenges) }
-    @State private var invitingTo: DemoChallenge?
-    @State private var adding: AddChallenge?
-    @State private var problem: String?
-
-    /// Another challenge, from inside the app: a new one, or one a friend made.
-    private enum AddChallenge: String, Identifiable {
-        case create, join
-        var id: String { rawValue }
-    }
-
-    var body: some View {
-        ZStack {
-            GymBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    HStack {
-                        BrandWordmark(height: 26)
-                        Spacer()
-                        if account.isLive { addMenu }
-                    }
-
-                    if challenges.isEmpty, let first = DemoChallenge.upcoming.first {
-                        freshStart(first)
-                    } else if challenges.isEmpty, let last = DemoChallenge.finished.first, let result = last.result {
-                        roundOver(last, result)
-                    } else {
-                        headline
-                        week
-                        lastCheckIn
-                        today
-                        // With a single challenge, everything above is already about it.
-                        if challenges.count + DemoChallenge.upcoming.count > 1 { challengeList }
-                    }
-                }
-                .padding(.horizontal, 22)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
-            }
-            .refreshable { await account.refresh() }
-        }
-        .checkInInset(checkIn)
-        .sheet(item: $invitingTo) { challenge in
-            InviteSheet(challenge: challenge, me: name)
-        }
-        .sheet(item: $adding) { path in
-            switch path {
-            case .join:
-                JoinChallengeView(account: account) { adding = nil }
-            case .create:
-                ChallengeSetupPreview { draft in
-                    Task {
-                        do {
-                            try await account.create(draft)
-                            adding = nil
-                            // Once this sheet is gone, so the invite can open.
-                            try? await Task.sleep(for: .milliseconds(600))
-                            invitingTo = account.created
-                        } catch {
-                            problem = BackendMessage.text(for: error)
-                        }
-                    }
-                }
-                .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-                    Button("OK", role: .cancel) {}
-                } message: {
-                    Text(problem ?? "")
-                }
-            }
-        }
-    }
-
-    private var addMenu: some View {
-        Menu {
-            Button("New challenge", systemImage: "plus") { adding = .create }
-            Button("Join with a code", systemImage: "envelope.open") { adding = .join }
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(GymPalette.ink)
-                .frame(width: 44, height: 44)
-                .gymGlass(in: Circle())
-        }
-        .accessibilityLabel("Add a challenge")
-    }
-
-    /// Nothing has started yet: a countdown, and getting the crew in before day one.
-    @ViewBuilder
-    private func freshStart(_ challenge: DemoChallenge) -> some View {
-        ChallengePhotoPicker(challenge: challenge, size: 72)
-            .frame(maxWidth: .infinity)
-        VStack(spacing: 4) {
-            Text(challenge.name)
-                .font(BrandType.title(20))
-                .foregroundStyle(GymPalette.ink)
-            if challenge.waitingForFriend {
-                Text("Waiting for a friend")
-                    .font(BrandType.display(38))
-                    .tracking(-1)
-                    .foregroundStyle(GymPalette.accent)
-                    .padding(.vertical, 12)
-            } else {
-                Text(verbatim: "\(challenge.startsIn)")
-                    .font(BrandType.display(150))
-                    .tracking(-6)
-                    .foregroundStyle(GymPalette.accent)
-                    .contentTransition(.numericText())
-                Text(challenge.startsIn == 1 ? "day to go" : "days to go")
-                    .font(BrandType.title(22))
-                    .foregroundStyle(GymPalette.ink)
-            }
-            Text("\(challenge.weeklyTarget) per week · \(challenge.stake)")
-                .font(.subheadline)
-                .foregroundStyle(GymPalette.muted)
-                .padding(.top, 6)
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-
-        CrewLobby(me: name, others: challenge.members.filter { !$0.isMe }, openSeats: challenge.openSeats)
-        if challenge.canStartNow {
-            StartNowButton(challenge: challenge)
-            GlassAction(title: "Invite friends", symbol: "person.badge.plus") { invitingTo = challenge }
-        } else {
-            PrimaryAction(title: "Invite friends", symbol: "person.badge.plus") { invitingTo = challenge }
-        }
-
-        // The countdown already covers the only one.
-        if DemoChallenge.upcoming.count > 1 { challengeList }
-    }
-
-    private func roundOver(_ challenge: DemoChallenge, _ result: DemoResult) -> some View {
-        VStack(spacing: 14) {
-            Text("\(challenge.name) is over")
-                .font(BrandType.title(20))
-                .foregroundStyle(GymPalette.muted)
-            Text(result.headline)
-                .font(BrandType.display(44))
-                .tracking(-1.2)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(GymPalette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            PrimaryAction(title: "See the result", symbol: "trophy", action: openRound)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 60)
-    }
-
-    private var headline: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Group {
-                if let urgent, let me = urgent.me {
-                    let missing = GymRules.remaining(weekCount: me.weekCount, target: urgent.weeklyTarget)
-                    Text("\(missing) more for \(urgent.name).")
-                } else {
-                    Text(challenges.count == 1 ? "Week done." : "Week done in every challenge.")
-                }
-            }
-            .font(BrandType.display(36))
-            .tracking(-1)
-            .foregroundStyle(GymPalette.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            Text(DemoDay.daysLeft == 1 ? "Last day of the week" : "\(DemoDay.daysLeft) days left")
-                .font(.subheadline)
-                .foregroundStyle(GymPalette.muted)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var week: some View {
-        HStack(spacing: 0) {
-            ForEach(DemoDay.week) { day in
-                VStack(spacing: 7) {
-                    dayDot(day.mark)
-                    Text(day.label)
-                        .font(.caption.weight(day.mark == .today ? .bold : .medium))
-                        .foregroundStyle(day.mark == .today ? GymPalette.accent : GymPalette.muted)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(visitsThisWeek == 1 ? "1 visit this week" : "\(visitsThisWeek) visits this week")
-    }
-
-    @ViewBuilder
-    private func dayDot(_ mark: DemoDay.Mark) -> some View {
-        switch mark {
-        case .visited:
-            Circle().fill(GymPalette.good).frame(width: 34, height: 34)
-                .overlay {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .heavy))
-                        .foregroundStyle(.white)
-                }
-        case .today:
-            Circle().strokeBorder(GymPalette.accent, lineWidth: 2.5).frame(width: 34, height: 34)
-        case .rest, .upcoming:
-            Circle().strokeBorder(GymPalette.soft, lineWidth: 1.5).frame(width: 34, height: 34)
-        }
-    }
-
-    private var challengeList: some View {
-        GymCard {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionHeader(title: "Your challenges")
-                    .padding(.bottom, 4)
-                ForEach(Array(challenges.enumerated()), id: \.element.id) { index, challenge in
-                    let done = challenge.me?.weekCount ?? 0
-                    let met = done >= challenge.weeklyTarget
-                    HStack(spacing: 12) {
-                        ChallengePhoto(challenge: challenge, size: 40)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(challenge.name)
-                                .font(BrandType.title(17))
-                                .foregroundStyle(GymPalette.ink)
-                            Text(challenge.stake)
-                                .font(.caption)
-                                .foregroundStyle(GymPalette.muted)
-                        }
-                        Spacer(minLength: 8)
-                        Text(met ? "\(done)/\(challenge.weeklyTarget) ✓" : "\(done)/\(challenge.weeklyTarget)")
-                            .font(BrandType.title(17))
-                            .foregroundStyle(met ? GymPalette.muted : GymPalette.ink)
-                    }
-                    .padding(.vertical, 12)
-                    .overlay(alignment: .top) {
-                        if index > 0 { Rectangle().fill(GymPalette.line).frame(height: 1) }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                ForEach(DemoChallenge.upcoming) { challenge in
-                    HStack(spacing: 12) {
-                        ChallengePhoto(challenge: challenge, size: 40)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(challenge.name)
-                                .font(BrandType.title(17))
-                                .foregroundStyle(GymPalette.ink)
-                            Text(challenge.stake)
-                                .font(.caption)
-                                .foregroundStyle(GymPalette.muted)
-                        }
-                        Spacer(minLength: 8)
-                        Text(challenge.startLabel)
-                            .font(.caption)
-                            .foregroundStyle(GymPalette.muted)
-                    }
-                    .padding(.vertical, 12)
-                    .overlay(alignment: .top) { Rectangle().fill(GymPalette.line).frame(height: 1) }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
-
-    private var today: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Went today",
-                          detail: "\(friends.filter(\.wentToday).count) of \(friends.count)")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    ForEach(friends) { friend in
-                        VStack(spacing: 6) {
-                            PersonAvatar(name: friend.name, size: 46, photoPath: friend.avatarPath)
-                                .opacity(friend.wentToday ? 1 : 0.4)
-                                .padding(3)
-                                .overlay {
-                                    if friend.wentToday { Circle().strokeBorder(GymPalette.good, lineWidth: 2) }
-                                }
-                            Text(friend.name)
-                                .font(.caption.weight(friend.wentToday ? .semibold : .medium))
-                                .foregroundStyle(friend.wentToday ? GymPalette.ink : GymPalette.muted)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(friend.wentToday ? "\(friend.name) went today" : "\(friend.name) hasn't gone today")
-                    }
-                }
-            }
-        }
-    }
-
-    /// The newest photo of any crew. Example posts have no date, and the first one is the newest.
-    private var latestPost: DemoPost? {
-        let posts = challenges.compactMap(\.posts.first)
-        return posts.max { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }.flatMap { $0.date == nil ? posts.first : $0 }
-    }
-
-    @ViewBuilder
-    private var lastCheckIn: some View {
-        if let post = latestPost {
-            Button(action: openChat) {
-                LinearGradient(colors: [Color(white: 0.36), Color(white: 0.12)], startPoint: .top, endPoint: .bottom)
-                    // Square, so who it is shows above the check-in button without scrolling.
-                    .aspectRatio(1, contentMode: .fit)
-                    .overlay {
-                        if let photo = post.photo {
-                            RemotePhoto(ref: photo) { ProgressView().tint(.white) }
-                        } else {
-                            Image(systemName: "dumbbell.fill")
-                                .font(.system(size: 54))
-                                .foregroundStyle(.white.opacity(0.18))
-                        }
-                    }
-                    .overlay(alignment: .bottom) {
-                        HStack(spacing: 10) {
-                            PersonAvatar(name: post.person, size: 40, photoPath: post.avatarPath)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(post.person) · \(post.visit)")
-                                    .font(.headline)
-                                Text(post.caption.isEmpty ? post.time : "\(post.time) · \(post.caption)")
-                                    .font(.caption)
-                                    .opacity(0.85)
-                                    .lineLimit(1)
-                            }
-                            .foregroundStyle(.white)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(16)
-                        .padding(.top, 40)
-                        .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
-                    .contentShape(RoundedRectangle(cornerRadius: 24))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(post.person) checked in, \(post.visit). Open the chat")
-        }
-    }
-}
-
 /// Check-in, camera only: one photo taken on the spot, with the rear camera or a selfie, flipped
 /// like the iPhone camera. Library photos never count as a check-in.
 /// With example data nothing is saved, so the final step says so and offers a clear preview.
@@ -513,8 +170,8 @@ struct CheckInSheet: View {
             viewfinder
                 .aspectRatio(3 / 4, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 24))
-                .overlay { if flash { RoundedRectangle(cornerRadius: 24).fill(.white) } }
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay { if flash { RoundedRectangle(cornerRadius: 12).fill(.white) } }
 
             Spacer(minLength: 0)
             HStack {
@@ -673,8 +330,7 @@ struct CheckInSheet: View {
                     .onSubmit { captionFocused = false }
                     .foregroundStyle(GymPalette.ink)
                     .padding(15)
-                    .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(GymPalette.line))
+                    .shadSurface()
                     .accessibilityLabel("Caption")
                     .onChange(of: caption) { _, text in
                         if text.count > 80 { caption = String(text.prefix(80)) }
@@ -709,7 +365,7 @@ private struct CheckInPhoto: View {
             .scaledToFill()
             .frame(maxWidth: .infinity)
             .frame(height: 440)
-            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(alignment: .bottomLeading) {
                 PhotoStamp(text: takenAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
                     .padding(12)
@@ -748,7 +404,7 @@ private struct CheckInResult: View {
                         .frame(width: 96, height: 96)
                     Image(systemName: "checkmark")
                         .font(.system(size: 40, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(GymPalette.background)
                 }
                 .scaleEffect(appeared ? 1 : 0.4)
                 .opacity(appeared ? 1 : 0)

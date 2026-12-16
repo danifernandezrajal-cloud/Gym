@@ -393,7 +393,8 @@ extension DemoChallenge {
                     goal: server.weeklyTarget * server.durationWeeks, stakeKind: server.stakeKind)
             },
             rematchCode: server.rematchCode,
-            photoPath: server.photoPath)
+            photoPath: server.photoPath,
+            endsAt: calendar.date(byAdding: .day, value: server.durationWeeks * 7, to: start))
     }
 
     private static func reactions(to checkIn: UUID, in server: ServerChallenge, me: UUID) -> [DemoReaction] {

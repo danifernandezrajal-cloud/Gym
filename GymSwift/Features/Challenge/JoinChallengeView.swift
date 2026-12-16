@@ -46,8 +46,7 @@ struct JoinChallengeView: View {
                             .focused($codeFocused)
                             .font(.title3.bold().monospaced())
                             .padding(18)
-                            .background(GymPalette.surface, in: RoundedRectangle(cornerRadius: 17))
-                            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(GymPalette.line))
+                            .shadSurface()
                             .accessibilityLabel("Challenge code")
                             .onChange(of: code) { _, text in
                                 let clean = String(text.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }

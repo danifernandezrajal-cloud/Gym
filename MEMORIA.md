@@ -4,7 +4,7 @@ Contexto compartido entre chats. Léelo antes de empezar y actualízalo al termi
 cambia lo que ya no sea cierto en vez de añadir un diario. El repo es público: nada de claves,
 contraseñas ni datos personales.
 
-_Última actualización: 16 de diciembre de 2026_
+_Última actualización: 16 de diciembre de 2026 (tarde)_
 
 ## Qué es
 
@@ -30,13 +30,14 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Entrar con Google | Sin empezar; el botón solo sale con datos de ejemplo |
 | Check-in con foto (fase 2) y foto de perfil compartida | Hecho; base de datos y app probadas por separado. Falta probarlo en un iPhone real |
 | Chat, reacciones, resultados, revancha, salir o cancelar | Hecho; base de datos y app probadas por separado. Falta probarlo en iPhones reales |
-| Elegir el día de empiece, empezar ya, y crear o unirse a más retos desde dentro | Hecho; base de datos probada, la app sin compilar |
-| Foto de grupo de cada reto | Hecho; solo la pone quien crea el reto y solo la ve el grupo. Base de datos probada; la app, sin compilar |
+| Elegir el día de empiece, empezar ya, y crear o unirse a más retos desde dentro | Hecho; ya funciona en un iPhone real. «Start today» sin probar (hace falta un amigo dentro) |
+| Foto de grupo de cada reto | Hecho; solo la pone quien crea el reto y solo la ve el grupo. Se ve en un iPhone real |
 | Avisos y toques ("nudges") | Hecho, pero no se envía nada hasta poner la clave de Apple en Supabase |
 
 ## Siguiente paso
 
-Compilar la rama `claude/vibrant-cori-b0lxdb` en el Mac y probarla. Preparar TestFlight para que los amigos
+Compilar en el Mac la rama `claude/amazing-gauss-l05dme` (un solo botón de invitar antes de empezar y cabecera
+de Round fija al cambiar entre Race y Chat) y pasar los tests. Preparar TestFlight para que los amigos
 instalen la app. Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los
 métodos de acceso de Supabase. El primer reto real (creado para el lunes 21) ya no empieza solo: espera a que entre
 un amigo, y entonces se puede empezar ese mismo día con «Start today».
@@ -45,10 +46,6 @@ Para activar los avisos: crear en la web de Apple Developer una clave de tipo AP
 Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Luego, probarlos en un iPhone real.
 
 Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empezar.
-
-En la rama `claude/vibrant-cori-b0lxdb`, sin poder compilar: colores nuevos (verde, dorado, color por amigo,
-confeti), foto de grupo, elegir el día de empiece, «Start today» y el botón «+» de Today para crear otro reto o
-unirse con un código. Falta compilarlo en el Mac, pasar los tests y revisar cómo se ve.
 
 ## Decisiones tomadas
 

@@ -29,6 +29,11 @@ struct RoundView: View {
         mine.first { $0.id == selectedID } ?? mine.first ?? .madrid
     }
 
+    /// The starting line has its own invite button, so the header one would repeat it.
+    private var showsStartingLine: Bool {
+        mode != .chat && challenge.result == nil && challenge.isUpcoming
+    }
+
     private var eyebrow: String {
         challenge.isUpcoming || challenge.result != nil
             ? "\(challenge.weeklyTarget) per week · \(challenge.durationWeeks) weeks"
@@ -57,7 +62,7 @@ struct RoundView: View {
                                     .minimumScaleFactor(0.7)
                             }
                             Spacer()
-                            if challenge.canInvite {
+                            if challenge.canInvite && !showsStartingLine {
                                 Button { showingInvite = true } label: {
                                     Image(systemName: "person.badge.plus")
                                         .font(.system(size: 18, weight: .semibold))
@@ -81,7 +86,7 @@ struct RoundView: View {
                         } else if let result = challenge.result {
                             ResultView(challenge: challenge, result: result)
                                 .id(challenge.id)
-                        } else if challenge.isUpcoming {
+                        } else if showsStartingLine {
                             StartingLine(challenge: challenge) {
                                 showingInvite = true
                             }

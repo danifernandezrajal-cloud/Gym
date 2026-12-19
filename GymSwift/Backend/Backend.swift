@@ -105,7 +105,8 @@ struct ServerChallenge: Decodable, Equatable {
 
     let id: UUID
     let name: String
-    let weeklyTarget: Int
+    /// Nil when there is no weekly goal and whoever goes most wins.
+    let weeklyGoal: Int?
     let durationWeeks: Int
     let stake: String
     let timezone: String
@@ -131,9 +132,12 @@ struct ServerChallenge: Decodable, Equatable {
         case creatorID = "creator_id", stakeKind = "stake_kind", messages = "challenge_messages"
         case reactions = "check_in_reactions", results = "challenge_results", rematchCode = "rematch_code"
         case photoPath = "photo_path"
-        case weeklyTarget = "weekly_target", durationWeeks = "duration_weeks", startsOn = "starts_on"
+        case weeklyGoal = "weekly_target", durationWeeks = "duration_weeks", startsOn = "starts_on"
         case status = "challenge_status", members = "challenge_members"
     }
+
+    /// As the app counts it: `GymRules.noGoal` when there is no weekly goal.
+    var weeklyTarget: Int { weeklyGoal ?? GymRules.noGoal }
 
     static let columns = """
         id,creator_id,name,weekly_target,duration_weeks,stake,stake_kind,timezone,starts_on,code,photo_path,\
@@ -147,7 +151,8 @@ struct ServerChallenge: Decodable, Equatable {
 struct InvitePreview: Decodable, Equatable {
     let name: String
     let inviterName: String?
-    let weeklyTarget: Int
+    /// Nil when there is no weekly goal.
+    let weeklyGoal: Int?
     let durationWeeks: Int
     let stake: String
     let status: ServerChallenge.Status
@@ -155,9 +160,11 @@ struct InvitePreview: Decodable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case name, stake, status
-        case inviterName = "inviter_name", weeklyTarget = "weekly_target"
+        case inviterName = "inviter_name", weeklyGoal = "weekly_target"
         case durationWeeks = "duration_weeks", isFull = "is_full"
     }
+
+    var weeklyTarget: Int { weeklyGoal ?? GymRules.noGoal }
 
     /// Why this invite can't be accepted, or nil when it can.
     var problem: String? {
@@ -248,12 +255,30 @@ struct SupabaseBackend: Backend {
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws {
         struct Params: Encodable {
             let p_name, p_stake, p_stake_kind, p_timezone, p_starts_on: String
-            let p_weekly_target, p_duration_weeks: Int
+            /// Sent as null for no weekly goal: the server needs the key either way.
+            let p_weekly_target: Int?
+            let p_duration_weeks: Int
+
+            enum CodingKeys: CodingKey {
+                case p_name, p_stake, p_stake_kind, p_timezone, p_starts_on, p_weekly_target, p_duration_weeks
+            }
+
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(p_name, forKey: .p_name)
+                try c.encode(p_stake, forKey: .p_stake)
+                try c.encode(p_stake_kind, forKey: .p_stake_kind)
+                try c.encode(p_timezone, forKey: .p_timezone)
+                try c.encode(p_starts_on, forKey: .p_starts_on)
+                try c.encode(p_weekly_target, forKey: .p_weekly_target)
+                try c.encode(p_duration_weeks, forKey: .p_duration_weeks)
+            }
         }
         try await client.rpc("create_challenge", params: Params(
             p_name: draft.name, p_stake: draft.stake, p_stake_kind: draft.stakeKind == .reward ? "reward" : "forfeit",
             p_timezone: timezone, p_starts_on: draft.startDayText,
-            p_weekly_target: draft.weeklyTarget, p_duration_weeks: draft.durationWeeks
+            p_weekly_target: GymRules.hasGoal(draft.weeklyTarget) ? draft.weeklyTarget : nil,
+            p_duration_weeks: draft.durationWeeks
         )).execute()
     }
 

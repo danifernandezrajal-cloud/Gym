@@ -52,7 +52,7 @@ struct ResultView: View {
                                 }
                             }
                             Spacer()
-                            Text("\(row.visits)/\(result.goal)")
+                            Text(challenge.hasGoal ? "\(row.visits)/\(result.goal)" : "\(row.visits)")
                                 .font(BrandType.title(17))
                                 .foregroundStyle(GymPalette.ink)
                         }

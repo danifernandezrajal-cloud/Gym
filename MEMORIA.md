@@ -32,6 +32,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Chat, reacciones, resultados, revancha, salir o cancelar | Hecho; base de datos y app probadas por separado. Falta probarlo en iPhones reales |
 | Elegir el día de empiece, empezar ya, y crear o unirse a más retos desde dentro | Hecho; ya funciona en un iPhone real. «Start today» sin probar (hace falta un amigo dentro) |
 | Foto de grupo de cada reto | Hecho; solo la pone quien crea el reto y solo la ve el grupo. Se ve en un iPhone real |
+| Reto sin objetivo semanal («No goal · most visits wins») | Hecho; base de datos probada y aplicada en GymShift, la app compila y pasan los tests. Falta probarlo en un iPhone real |
 | Avisos y toques ("nudges") | Hecho, pero no se envía nada hasta poner la clave de Apple en Supabase |
 
 ## Siguiente paso
@@ -50,6 +51,10 @@ Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empeza
 ## Decisiones tomadas
 
 - Las reglas de un reto no cambian después de crearlo: se cancela y se crea otro.
+- El objetivo semanal es de 3 a 6 visitas, o ninguno: entonces gana quien más va, sin mínimo. Sin objetivo no hay
+  porcentajes, ni «te faltan X», ni semana completada; la clasificación enseña visitas. En la app se guarda como 7
+  por semana (`GymRules.noGoal`) y en el servidor como vacío. Las versiones viejas de la app no entienden un reto
+  sin objetivo: hay que actualizarla antes de crear uno.
 - Quien lo crea elige el día de empiece: hoy o cualquier día de los próximos 60. Las semanas son de 7 días desde
   ese día, sea el día de la semana que sea. Va en la zona horaria de quien lo crea. De 2 a 8 personas.
 - Nunca empieza con una sola persona: si llega el día y nadie más ha entrado, espera y empieza el día que entra
@@ -63,7 +68,8 @@ Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empeza
 - Los empates en el último puesto se muestran como empate; si todos van igual, nadie va último.
 - Las visitas de más no pasan a otra semana.
 - Gana quien más visitas tenga y paga quien menos. Los empates comparten puesto; si empatan todos, nadie gana ni paga.
-- La revancha repite las reglas con una apuesta nueva. Solo puede haber una a la vez.
+- La revancha repite las reglas con una apuesta nueva. Solo puede haber una a la vez. Empieza en cuanto se crea
+  (no el lunes siguiente), así que arranca el día que entra el primer amigo: una ronda detrás de otra, sin hueco.
 - Los avisos van agrupados y respetan las horas de silencio. Un toque al día por amigo y reto.
 - El servidor calcula horas, recuentos y ganadores; la app nunca.
 - Al borrar una cuenta, los amigos conservan los retos ya empezados y esa persona queda como anónima.

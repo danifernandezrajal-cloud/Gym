@@ -341,7 +341,7 @@ extension DemoChallenge {
                 let nth = member.visits.filter { $0.week == visit.week && $0.day <= visit.day }.count
                 let photo = PhotoRef(bucket: .checkIns, path: "\(userID.uuidString)/\(checkIn.id.uuidString).jpg".lowercased())
                 let time = Self.time(checkIn.checkedInAt)
-                let label = "\(nth)/\(server.weeklyTarget)"
+                let label = server.weeklyGoal.map { "\(nth)/\($0)" } ?? "\(nth) this week"
                 dated.append((checkIn.checkedInAt, DemoChatItem(
                     id: checkIn.id.uuidString, time: time,
                     kind: .checkIn(person: person.name, visit: label, caption: checkIn.caption ?? "",

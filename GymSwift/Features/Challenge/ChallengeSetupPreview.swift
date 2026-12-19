@@ -75,6 +75,9 @@ struct ChallengeSetupPreview: View {
                     draft.weeklyTarget = amount
                 }
             }
+            option("No goal · most visits wins", selected: draft.weeklyTarget == GymRules.noGoal) {
+                draft.weeklyTarget = GymRules.noGoal
+            }
         }
     }
 
@@ -144,7 +147,8 @@ struct ChallengeSetupPreview: View {
                 }
             GymCard {
                 VStack(alignment: .leading, spacing: 15) {
-                    rule("\(draft.weeklyTarget) visits per week", "calendar")
+                    rule(GymRules.hasGoal(draft.weeklyTarget) ? "\(draft.weeklyTarget) visits per week" : "Most visits wins",
+                         "calendar")
                     rule("\(draft.durationWeeks) weeks", "clock")
                     if DemoChallenge.live == nil {
                         rule("At least 90% verified completion", "checkmark.seal")

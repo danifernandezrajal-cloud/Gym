@@ -17,6 +17,7 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 - It never starts alone: if the day comes with only its creator, it stays `upcoming` and starts the day a friend joins. 30 days past its day with nobody else, it is `not_started` and can't be joined.
 - Once a friend is in, the creator can start it today with `start_challenge_now`.
 - 2 to 8 people.
+- A weekly goal of 3 to 6 visits, or none (`weekly_target` null): then whoever goes most wins.
 - Joining is accepting the rules. Nobody joins, leaves or cancels after the start.
 - Seeing an invite requires being signed in; 20 code lookups per person every 15 minutes.
 - Only members can read a challenge, its crew, and their names and photos.
@@ -32,8 +33,9 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 ## Rules in phases 3 to 5
 
 - Messages and reactions are only for the crew of that challenge. Nobody edits them or deletes other people's.
-- Results exist once a round is over. Each week counts at most its target. Most visits wins, fewest pays, ties share the place, and if everyone ties nobody does. Deleted accounts can't win or pay.
-- A rematch keeps the name, target, length and timezone, with a new stake, and only one can be waiting or running. Friends join with its code.
+- Results exist once a round is over. Each week counts at most its target; without one, every visit counts. Most visits wins, fewest pays, ties share the place, and if everyone ties nobody does. Deleted accounts can't win or pay.
+- A rematch keeps the name, target, length and timezone, with a new stake, and only one can be waiting or running.
+  It starts today (not next Monday), so it begins the day the first friend joins. Friends join with its code.
 - Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge.
 
 ## Notifications

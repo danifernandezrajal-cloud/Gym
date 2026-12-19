@@ -14,8 +14,13 @@ final class GymRulesTests: XCTestCase {
         draft.stake = "   "
         XCTAssertFalse(draft.isValid)
         draft.stake = "Loser buys dinner"
-        draft.weeklyTarget = 7
+        draft.weeklyTarget = 2
         XCTAssertFalse(draft.isValid)
+        draft.weeklyTarget = 8
+        XCTAssertFalse(draft.isValid)
+        // No weekly goal: whoever goes most wins.
+        draft.weeklyTarget = GymRules.noGoal
+        XCTAssertTrue(draft.isValid)
         draft.weeklyTarget = 4
         draft.durationWeeks = 5
         XCTAssertFalse(draft.isValid)
@@ -161,5 +166,26 @@ final class GymRulesTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: NotificationPrefs.quietKey))
         XCTAssertNil(defaults.object(forKey: "notify_nudges"))
         XCTAssertNil(LocalChallenge.load(from: defaults))
+    }
+
+    func testWithoutAWeeklyGoalEveryVisitCountsAndNoWeekIsEverDone() {
+        XCTAssertFalse(GymRules.hasGoal(GymRules.noGoal))
+        XCTAssertTrue(GymRules.hasGoal(3))
+        XCTAssertEqual(GymRules.goalText(GymRules.noGoal), "Most visits wins")
+        XCTAssertEqual(GymRules.perWeek(4), "4 per week")
+
+        let free = DemoChallenge(id: "free", name: "Free", currentWeek: 2, durationWeeks: 4,
+                                 weeklyTarget: GymRules.noGoal, stake: "Dinner",
+                                 members: [.init(id: DemoChallenge.meID, name: "Dani", weekCount: 6, verifiedTotal: 11)],
+                                 posts: [])
+        XCTAssertFalse(free.hasGoal)
+        // A sixth visit this week still counts, and there is no week to complete.
+        let outcome = GymRules.checkInOutcome([free])[0]
+        XCTAssertEqual(outcome.after, 7)
+        XCTAssertFalse(outcome.completesWeek)
+        XCTAssertFalse(outcome.wasAlreadyDone)
+        // Nothing is "missing" without a goal, so it never comes first as the most urgent.
+        XCTAssertNil(GymRules.mostUrgent([free]))
+        XCTAssertEqual(GymRules.mostUrgent([free, .madrid])?.id, DemoChallenge.madrid.id)
     }
 }

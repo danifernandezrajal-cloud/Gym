@@ -5,9 +5,9 @@ import XCTest
 final class ServerChallengeTests: XCTestCase {
     private let me = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
 
-    private func challenge(status: String, startsOn: String = "2026-12-21", timezone: String = "Europe/Madrid", myVisits: String = "", extra: String = "\"challenge_results\":null") throws -> ServerChallenge {
+    private func challenge(status: String, startsOn: String = "2026-12-21", timezone: String = "Europe/Madrid", myVisits: String = "", extra: String = "\"challenge_results\":null", goal: String = "4") throws -> ServerChallenge {
         let json = """
-        {"id":"22222222-2222-2222-2222-222222222222","name":"Madrid Grind","weekly_target":4,"duration_weeks":8,
+        {"id":"22222222-2222-2222-2222-222222222222","name":"Madrid Grind","weekly_target":\(goal),"duration_weeks":8,
          "stake":"Loser buys dinner","timezone":"\(timezone)","starts_on":"\(startsOn)","code":"ABCD2345","creator_id":"11111111-1111-1111-1111-111111111111","stake_kind":"forfeit","rematch_code":null,
          "challenge_messages":[{"id":"55555555-5555-5555-5555-555555555555","user_id":"11111111-1111-1111-1111-111111111111","body":"Hola","created_at":"2026-12-22T18:30:00+00:00"},
           {"id":"66666666-6666-6666-6666-666666666666","user_id":"77777777-7777-7777-7777-777777777777","body":"Adios","created_at":"2026-12-22T18:40:00+00:00"}],
@@ -159,5 +159,17 @@ final class ServerChallengeTests: XCTestCase {
         for status in ["cancelled", "not_started"] {
             XCTAssertNil(DemoChallenge(server: try challenge(status: status), me: me))
         }
+    }
+
+    func testAChallengeWithNoWeeklyGoalCountsEveryVisit() throws {
+        let server = try challenge(status: "active", startsOn: "2026-12-14",
+                                   myVisits: (14...19).map { "{\"day\":\"2026-12-\($0)\",\"week\":1,\"check_ins\":null}" }.joined(separator: ","),
+                                   goal: "null")
+        XCTAssertNil(server.weeklyGoal)
+        XCTAssertEqual(server.weeklyTarget, GymRules.noGoal)
+        let challenge = try XCTUnwrap(DemoChallenge(server: server, me: me, now: at("2026-12-22T12:00:00Z")))
+        XCTAssertFalse(challenge.hasGoal)
+        // Six visits in a week all count: nothing caps them at a goal.
+        XCTAssertEqual(challenge.me?.verifiedTotal, 6)
     }
 }

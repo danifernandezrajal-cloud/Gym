@@ -39,6 +39,34 @@ final class OnboardingUITests: XCTestCase {
         tap(app.buttons["Check in"].firstMatch, until: app.staticTexts["Nothing to check in to yet."])
     }
 
+    func testAChallengeCanHaveNoWeeklyGoal() {
+        let app = XCUIApplication()
+        launchFresh(app)
+
+        tap(app.buttons["Start a challenge"], until: app.staticTexts["How often will you show up?"])
+        app.buttons["No goal · most visits wins"].tap()
+        tap(app.buttons["Continue"], until: app.buttons["4 weeks"])
+        let stake = app.textFields["Reward or forfeit description"]
+        tap(app.buttons["Continue"], until: stake)
+        stake.tap()
+        stake.typeText("Loser buys dinner\n")
+        let challengeName = app.textFields["Challenge name"]
+        tap(app.buttons["Continue"], until: challengeName)
+        challengeName.tap()
+        challengeName.typeText("Free Crew\n")
+        XCTAssertTrue(app.staticTexts["Most visits wins"].waitForExistence(timeout: 5))
+        tap(app.buttons["Create challenge"], until: app.textFields["Your name"])
+        enterName(in: app)
+
+        let notice = app.alerts["Invites aren't available yet"]
+        XCTAssertTrue(app.staticTexts["Free Crew"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Most visits wins'")).firstMatch.exists)
+        XCTAssertFalse(notice.exists)
+        app.buttons["I'll invite them later"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No weekly goal'")).firstMatch
+            .waitForExistence(timeout: 5))
+    }
+
     func testJoinNeedsTheCodeAndNeverAsksToSignIn() {
         let app = XCUIApplication()
         launchFresh(app)
@@ -325,8 +353,9 @@ final class OnboardingUITests: XCTestCase {
         let rematch = app.buttons["Start a rematch"]
         XCTAssertTrue(rematch.waitForExistence(timeout: 10))
         for _ in 0..<4 where !rematch.isHittable { app.swipeUp() }
-        // Straight to the new round's starting line.
+        // Straight to the new round's starting line: it starts today, as soon as a friend is in.
         tap(rematch, until: app.buttons["Invite friends"])
+        XCTAssertTrue(app.staticTexts["Day one is the day a friend joins."].exists)
     }
 
     /// Taps, and taps again only if the screen didn't move on: a tap that lands while an

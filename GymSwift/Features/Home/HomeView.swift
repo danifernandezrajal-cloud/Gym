@@ -427,11 +427,14 @@ private struct CheckInResult: View {
                                     Text(item.name)
                                         .font(BrandType.title(17))
                                         .foregroundStyle(GymPalette.ink)
-                                    Text(item.completesWeek ? "Week done" : item.wasAlreadyDone ? "Already done · keeps your streak safe" : "\(item.target - item.after) to go")
+                                    Text(!GymRules.hasGoal(item.target) ? (item.after == 1 ? "1 this week" : "\(item.after) this week")
+                                         : item.completesWeek ? "Week done" : item.wasAlreadyDone ? "Already done · keeps your streak safe" : "\(item.target - item.after) to go")
                                         .font(.caption.weight(item.completesWeek ? .semibold : .regular))
                                         .foregroundStyle(item.completesWeek ? GymPalette.good : GymPalette.muted)
                                 }
                                 Spacer()
+                                // Without a weekly goal there is no score out of it.
+                                if GymRules.hasGoal(item.target) {
                                 HStack(spacing: 6) {
                                     if !item.wasAlreadyDone {
                                         Text("\(item.before)/\(item.target)")
@@ -445,6 +448,7 @@ private struct CheckInResult: View {
                                         .foregroundStyle(GymPalette.ink)
                                 }
                                 .font(BrandType.display(18))
+                                }
                             }
                             .padding(.vertical, 12)
                             .overlay(alignment: .top) {

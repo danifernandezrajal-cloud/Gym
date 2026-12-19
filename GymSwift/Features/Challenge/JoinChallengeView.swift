@@ -90,7 +90,7 @@ struct JoinChallengeView: View {
                     .foregroundStyle(GymPalette.accent)
                 Text(invite.name)
                     .font(.title2.bold())
-                Label("\(invite.weeklyTarget) visits per week", systemImage: "calendar")
+                Label(invite.weeklyGoal.map { "\($0) visits per week" } ?? "Most visits wins", systemImage: "calendar")
                 Label("\(invite.durationWeeks) weeks", systemImage: "clock")
                 Label("Photo check-ins", systemImage: "camera")
                 Label(invite.stake, systemImage: "trophy")

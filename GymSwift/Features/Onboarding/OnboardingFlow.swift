@@ -153,7 +153,7 @@ struct OnboardingFlow: View {
                             Text(chosenPath == .join ? "Madrid Grind" : draft.name)
                                 .font(BrandType.title(17))
                                 .foregroundStyle(GymPalette.ink)
-                            Text(chosenPath == .join ? "4 per week · Loser buys dinner" : "\(draft.weeklyTarget) per week · Invite friends right after")
+                            Text(chosenPath == .join ? "4 per week · Loser buys dinner" : "\(GymRules.perWeek(draft.weeklyTarget)) · Invite friends right after")
                                 .font(.caption)
                                 .foregroundStyle(GymPalette.muted)
                         }

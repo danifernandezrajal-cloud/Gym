@@ -19,7 +19,7 @@ final class FakeBackend: Backend {
         name = "Dani"
         add(name: "Real Crew", target: 4, weeks: 8, stake: "Loser buys dinner", code: "FR2END22", others: ["Lucas"], running: true)
         if finished {
-            mine[0] = ServerChallenge(id: mine[0].id, name: "Real Crew", weeklyTarget: 4, durationWeeks: 4, stake: "Loser buys dinner",
+            mine[0] = ServerChallenge(id: mine[0].id, name: "Real Crew", weeklyGoal: 4, durationWeeks: 4, stake: "Loser buys dinner",
                 timezone: TimeZone.current.identifier, startsOn: Self.day(.now.addingTimeInterval(-29 * 86_400)),
                 code: "FR2END22", status: .finished, members: mine[0].members,
                 results: [.init(memberID: mine[0].members[1].id, visits: 15, won: true, pays: false),
@@ -43,7 +43,7 @@ final class FakeBackend: Backend {
     func startChallengeNow(_ id: UUID) async throws {
         guard let c = mine.firstIndex(where: { $0.id == id }), mine[c].members.count >= 2 else { return }
         let old = mine[c]
-        mine[c] = ServerChallenge(id: old.id, name: old.name, weeklyTarget: old.weeklyTarget, durationWeeks: old.durationWeeks,
+        mine[c] = ServerChallenge(id: old.id, name: old.name, weeklyGoal: old.weeklyGoal, durationWeeks: old.durationWeeks,
             stake: old.stake, timezone: old.timezone, startsOn: Self.day(.now), code: old.code, status: .active,
             creatorID: old.creatorID, members: old.members, messages: old.messages, reactions: old.reactions,
             photoPath: old.photoPath)
@@ -51,7 +51,7 @@ final class FakeBackend: Backend {
 
     func previewInvite(code: String) async throws -> InvitePreview? {
         guard code == "FR2END22" else { return nil }
-        return InvitePreview(name: "Real Crew", inviterName: "Lucas", weeklyTarget: 4, durationWeeks: 8,
+        return InvitePreview(name: "Real Crew", inviterName: "Lucas", weeklyGoal: 4, durationWeeks: 8,
                              stake: "Loser buys dinner", status: .upcoming, isFull: false)
     }
 
@@ -118,7 +118,9 @@ final class FakeBackend: Backend {
     func createRematch(of id: UUID, stake: String, stakeKind: String) async throws {
         guard let c = mine.firstIndex(where: { $0.id == id }) else { return }
         mine[c].rematchCode = "REMATCH2"
-        add(name: mine[c].name, target: 4, weeks: 4, stake: stake, code: "REMATCH2", others: [], createdByMe: true)
+        // Like the server: same rules, starting today, waiting for a friend.
+        add(name: mine[c].name, target: mine[c].weeklyTarget, weeks: mine[c].durationWeeks, stake: stake,
+            code: "REMATCH2", others: [], createdByMe: true, startsOn: .now)
     }
 
     func deleteAccount() async throws {
@@ -134,7 +136,7 @@ final class FakeBackend: Backend {
         let days = GymRules.daysUntilNextMonday(from: .now, calendar: calendar) - (running ? 7 : 0)
         let start = startsOn ?? calendar.date(byAdding: .day, value: days, to: .now)!
         mine.append(ServerChallenge(
-            id: UUID(), name: name, weeklyTarget: target, durationWeeks: weeks, stake: stake,
+            id: UUID(), name: name, weeklyGoal: GymRules.hasGoal(target) ? target : nil, durationWeeks: weeks, stake: stake,
             timezone: TimeZone.current.identifier,
             startsOn: Self.day(start), code: code, status: running ? .active : .upcoming,
             creatorID: createdByMe ? me : nil,

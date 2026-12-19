@@ -126,7 +126,7 @@ struct InviteCard: View {
                 .tracking(-0.8)
                 .foregroundStyle(GymPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("\(weeklyTarget) visits a week · \(weeks) weeks · photo check-ins")
+            Text("\(GymRules.goalText(weeklyTarget)) · \(weeks) weeks · photo check-ins")
                 .font(.subheadline)
                 .foregroundStyle(GymPalette.muted)
             Label(stake, systemImage: "trophy.fill")
@@ -259,7 +259,7 @@ struct ShareInviteAction: View {
 
     var body: some View {
         if let challenge, let code = challenge.code {
-            ShareLink(item: "Join \u{201C}\(challenge.name)\u{201D} on allin: \(challenge.weeklyTarget) gym visits a week for \(challenge.durationWeeks) weeks. At stake: \(challenge.stake). Your code: \(code)") {
+            ShareLink(item: "Join \u{201C}\(challenge.name)\u{201D} on allin: \(challenge.hasGoal ? "\(challenge.weeklyTarget) gym visits a week" : "whoever goes to the gym most wins") for \(challenge.durationWeeks) weeks. At stake: \(challenge.stake). Your code: \(code)") {
                 Label("Share invite", systemImage: "square.and.arrow.up")
                     .font(BrandType.title(17))
                     .foregroundStyle(GymPalette.background)

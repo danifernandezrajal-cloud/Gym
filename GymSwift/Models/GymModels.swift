@@ -2,6 +2,7 @@ import Foundation
 
 struct ChallengeDraft: Equatable {
     var name = ""
+    /// 3 to 6 visits a week, or `GymRules.noGoal`: no weekly goal, whoever goes most wins.
     var weeklyTarget = 4
     var durationWeeks = 4
     var stake = ""
@@ -19,7 +20,7 @@ struct ChallengeDraft: Equatable {
     var isValid: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && (3...6).contains(weeklyTarget)
+            && ((3...6).contains(weeklyTarget) || weeklyTarget == GymRules.noGoal)
             && [4, 6, 8, 12].contains(durationWeeks)
     }
 }
@@ -151,6 +152,9 @@ struct DemoChallenge: Identifiable {
         let today = Calendar.current.startOfDay(for: .now)
         return Calendar.current.date(byAdding: .day, value: days, to: today) ?? today
     }
+
+    /// False when there is no weekly goal and whoever goes most wins.
+    var hasGoal: Bool { GymRules.hasGoal(weeklyTarget) }
 
     /// Nobody joins a real challenge once it starts.
     var canInvite: Bool { code == nil || isUpcoming }
@@ -310,7 +314,7 @@ struct LocalChallenge: Codable, Equatable {
             members: [.init(id: DemoChallenge.meID, name: me, weekCount: 0, verifiedTotal: 0)],
             posts: [],
             chat: [
-                .init(id: "l1", time: "Today", kind: .system(text: "You created \(name) · \(weeklyTarget) visits a week", symbol: "sparkles", alert: false)),
+                .init(id: "l1", time: "Today", kind: .system(text: "You created \(name) · \(GymRules.goalText(weeklyTarget))", symbol: "sparkles", alert: false)),
                 .init(id: "l2", time: "Today", kind: .system(text: "Invite your crew. Their check-ins and messages land here.", symbol: "person.badge.plus", alert: false))
             ],
             startsIn: startsIn,
@@ -432,11 +436,28 @@ struct CheckInOutcome: Identifiable, Equatable {
     let after: Int
     let target: Int
 
-    var completesWeek: Bool { before < target && after >= target }
-    var wasAlreadyDone: Bool { before >= target }
+    /// Without a weekly goal there is no week to complete.
+    var completesWeek: Bool { GymRules.hasGoal(target) && before < target && after >= target }
+    var wasAlreadyDone: Bool { GymRules.hasGoal(target) && before >= target }
 }
 
 enum GymRules {
+    /// The weekly target of a challenge with no weekly goal, where whoever goes most wins. One
+    /// visit a day counts, so 7 a week never caps anything. The server stores it as no target.
+    static let noGoal = 7
+
+    static func hasGoal(_ weeklyTarget: Int) -> Bool { weeklyTarget < noGoal }
+
+    /// "4 visits a week", or "Most visits wins" when there is no weekly goal.
+    static func goalText(_ weeklyTarget: Int) -> String {
+        hasGoal(weeklyTarget) ? "\(weeklyTarget) visits a week" : "Most visits wins"
+    }
+
+    /// "4 per week", or "No weekly goal".
+    static func perWeek(_ weeklyTarget: Int) -> String {
+        hasGoal(weeklyTarget) ? "\(weeklyTarget) per week" : "No weekly goal"
+    }
+
     /// A short, readable invite code from the challenge name: up to six letters A–Z, then two digits.
     /// Placeholder until the server issues real, unguessable codes.
     static func inviteCode(for name: String) -> String {
@@ -542,7 +563,7 @@ enum GymRules {
     static func mostUrgent(_ challenges: [DemoChallenge]) -> DemoChallenge? {
         var best: (challenge: DemoChallenge, missing: Int)?
         for challenge in challenges {
-            guard let me = challenge.me else { continue }
+            guard let me = challenge.me, challenge.hasGoal else { continue }
             let missing = remaining(weekCount: me.weekCount, target: challenge.weeklyTarget)
             if missing > 0, missing > (best?.missing ?? 0) {
                 best = (challenge, missing)

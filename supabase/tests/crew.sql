@@ -74,15 +74,19 @@ begin
   -- Rematch: one at a time, and the others find its code
   perform set_config('request.jwt.claims', json_build_object('sub', carla, 'role', 'authenticated')::text, true);
   new_id := public.create_rematch(c.id, 'Coffee', 'forfeit');
+  -- It starts today, not next Monday; alone it waits for a friend
+  assert (select starts_on = (now() at time zone 'Europe/Madrid')::date and public.challenge_status(x) = 'upcoming'
+          from public.challenges x where id = new_id), 'rematch starts today, waiting for a friend';
   perform set_config('request.jwt.claims', json_build_object('sub', ana, 'role', 'authenticated')::text, true);
   begin
     perform public.create_rematch(c.id, 'Coffee', 'forfeit');
     raise exception 'SHOULD_HAVE_FAILED: second rematch';
   exception when others then assert sqlerrm = 'rematch_exists', sqlerrm; end;
   select public.rematch_code(x) into new_code from public.challenges x where id = c.id;
+  -- Once a friend joins, it is on
   assert public.join_challenge(new_code) = new_id, 'joins the rematch';
-  assert (select public.challenge_status(x) = 'upcoming' and weekly_target = 3 and stake = 'Coffee' and rematch_of = c.id
-          from public.challenges x where id = new_id), 'same rules, new stake';
+  assert (select public.challenge_status(x) = 'active' and weekly_target = 3 and stake = 'Coffee' and rematch_of = c.id
+          from public.challenges x where id = new_id), 'same rules, new stake, running straight away';
   perform set_config('request.jwt.claims', json_build_object('sub', dora, 'role', 'authenticated')::text, true);
   assert public.rematch_code(c) is null, 'outsider gets no code';
 

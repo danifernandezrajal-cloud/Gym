@@ -47,8 +47,8 @@ struct RoundView: View {
 
     private var subtitle: String {
         challenge.isUpcoming || challenge.result != nil
-            ? "\(challenge.weeklyTarget) per week · \(challenge.durationWeeks) weeks"
-            : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week"
+            ? "\(GymRules.perWeek(challenge.weeklyTarget)) · \(challenge.durationWeeks) weeks"
+            : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(GymRules.perWeek(challenge.weeklyTarget))"
     }
 
     var body: some View {
@@ -269,7 +269,9 @@ struct RoundView: View {
                     ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
                         LeaderRow(member: member,
                                   place: index + 1,
-                                  percent: member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek),
+                                  // Without a weekly goal the visits say it all.
+                                  percent: challenge.hasGoal
+                                      ? member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek) : nil,
                                   leads: index == 0 && !nobodyYet,
                                   inDanger: danger.contains { $0.id == member.id })
                     }
@@ -299,6 +301,7 @@ struct RoundView: View {
     /// "Santi is last · 3 to go this week"
     private func dangerText(_ danger: [DemoMember]) -> String {
         guard danger.count == 1 else { return "\(danger.count) tied for last" }
+        guard challenge.hasGoal else { return danger[0].isMe ? "You're last" : "\(danger[0].name) is last" }
         let missing = GymRules.remaining(weekCount: danger[0].weekCount, target: challenge.weeklyTarget)
         let who = danger[0].isMe ? "You're last" : "\(danger[0].name) is last"
         return missing == 0 ? who : "\(who) · \(missing) to go this week"
@@ -370,7 +373,7 @@ private struct CountdownRing: View {
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(GymPalette.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(challenge.weeklyTarget) per week")
+                        Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(GymRules.perWeek(challenge.weeklyTarget))")
                             .font(.subheadline)
                             .foregroundStyle(GymPalette.muted)
                     }
@@ -392,7 +395,8 @@ private struct CountdownRing: View {
 private struct LeaderRow: View {
     let member: DemoMember
     let place: Int
-    let percent: Int
+    /// Nil without a weekly goal.
+    let percent: Int?
     let leads: Bool
     let inDanger: Bool
 
@@ -424,20 +428,22 @@ private struct LeaderRow: View {
                     .foregroundStyle(GymPalette.muted)
             }
             Spacer(minLength: 8)
-            Text(verbatim: "\(percent)%")
-                .font(.system(size: 15, weight: .semibold).monospacedDigit())
-                .foregroundStyle(leads ? GymPalette.background : inDanger ? GymPalette.accent : GymPalette.ink)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(leads ? GymPalette.ink : inDanger ? GymPalette.accent.opacity(0.1) : GymPalette.raised,
-                            in: RoundedRectangle(cornerRadius: 6))
+            if let percent {
+                Text(verbatim: "\(percent)%")
+                    .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(leads ? GymPalette.background : inDanger ? GymPalette.accent : GymPalette.ink)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(leads ? GymPalette.ink : inDanger ? GymPalette.accent.opacity(0.1) : GymPalette.raised,
+                                in: RoundedRectangle(cornerRadius: 6))
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .gymGlass(in: shape)
         .overlay(shape.strokeBorder(border, lineWidth: leads ? 2 : 1))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(place). \(member.isMe ? "You" : member.name), \(percent)%\(inDanger ? ", last" : "")")
+        .accessibilityLabel("\(place). \(member.isMe ? "You" : member.name), \(percent.map { "\($0)%" } ?? "\(member.verifiedTotal) visits")\(inDanger ? ", last" : "")")
     }
 }
 
@@ -738,7 +744,8 @@ private struct ChatComposer: View {
 
 private struct RaceLane: View {
     let member: DemoMember
-    let percent: Int
+    /// Nil without a weekly goal: the lane has no finish line then.
+    let percent: Int?
     let inDanger: Bool
 
     var body: some View {
@@ -751,7 +758,7 @@ private struct RaceLane: View {
                 .minimumScaleFactor(0.8)
             GeometryReader { proxy in
                 let width = proxy.size.width
-                let progress = CGFloat(min(max(percent, 0), 100)) / 100
+                let progress = CGFloat(min(max(percent ?? 0, 0), 100)) / 100
                 let tokenSize: CGFloat = 34
                 // The token travels the whole lane, so 92% and 100% don't look the same.
                 let travelled = (width - tokenSize) * progress
@@ -767,14 +774,16 @@ private struct RaceLane: View {
                 .frame(height: proxy.size.height)
             }
             .frame(height: 40)
-            Text(verbatim: "\(percent)%")
-                .font(BrandType.title(15))
-                .foregroundStyle(inDanger ? GymPalette.accent : GymPalette.ink)
-                .frame(width: 44, alignment: .trailing)
+            if let percent {
+                Text(verbatim: "\(percent)%")
+                    .font(BrandType.title(15))
+                    .foregroundStyle(inDanger ? GymPalette.accent : GymPalette.ink)
+                    .frame(width: 44, alignment: .trailing)
+            }
         }
         .frame(height: 44)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(member.isMe ? "You" : member.name), \(percent)%\(inDanger ? ", last" : "")")
+        .accessibilityLabel("\(member.isMe ? "You" : member.name)\(percent.map { ", \($0)%" } ?? "")\(inDanger ? ", last" : "")")
     }
 
     private var token: some View {
@@ -920,8 +929,10 @@ struct ChallengeDetailView: View {
 
     private var allRules: [(symbol: String, title: String, detail: String)] {
         [
-            ("calendar", "\(challenge.weeklyTarget) visits a week",
-             "7 days from the start. Extra visits don't carry over to the next week."),
+            challenge.hasGoal
+                ? ("calendar", "\(challenge.weeklyTarget) visits a week",
+                   "7 days from the start. Extra visits don't carry over to the next week.")
+                : ("calendar", "Most visits wins", "No weekly goal. Every visit counts, one a day."),
             ("clock", "\(challenge.durationWeeks) weeks",
              challenge.isUpcoming ? challenge.startLabel + "."
                  : "Week \(challenge.currentWeek) of \(challenge.durationWeeks) now."),
@@ -961,13 +972,14 @@ struct ChallengeDetailView: View {
                                     }
                                 }
                                 .frame(height: 10)
-                                Text("\(week.done)/\(week.target)")
+                                Text(challenge.hasGoal ? "\(week.done)/\(week.target)" : "\(week.done)")
                                     .font(.footnote.weight(.semibold).monospacedDigit())
                                     .foregroundStyle(GymPalette.ink)
                                     .frame(width: 44, alignment: .trailing)
                             }
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("Week \(week.id): \(week.done) of \(week.target) visits as a crew")
+                            .accessibilityLabel(challenge.hasGoal ? "Week \(week.id): \(week.done) of \(week.target) visits as a crew"
+                                                : "Week \(week.id): \(week.done) visits as a crew")
                         }
                     }
                 }
@@ -1442,7 +1454,7 @@ private struct StartingLine: View {
                     SectionHeader(title: challenge.stake)
                         .padding(.bottom, 6)
                     ForEach(challenge.members) { member in
-                        RaceLane(member: member, percent: 0, inDanger: false)
+                        RaceLane(member: member, percent: challenge.hasGoal ? 0 : nil, inDanger: false)
                     }
                 }
             }

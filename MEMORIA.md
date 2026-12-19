@@ -4,7 +4,7 @@ Contexto compartido entre chats. Léelo antes de empezar y actualízalo al termi
 cambia lo que ya no sea cierto en vez de añadir un diario. El repo es público: nada de claves,
 contraseñas ni datos personales.
 
-_Última actualización: 17 de diciembre de 2026_
+_Última actualización: 19 de diciembre de 2026_
 
 ## Qué es
 
@@ -36,11 +36,8 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 
 ## Siguiente paso
 
-El rediseño de navegación ya está en `main`. Los tests de interfaz todavía buscan las pestañas Today y Round:
-hay que actualizarlos.
-
-Compilar `main` en el Mac (un solo botón de invitar antes de empezar y cabecera
-de Round fija al cambiar entre Race y Chat) y pasar los tests. Preparar TestFlight para que los amigos
+El rediseño de navegación ya está en `main`, compila en el Mac y los tests (también los de interfaz, ya
+adaptados a la página única del reto) pasan. Preparar TestFlight para que los amigos
 instalen la app. Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los
 métodos de acceso de Supabase. El primer reto real (creado para el lunes 21) ya no empieza solo: espera a que entre
 un amigo, y entonces se puede empezar ese mismo día con «Start today».
@@ -89,6 +86,8 @@ Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empeza
 
 - Los tests de interfaz que usan datos de ejemplo fallan a veces: tocan un botón mientras el teclado aún se
   cierra y el toque se pierde. Es cosa del test, no de la app; al repetirlos pasan.
+- Una vez, en el simulador, la app se quedó colgada (al 98% de procesador) al abrir y tocar varias veces seguidas
+  el desplegable del nombre del reto y luego «Rules & history». Al repetirlo con calma no pasó. Vigilarlo en un iPhone real.
 - Un reto terminado se ve durante 30 días; el que no llegó a empezar o se canceló desaparece sin explicación.
 - La foto que demuestra que se pagó la apuesta y compartir el resultado siguen siendo solo de ejemplo.
 - Antes de publicar en la App Store: al borrar la cuenta hay que revocar también el acceso de Apple.

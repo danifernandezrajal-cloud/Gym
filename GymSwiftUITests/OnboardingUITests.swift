@@ -1,7 +1,7 @@
 import XCTest
 
 final class OnboardingUITests: XCTestCase {
-    func testCreateReviewsRulesThenInvitesTheCrewBeforeShowingToday() {
+    func testCreateReviewsRulesThenInvitesTheCrewBeforeShowingTheChallenge() {
         let app = XCUIApplication()
         launchFresh(app)
 
@@ -32,11 +32,11 @@ final class OnboardingUITests: XCTestCase {
 
         // A fresh creator sees their own challenge waiting for friends, not the sample crew.
         XCTAssertTrue(app.buttons["Invite friends"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["What happens next"].exists)
+        XCTAssertTrue(app.buttons["Challenge: Morning Crew"].exists)
         XCTAssertFalse(app.staticTexts["Madrid Grind"].exists)
 
-        // Nothing has started, so there is nothing to check in to.
-        XCTAssertFalse(app.buttons["Check in"].firstMatch.exists)
+        // Nothing has started, so the camera says there is nothing to check in to.
+        tap(app.buttons["Check in"].firstMatch, until: app.staticTexts["Nothing to check in to yet."])
     }
 
     func testJoinNeedsTheCodeAndNeverAsksToSignIn() {
@@ -58,17 +58,17 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForExistence(timeout: 5))
     }
 
-    func testRoundSwitchesChallengeAndOpensTheVerdict() {
+    func testTheNameSwitchesChallengeAndOpensTheVerdict() {
         let app = XCUIApplication()
         joinSample(in: app)
 
-        app.tabBars.buttons["Round"].tap()
-        XCTAssertTrue(app.staticTexts["The race"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Rules and history for Madrid Grind"].exists)
-        app.buttons["Early Birds"].tap()
-        XCTAssertTrue(app.buttons["Rules and history for Early Birds"].waitForExistence(timeout: 5))
-        app.buttons["Madrid Grind"].tap()
+        pick("Early Birds", in: app)
+        pick("Madrid Grind", in: app)
+        XCTAssertTrue(app.staticTexts["Leading the race"].waitForExistence(timeout: 5))
 
+        tap(app.buttons["challenge-select"], until: app.buttons["Rules & history"])
+        tap(app.buttons["Rules & history"], until: app.buttons["History"])
+        tap(app.buttons["History"], until: app.buttons["See October's verdict"])
         app.buttons["See October's verdict"].tap()
         XCTAssertTrue(app.staticTexts["Willy wins October."].waitForExistence(timeout: 5))
         let proposal = app.buttons["Propose November rematch"]
@@ -79,18 +79,17 @@ final class OnboardingUITests: XCTestCase {
         proposal.tap()
         XCTAssertTrue(app.alerts["Rematch isn't available yet"].waitForExistence(timeout: 5))
         app.alerts.buttons["OK"].tap()
-        app.buttons["Close verdict"].tap()
-
-        app.buttons["Rules and history for Madrid Grind"].tap()
-        app.buttons["History"].tap()
-        XCTAssertTrue(app.buttons["See October's verdict"].waitForExistence(timeout: 5))
+        let close = app.buttons["Close verdict"]
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        tap(app.buttons["Back"], until: app.staticTexts["Leading the race"])
     }
 
-    func testRoundCanInviteMoreFriends() {
+    func testTheChallengeCanInviteMoreFriends() {
         let app = XCUIApplication()
         joinSample(in: app)
 
-        app.tabBars.buttons["Round"].tap()
+        pick("Madrid Grind", in: app)
         let invite = app.buttons["Invite friends to Madrid Grind"]
         XCTAssertTrue(invite.waitForExistence(timeout: 5))
         invite.tap()
@@ -103,12 +102,8 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         joinSample(in: app)
 
-        app.tabBars.buttons["Round"].tap()
-        let upcoming = app.buttons["Morning Crew, starts tomorrow"]
-        XCTAssertTrue(upcoming.waitForExistence(timeout: 5))
-        upcoming.tap()
-        XCTAssertTrue(app.staticTexts["The starting line"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Day one is tomorrow."].exists)
+        pick("Morning Crew · Starts tomorrow", in: app)
+        XCTAssertTrue(app.staticTexts["Day one is tomorrow."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Nudge Santi"].exists)
         app.buttons["Invite friends"].tap()
         XCTAssertTrue(app.staticTexts["Bring someone in."].waitForExistence(timeout: 5))
@@ -117,11 +112,8 @@ final class OnboardingUITests: XCTestCase {
     func testAppearanceIsChosenInYou() {
         let app = XCUIApplication()
         joinSample(in: app)
-        XCTAssertTrue(app.buttons["Check in"].firstMatch.exists)
         let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Appearance'")).firstMatch
-        tap(app.tabBars.buttons["You"], until: picker)
-        // Checking in belongs to Today and Round.
-        XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForNonExistence(timeout: 5))
+        tap(app.buttons["You"], until: picker)
         for _ in 0..<4 where !picker.isHittable { app.swipeUp() }
         let dark = app.buttons["Dark"]
         tap(picker, until: dark)
@@ -134,7 +126,7 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         joinSample(in: app)
 
-        app.tabBars.buttons["You"].tap()
+        app.buttons["You"].tap()
         let row = app.buttons["Notifications"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
@@ -153,7 +145,7 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         joinSample(in: app)
 
-        app.tabBars.buttons["You"].tap()
+        app.buttons["You"].tap()
         let delete = app.buttons["Delete account"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()
@@ -171,16 +163,15 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Join with an invite"].waitForExistence(timeout: 5))
     }
 
-    func testLatestCheckInOpensTheChallengeChat() {
+    func testTheChatOpensOnItsOwnScreen() {
         let app = XCUIApplication()
         joinSample(in: app)
 
-        let latest = app.buttons["Willy checked in, 4/4. Open the chat"]
-        XCTAssertTrue(latest.waitForExistence(timeout: 5))
-        latest.tap()
+        pick("Madrid Grind", in: app)
         let field = app.textFields["Message Madrid Grind"]
-        app.swipeUp()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        tap(app.buttons["Chat"], until: field)
+        // The chat has its own screen: no menu and no camera over it.
+        XCTAssertFalse(app.buttons["Check in"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Send message"].isEnabled)
         field.tap()
         field.typeText("On my way")
@@ -228,8 +219,9 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Invite friends"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Madrid Grind"].exists)
 
-        XCTAssertFalse(app.buttons["Check in"].firstMatch.exists)
-        tap(app.tabBars.buttons["You"], until: app.buttons["Sign out"])
+        tap(app.buttons["Check in"].firstMatch, until: app.staticTexts["Nothing to check in to yet."])
+        tap(app.buttons["Got it"], until: app.buttons["Invite friends"])
+        tap(app.buttons["You"], until: app.buttons["Sign out"])
         XCTAssertFalse(app.staticTexts["Rounds won"].exists)
         // The simulator has no camera, so the photo menu offers only the library here.
         let library = app.buttons["Choose from library"]
@@ -282,13 +274,13 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["PREVIEW · NOTHING WAS COUNTED"].exists)
 
         let post = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dani checked in · 1/4'")).firstMatch
-        let latest = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dani' AND label CONTAINS '1/4'")).firstMatch
-        tap(done, until: latest)
+        tap(done, until: app.buttons["Chat"])
 
-        // One visit a day: the button goes away until tomorrow.
-        XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForNonExistence(timeout: 10))
+        // One visit a day: the camera says so until tomorrow.
+        let doneForToday = app.staticTexts["You're done for today."]
+        tap(app.buttons["Check in"].firstMatch, until: doneForToday)
+        tap(app.buttons["Got it"], until: app.buttons["Chat"])
 
-        tap(app.tabBars.buttons.element(boundBy: 1), until: app.buttons["Chat"])
         tap(app.buttons["Chat"], until: post)
         let message = app.textFields["Message Real Crew"]
         message.tap()
@@ -318,7 +310,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["LUCAS INVITED YOU"].waitForExistence(timeout: 10))
         tap(app.buttons["I'm in"], until: app.buttons["Invite friends"])
         let leave = app.buttons["Leave challenge"]
-        tap(app.tabBars.buttons["Round"], until: leave)
+        XCTAssertTrue(leave.waitForExistence(timeout: 10))
         for _ in 0..<4 where !leave.isHittable { app.swipeUp() }
         let alert = app.alerts["Leave Real Crew?"]
         tap(leave, until: alert)
@@ -330,12 +322,11 @@ final class OnboardingUITests: XCTestCase {
         app.launchArguments += ["-fake-backend", "-fake-finished"]
         app.launch()
         XCTAssertTrue(app.staticTexts["You win."].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["Check in"].firstMatch.exists)
         let rematch = app.buttons["Start a rematch"]
-        tap(app.buttons["See the result"], until: rematch)
+        XCTAssertTrue(rematch.waitForExistence(timeout: 10))
         for _ in 0..<4 where !rematch.isHittable { app.swipeUp() }
         // Straight to the new round's starting line.
-        tap(rematch, until: app.staticTexts["The starting line"])
+        tap(rematch, until: app.buttons["Invite friends"])
     }
 
     /// Taps, and taps again only if the screen didn't move on: a tap that lands while an
@@ -366,7 +357,15 @@ final class OnboardingUITests: XCTestCase {
         if app.keyboards.buttons["Done"].exists { app.keyboards.buttons["Done"].tap() }
         tap(app.buttons["I'm in"], until: app.textFields["Your name"])
         enterName(in: app)
-        XCTAssertTrue(app.staticTexts["Your challenges"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["challenge-select"].waitForExistence(timeout: 20))
+    }
+
+    /// Picks a challenge from the menu under its name, at the top of the page.
+    private func pick(_ item: String, in app: XCUIApplication, line: UInt = #line) {
+        let option = app.buttons[item]
+        tap(app.buttons["challenge-select"], until: option, line: line)
+        option.tap()
+        XCTAssertTrue(app.buttons["Challenge: \(item.components(separatedBy: " · ")[0])"].waitForExistence(timeout: 5), line: line)
     }
 
     private func launchFresh(_ app: XCUIApplication) {

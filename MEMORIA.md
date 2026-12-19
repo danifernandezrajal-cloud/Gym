@@ -4,7 +4,7 @@ Contexto compartido entre chats. Léelo antes de empezar y actualízalo al termi
 cambia lo que ya no sea cierto en vez de añadir un diario. El repo es público: nada de claves,
 contraseñas ni datos personales.
 
-_Última actualización: 19 de diciembre de 2026_
+_Última actualización: 20 de diciembre de 2026_
 
 ## Qué es
 
@@ -46,7 +46,11 @@ un amigo, y entonces se puede empezar ese mismo día con «Start today».
 Para activar los avisos: crear en la web de Apple Developer una clave de tipo APNs y ponerla en Supabase (Edge Functions >
 Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Luego, probarlos en un iPhone real.
 
-Para que los amigos instalen la app hace falta TestFlight: propuesto, sin empezar.
+TestFlight: la app ya está preparada (compila en modo publicación, lleva el aviso de que no usa cifrado propio y la
+ficha de privacidad `GymSwift/PrivacyInfo.xcprivacy`). Falta, con la cuenta de Apple: crear la app en App Store Connect
+(`com.danielfernandezrajal.gymswift`), subirla desde Xcode (Product > Archive > Distribute App) e invitar a los amigos
+como probadores externos (la primera versión pasa una revisión de Apple). Cada subida nueva necesita subir el número
+`CURRENT_PROJECT_VERSION` en `project.yml`.
 
 ## Decisiones tomadas
 

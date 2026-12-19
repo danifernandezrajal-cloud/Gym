@@ -36,6 +36,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: allin
         INFOPLIST_KEY_NSCameraUsageDescription: allin uses the camera to take your check-in photos and your profile photo.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
   GymSwiftTests:

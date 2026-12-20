@@ -609,8 +609,7 @@ private struct MemberCard: View {
 
     /// Pick a line: it goes to them and into the crew's chat. Once a day per friend.
     private var nudge: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Nudge \(member.name)")
+        Group {
             if let sent {
                 Label("\(member.name), \(sent.text)", systemImage: "checkmark.circle.fill")
                     .font(.subheadline)
@@ -620,31 +619,32 @@ private struct MemberCard: View {
                     .gymGlass(in: RoundedRectangle(cornerRadius: 14))
                     .accessibilityLabel("Nudged \(member.name). Posted in the chat.")
             } else {
-                VStack(spacing: 8) {
+                // One button; the lines open in a menu, so the card stays short.
+                Menu {
                     ForEach(NudgeLine.allCases) { line in
-                        Button { send(line) } label: {
-                            HStack {
-                                Text(line.label)
-                                    .font(.subheadline)
-                                    .foregroundStyle(GymPalette.ink)
-                                    .multilineTextAlignment(.leading)
-                                Spacer(minLength: 8)
-                                if sending == line {
-                                    ProgressView()
-                                } else {
-                                    Image(systemName: "paperplane")
-                                        .foregroundStyle(GymPalette.muted)
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 46)
-                            .gymGlass(in: RoundedRectangle(cornerRadius: 14))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(sending != nil)
-                        .accessibilityLabel("Nudge \(member.name): \(line.label)")
+                        Button(line.label) { send(line) }
                     }
+                } label: {
+                    HStack(spacing: 10) {
+                        Text("👀")
+                        Text("Nudge \(member.name)")
+                            .font(.headline)
+                            .foregroundStyle(GymPalette.ink)
+                        Spacer(minLength: 8)
+                        if sending != nil {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(GymPalette.muted)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 52)
+                    .gymGlass(in: RoundedRectangle(cornerRadius: 14))
                 }
+                .disabled(sending != nil)
+                .accessibilityLabel("Nudge \(member.name)")
             }
         }
     }

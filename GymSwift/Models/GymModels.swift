@@ -85,6 +85,7 @@ struct DemoChatItem: Identifiable {
 /// The ready-made lines a nudge can carry. The server knows them by key and posts them in the chat.
 enum NudgeLine: String, CaseIterable, Identifiable {
     case membership, dinner, sneakers, treadmill, losers, now
+    case couch, wallet, ghost, rain, proof, mirror, crown, snail, series, clock, believe, grandma, bag, alarm
 
     var id: String { rawValue }
 
@@ -97,6 +98,20 @@ enum NudgeLine: String, CaseIterable, Identifiable {
         case .treadmill: "even the treadmill is asking about you"
         case .losers: "we're saving you a seat at the losers' table 😂"
         case .now: "gym. Now. No excuses 💪"
+        case .couch: "the couch called, it wants a break from you 🛋️"
+        case .wallet: "your wallet is getting nervous 💸"
+        case .ghost: "are you a ghost? Nobody's seen you at the gym 👻"
+        case .rain: "it doesn't rain inside the gym ☔"
+        case .proof: "we need proof you still exist 📸"
+        case .mirror: "the gym mirror forgot your face 🪞"
+        case .crown: "the crown isn't going to win itself 👑"
+        case .snail: "a snail just passed you in the standings 🐌"
+        case .series: "your series can wait, the gym can't 📺"
+        case .clock: "the week isn't over yet. Move it ⏳"
+        case .believe: "we believe in you. A little. Go 🙌"
+        case .grandma: "my grandma has more visits than you 👵"
+        case .bag: "your gym bag is collecting dust 🎒"
+        case .alarm: "set an alarm. Any alarm ⏰"
         }
     }
 

@@ -91,7 +91,7 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
   semana), sus 7 días de esta semana (✓ los que fue, hoy marcado y cuántas le faltan), una barra por semana y sus
   últimas fotos. La cuenta atrás grande se queda en la página (algo más pequeña); se probó una versión compacta con
   «Your week» en la página y Daniel prefirió la grande, con la semana solo en la ficha. Ya no hay franja «X is last · Nudge» bajo la clasificación: el
-  toque está en la ficha de cada amigo, con seis frases hechas y graciosas. El toque le llega a esa persona y además
+  toque está en la ficha de cada amigo: un botón «Nudge NAME» que abre un desplegable con 20 frases hechas y graciosas. El toque le llega a esa persona y además
   se publica en el chat del grupo con el nombre de quien lo manda, como una tarjeta dorada propia («Lucas nudged
   Santi»), no como un mensaje normal. Uno al día por amigo y reto. El chat se abre
   con un botón en su propia pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera
@@ -111,7 +111,9 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
   el desplegable del nombre del reto y luego «Rules & history». Al repetirlo con calma no pasó. Vigilarlo en un iPhone real.
 - Un reto terminado se ve durante 30 días; el que no llegó a empezar o se canceló desaparece sin explicación.
 - La foto que demuestra que se pagó la apuesta y compartir el resultado siguen siendo solo de ejemplo.
-- Antes de publicar en la App Store: al borrar la cuenta hay que revocar también el acceso de Apple.
+- Al borrar una cuenta hecha con Apple, la app pide a Apple confirmar y el servidor (función `revoke-apple`) quita el
+  acceso de allin a ese Apple ID, como exige Apple. Si falla, la cuenta se borra igual. Necesita una segunda clave de
+  Apple, con «Sign in with Apple», en Supabase como `APPLE_SIGNIN_KEY` y `APPLE_SIGNIN_KEY_ID`; sin ella no se revoca.
 
 ## Cómo trabajamos
 

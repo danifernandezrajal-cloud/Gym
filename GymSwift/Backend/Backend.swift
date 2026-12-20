@@ -38,6 +38,10 @@ protocol Backend {
     func removePushToken(_ token: String) async throws
     func saveNotificationSettings(_ settings: NotificationPrefs.Saved) async throws
     func nudge(_ person: UUID, in challenge: UUID, line: NudgeLine) async throws
+    /// True when the account was made with Sign in with Apple.
+    var usesApple: Bool { get }
+    /// Takes away allin's access to the person's Apple ID, with a fresh code from Apple.
+    func revokeApple(authorizationCode: String) async throws
     func deleteAccount() async throws
 }
 
@@ -421,6 +425,12 @@ struct SupabaseBackend: Backend {
 
     /// Postgres writes ids in lowercase and the access rules compare them as text.
     private func folder() throws -> String { try userID().uuidString.lowercased() }
+
+    var usesApple: Bool { client.auth.currentUser?.identities?.contains { $0.provider == "apple" } ?? false }
+
+    func revokeApple(authorizationCode: String) async throws {
+        try await client.functions.invoke("revoke-apple", options: .init(body: ["authorization_code": authorizationCode]))
+    }
 
     func deleteAccount() async throws {
         try await removePhotos(in: .checkIns)

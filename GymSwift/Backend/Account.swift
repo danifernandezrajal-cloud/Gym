@@ -251,7 +251,13 @@ final class Account: ObservableObject {
         clear()
     }
 
-    func deleteAccount() async throws {
+    /// Whether deleting needs Apple to confirm, so its access can be taken away too.
+    var usesApple: Bool { backend?.usesApple ?? false }
+
+    func deleteAccount(appleCode: String? = nil) async throws {
+        // Apple asks apps to revoke Sign in with Apple when the account goes. If that fails,
+        // the account is still deleted: removing the person's data matters more.
+        if let appleCode { try? await backend?.revokeApple(authorizationCode: appleCode) }
         try await backend?.deleteAccount()
         clear()
     }
@@ -416,6 +422,26 @@ extension DemoChallenge {
         date.formatted(Calendar.current.isDateInToday(date)
             ? .dateTime.hour().minute()
             : .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+    }
+}
+
+/// Asks Apple once more before deleting an account, for a short-lived code the server uses
+/// to revoke allin's access. Nil when the person cancels.
+@MainActor
+enum AppleConfirm {
+    static func code(using controller: AuthorizationController) async throws -> String? {
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        let result: ASAuthorizationResult
+        do {
+            result = try await controller.performRequest(request)
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            return nil
+        }
+        guard case .appleID(let credential) = result,
+              let code = credential.authorizationCode.flatMap({ String(data: $0, encoding: .utf8) }) else {
+            throw ASAuthorizationError(.invalidResponse)
+        }
+        return code
     }
 }
 

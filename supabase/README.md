@@ -36,11 +36,13 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 - Results exist once a round is over. Each week counts at most its target; without one, every visit counts. Most visits wins, fewest pays, ties share the place, and if everyone ties nobody does. Deleted accounts can't win or pay.
 - A rematch keeps the name, target, length and timezone, with a new stake, and only one can be waiting or running.
   It starts today (not next Monday), so it begins the day the first friend joins. Friends join with its code.
-- Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge. A nudge carries one of six ready-made lines (`membership`, `dinner`, `sneakers`, `treadmill`, `losers`, `now`) and is also posted in the crew's chat by whoever sent it.
+- Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge. A nudge carries one of 20 ready-made lines, by key (see `private.nudge_line`; the app's `NudgeLine` must match), and is also posted in the crew's chat by whoever sent it.
 
 ## Notifications
 
 Triggers and `private.queue_reminders()` fill `private.outbox`. Every minute `pg_cron` runs `private.dispatch_notifications()`, which calls the `send-notifications` Edge Function if something is waiting. The function shows a secret that only the database knows, claims what is due and sends it to Apple. It needs three secrets, set in the dashboard under Edge Functions > Secrets and never in this repository: `APNS_PRIVATE_KEY` (the contents of the `.p8` file), `APNS_KEY_ID` and `APNS_TEAM_ID`. Until then it claims nothing.
+
+Deleting an account made with Sign in with Apple first revokes allin's access to that Apple ID, as Apple requires. The app asks Apple again for a short-lived authorization code and sends it to the `revoke-apple` Edge Function (JWT required), which checks the code belongs to the signed-in person's Apple ID, exchanges it for a token and revokes it. It needs a second key, with Sign in with Apple enabled for the app: `APPLE_SIGNIN_KEY` (the `.p8` contents) and `APPLE_SIGNIN_KEY_ID`, with the team from `APNS_TEAM_ID`. Without them it answers `not_configured` and the account is deleted anyway. `{"check": true}` tells whether Apple accepts the key, using no one's data.
 
 ## API for signed-in people
 

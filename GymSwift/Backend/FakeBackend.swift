@@ -123,6 +123,9 @@ final class FakeBackend: Backend {
             code: "REMATCH2", others: [], createdByMe: true, startsOn: .now)
     }
 
+    var usesApple: Bool { false }
+    func revokeApple(authorizationCode: String) async throws {}
+
     func deleteAccount() async throws {
         signedIn = false
         name = ""

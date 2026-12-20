@@ -104,8 +104,12 @@ final class OnboardingUITests: XCTestCase {
         // A friend's card offers the nudge lines; with example data nothing is sent.
         let friend = app.buttons.matching(NSPredicate(format: "label CONTAINS 'this week' AND NOT label CONTAINS '. You,'")).firstMatch
         tap(friend, until: app.staticTexts["Week by week"])
-        let line = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nudge ' AND label CONTAINS 'dinner bill'")).firstMatch
-        for _ in 0..<3 where !line.isHittable { app.swipeUp() }
+        // One button opens the list of lines.
+        let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nudge '")).firstMatch
+        for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
+        let line = app.buttons["The dinner bill is getting closer 🍽️"]
+        tap(menu, until: line)
+        XCTAssertTrue(app.buttons["The couch called, it wants a break from you 🛋️"].exists)
         tap(line, until: app.alerts["Nudges aren't available yet"])
     }
 
@@ -115,9 +119,11 @@ final class OnboardingUITests: XCTestCase {
         app.launch()
         let lucas = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lucas' AND label CONTAINS 'this week'")).firstMatch
         XCTAssertTrue(lucas.waitForExistence(timeout: 10))
-        tap(lucas, until: app.staticTexts["Nudge Lucas"])
-        let line = app.buttons["Nudge Lucas: The dinner bill is getting closer 🍽️"]
-        for _ in 0..<3 where !line.isHittable { app.swipeUp() }
+        let menu = app.buttons["Nudge Lucas"]
+        tap(lucas, until: menu)
+        for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
+        let line = app.buttons["The dinner bill is getting closer 🍽️"]
+        tap(menu, until: line)
         let sent = app.descendants(matching: .any)["Nudged Lucas. Posted in the chat."]
         tap(line, until: sent)
         XCTAssertFalse(app.alerts.firstMatch.exists)

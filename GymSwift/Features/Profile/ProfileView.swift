@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import UserNotifications
 
@@ -6,6 +7,7 @@ struct ProfileView: View {
     let name: String
     let reset: () -> Void
     @EnvironmentObject private var account: Account
+    @Environment(\.authorizationController) private var authorization
     @State private var confirmReset = false
     @State private var editingName = false
     @State private var newName = ""
@@ -93,7 +95,13 @@ struct ProfileView: View {
         .sheet(isPresented: $showingDelete) {
             DeleteAccountView(name: name) {
                 if account.isLive {
-                    try await account.deleteAccount()
+                    var appleCode: String?
+                    if account.usesApple {
+                        // Apple confirms it's them; cancelling keeps the account.
+                        guard let code = try await AppleConfirm.code(using: authorization) else { return }
+                        appleCode = code
+                    }
+                    try await account.deleteAccount(appleCode: appleCode)
                 } else {
                     LocalAccount.erase()
                     showingDelete = false

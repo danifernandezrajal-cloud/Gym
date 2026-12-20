@@ -40,6 +40,8 @@ struct DemoMember: Identifiable {
     /// Verified visits per finished or current week, oldest first.
     var history: [Int] = []
     var wentToday = false
+    /// Days of this week they went, counted from the week's first day (0 to 6).
+    var weekdays: Set<Int> = []
     var avatarPath: String?
 
     var isMe: Bool { id == DemoChallenge.meID }
@@ -220,7 +222,8 @@ struct DemoChallenge: Identifiable {
                                                           reactions: [.init(emoji: "💪", count: 4), .init(emoji: "🔥", count: 2),
                                                                       .init(emoji: "🤨", count: 1)])),
             .init(id: "m5", time: "15 min ago", kind: .system(text: "Santi is in the danger zone: 3 visits to go", symbol: "exclamationmark.triangle", alert: true)),
-            .init(id: "m6", time: "12 min ago", kind: .message(person: "Lucas", text: "Santi, see you there at 7?"))
+            .init(id: "m6", time: "12 min ago", kind: .message(person: "Lucas", text: "Santi, see you there at 7?")),
+            .init(id: "m7", time: "5 min ago", kind: .message(person: "Lucas", text: "👀 Santi, the dinner bill is getting closer 🍽️"))
         ],
         pastRounds: [
             .init(id: "2025-10", month: "October", winner: "Willy", payer: "Santi", stake: "Loser buys dinner", paid: false, hasVerdict: true),
@@ -394,6 +397,18 @@ struct DemoDay: Identifiable {
         return (0..<7).map { day in
             .init(id: day, label: sampleWeek[(first + day) % 7].label,
                   mark: visited.contains(day) ? .visited : day < today ? .rest : day == today ? .today : .upcoming)
+        }
+    }
+
+    /// One person's current week in a challenge, from its first day.
+    static func week(of member: DemoMember, in challenge: DemoChallenge) -> [DemoDay] {
+        // Example data has no days: the visits so far fill this week's first days.
+        let today = DemoChallenge.live == nil ? 5 : challenge.dayInWeek
+        let first = DemoChallenge.live == nil ? 0 : challenge.firstWeekday
+        let went = DemoChallenge.live == nil ? Set(0..<min(member.weekCount, today + 1)) : member.weekdays
+        return (0..<7).map { day in
+            .init(id: day, label: sampleWeek[(first + day) % 7].label,
+                  mark: went.contains(day) ? .visited : day < today ? .rest : day == today ? .today : .upcoming)
         }
     }
 

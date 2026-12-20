@@ -283,6 +283,65 @@ struct RoundView: View {
 
 }
 
+/// One person's week in the challenge: a tick on each day they went, today marked, and what is left.
+private struct MemberWeek: View {
+    let member: DemoMember
+    let challenge: DemoChallenge
+
+    private var status: String {
+        let done = member.weekCount
+        guard challenge.hasGoal else { return done == 1 ? "1 visit" : "\(done) visits" }
+        let missing = GymRules.remaining(weekCount: done, target: challenge.weeklyTarget)
+        return missing == 0 ? "Week done" : "\(missing) more to go"
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                SectionHeader(title: "This week")
+                Spacer()
+                Text(status)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(status == "Week done" ? GymPalette.good : GymPalette.muted)
+            }
+            HStack(spacing: 0) {
+                ForEach(DemoDay.week(of: member, in: challenge)) { day in
+                    VStack(spacing: 6) {
+                        Text(day.label)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(day.mark == .today ? GymPalette.ink : GymPalette.muted)
+                        mark(day.mark)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .padding(16)
+        .gymGlass(in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("This week: \(status)")
+    }
+
+    @ViewBuilder private func mark(_ mark: DemoDay.Mark) -> some View {
+        switch mark {
+        case .visited:
+            Image(systemName: "checkmark")
+                .font(.system(size: 12, weight: .heavy))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(GymPalette.good, in: Circle())
+        case .today:
+            Circle()
+                .strokeBorder(GymPalette.ink, lineWidth: 2)
+                .frame(width: 30, height: 30)
+        case .rest:
+            Circle().fill(GymPalette.raised).frame(width: 30, height: 30)
+        case .upcoming:
+            Circle().strokeBorder(GymPalette.soft, lineWidth: 1.5).frame(width: 30, height: 30)
+        }
+    }
+}
+
 /// How long is left to win the stake: a ring that fills as the challenge goes, ticking to the second.
 private struct CountdownRing: View {
     let challenge: DemoChallenge
@@ -297,15 +356,15 @@ private struct CountdownRing: View {
             VStack(spacing: 18) {
                 ZStack {
                     Circle()
-                        .stroke(GymPalette.raised, lineWidth: 16)
+                        .stroke(GymPalette.raised, lineWidth: 14)
                     Circle()
                         .trim(from: 0, to: progress)
                         .stroke(GymPalette.ink,
-                                style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                                style: StrokeStyle(lineWidth: 14, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
                         Text("\(days)")
-                            .font(BrandType.display(132))
+                            .font(BrandType.display(112))
                             .foregroundStyle(GymPalette.ink)
                             .contentTransition(.numericText())
                         Text(days == 1 ? "day left" : "days left")
@@ -320,7 +379,7 @@ private struct CountdownRing: View {
                             .padding(.top, 12)
                     }
                 }
-                .frame(width: 264, height: 264)
+                .frame(width: 224, height: 224)
                 HStack(spacing: 14) {
                     Image(systemName: "trophy")
                         .font(.system(size: 18))
@@ -483,6 +542,9 @@ private struct MemberCard: View {
                 VStack(alignment: .leading, spacing: 24) {
                     header
                     numbers
+                    if challenge.currentWeek > 0, challenge.result == nil {
+                        MemberWeek(member: member, challenge: challenge)
+                    }
                     if canNudge { nudge }
                     if !stats.weeks.isEmpty { weeks }
                     if !photos.isEmpty { latest }
@@ -755,6 +817,8 @@ struct ChallengeChat: View {
                 case let .checkIn(person, visit, caption, reactions):
                     checkInPost(id: item.id, person: person, visit: visit, caption: caption, reactions: reactions, time: item.time,
                                 photo: item.photo, avatarPath: item.avatarPath)
+                case let .message(person, text) where text.hasPrefix("👀 ") && text.contains(", "):
+                    nudgeNote(person: person, text: text, time: item.time, isMine: item.isMine)
                 case let .message(person, text):
                     message(person: person, text: text, time: item.time, isMine: item.isMine, avatarPath: item.avatarPath)
                 case let .system(text, symbol, alert):
@@ -906,6 +970,29 @@ struct ChallengeChat: View {
             }
             if !isMine { Spacer(minLength: 40) }
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// A nudge posted by the server ("👀 Carla, the dinner bill…"), shown as its own card.
+    private func nudgeNote(person: String, text: String, time: String, isMine: Bool) -> some View {
+        let body = text.dropFirst(2)
+        let target = body.prefix { $0 != "," }
+        let line = body.dropFirst(target.count + 2)
+        return VStack(alignment: .leading, spacing: 6) {
+            Label("\(isMine ? "You" : person) nudged \(target)", systemImage: "eyes")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(GymPalette.gold)
+            Text(line.prefix(1).uppercased() + line.dropFirst())
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.ink)
+            Text(time)
+                .font(.caption2)
+                .foregroundStyle(GymPalette.muted)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GymPalette.gold.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(GymPalette.gold.opacity(0.35), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 

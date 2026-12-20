@@ -316,6 +316,17 @@ extension DemoChallenge {
         let today = calendar.dateComponents([.year, .month, .day], from: now)
         let todayText = String(format: "%04d-%02d-%02d", today.year ?? 0, today.month ?? 0, today.day ?? 0)
 
+        // Which days of this week someone went, counted from the week's first day.
+        func weekdays(_ member: ServerChallenge.Member) -> Set<Int> {
+            Set(member.visits.filter { $0.week == currentWeek }.compactMap { visit in
+                let parts = visit.day.split(separator: "-").compactMap { Int($0) }
+                guard parts.count == 3,
+                      let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+                      let offset = calendar.dateComponents([.day], from: start, to: day).day else { return nil }
+                return offset % 7
+            })
+        }
+
         let members = server.members.sorted { $0.acceptedRulesAt < $1.acceptedRulesAt }
         let people = members.enumerated().map { index, member in
             let history = (0..<currentWeek).map { week in member.visits.filter { $0.week == week + 1 }.count }
@@ -328,6 +339,7 @@ extension DemoChallenge {
                 verifiedTotal: history.reduce(0) { $0 + min($1, server.weeklyTarget) },
                 history: history,
                 wentToday: member.visits.contains { $0.day == todayText },
+                weekdays: weekdays(member),
                 avatarPath: member.profile?.avatarPath)
         }
 
@@ -377,14 +389,7 @@ extension DemoChallenge {
             dayInWeek: server.status == .active ? max(-days, 0) % 7 : 0,
             openSeats: min(3, max(0, 8 - people.count)),
             code: server.code,
-            myWeekdays: Set(members.first { $0.userID == me }?.visits.filter { $0.week == currentWeek }
-                .compactMap { visit in
-                    let parts = visit.day.split(separator: "-").compactMap { Int($0) }
-                    guard parts.count == 3,
-                          let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
-                          let offset = calendar.dateComponents([.day], from: start, to: day).day else { return nil }
-                    return offset % 7
-                } ?? []),
+            myWeekdays: members.first { $0.userID == me }.map(weekdays) ?? [],
             createdByMe: server.creatorID == me,
             result: server.results.map { results in
                 DemoResult(

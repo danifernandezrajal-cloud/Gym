@@ -88,9 +88,12 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
 - Página del reto: solo dos cosas, la cuenta atrás hasta el final (con la apuesta) y quién va ganando. Cada fila de la
   clasificación enseña también esta semana (puntos del objetivo, o «N this week» sin objetivo) y un tic verde si fue
   hoy; al tocarla se abre la ficha de esa persona: esta semana, total, semanas con el objetivo cumplido (o mejor
-  semana), una barra por semana y sus últimas fotos. Ya no hay franja «X is last · Nudge» bajo la clasificación: el
+  semana), sus 7 días de esta semana (✓ los que fue, hoy marcado y cuántas le faltan), una barra por semana y sus
+  últimas fotos. La cuenta atrás grande se queda en la página (algo más pequeña); se probó una versión compacta con
+  «Your week» en la página y Daniel prefirió la grande, con la semana solo en la ficha. Ya no hay franja «X is last · Nudge» bajo la clasificación: el
   toque está en la ficha de cada amigo, con seis frases hechas y graciosas. El toque le llega a esa persona y además
-  se publica en el chat del grupo con el nombre de quien lo manda. Uno al día por amigo y reto. El chat se abre
+  se publica en el chat del grupo con el nombre de quien lo manda, como una tarjeta dorada propia («Lucas nudged
+  Santi»), no como un mensaje normal. Uno al día por amigo y reto. El chat se abre
   con un botón en su propia pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera
   (quien lo creó la cambia desde Rules & history).
 - Estilo: limpio tipo shadcn, fondo blanco con color (cada amigo el suyo, dorado quien gana, rojo el último), cristal

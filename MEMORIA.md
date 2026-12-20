@@ -33,7 +33,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Elegir el día de empiece, empezar ya, y crear o unirse a más retos desde dentro | Hecho; ya funciona en un iPhone real. «Start today» sin probar (hace falta un amigo dentro) |
 | Foto de grupo de cada reto | Hecho; solo la pone quien crea el reto y solo la ve el grupo. Se ve en un iPhone real |
 | Reto sin objetivo semanal («No goal · most visits wins») | Hecho; base de datos probada y aplicada en GymShift, la app compila y pasan los tests. Falta probarlo en un iPhone real |
-| Avisos y toques ("nudges") | Hecho, pero no se envía nada hasta poner la clave de Apple en Supabase |
+| Avisos y toques ("nudges") | Hecho y activado (20-dic): llegan al iPhone de Daniel. Falta probar un toque entre dos iPhones reales |
 
 ## Siguiente paso
 
@@ -45,8 +45,8 @@ con uno dentro se pueden empezar ese mismo día con «Start today». Hay un reto
 (código PRACTCRW), con tres amigos inventados (Ana, Beto y Carla, cuentas marcadas `practice` en el servidor) para
 verlo en marcha en el iPhone: borrarlo, con esos tres, cuando Daniel lo diga.
 
-Para activar los avisos: crear en la web de Apple Developer una clave de tipo APNs y ponerla en Supabase (Edge Functions >
-Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Luego, probarlos en un iPhone real.
+Los avisos ya se envían: la clave APNs («all in push», Sandbox & Production) está en Supabase (Edge Functions >
+Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Falta probarlos entre dos iPhones reales.
 
 TestFlight: la app ya está preparada (compila en modo publicación, lleva el aviso de que no usa cifrado propio y la
 ficha de privacidad `GymSwift/PrivacyInfo.xcprivacy`). Falta, con la cuenta de Apple: crear la app en App Store Connect

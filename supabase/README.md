@@ -36,7 +36,7 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 - Results exist once a round is over. Each week counts at most its target; without one, every visit counts. Most visits wins, fewest pays, ties share the place, and if everyone ties nobody does. Deleted accounts can't win or pay.
 - A rematch keeps the name, target, length and timezone, with a new stake, and only one can be waiting or running.
   It starts today (not next Monday), so it begins the day the first friend joins. Friends join with its code.
-- Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge.
+- Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge. A nudge carries one of six ready-made lines (`membership`, `dinner`, `sneakers`, `treadmill`, `losers`, `now`) and is also posted in the crew's chat by whoever sent it.
 
 ## Notifications
 
@@ -59,7 +59,7 @@ Triggers and `private.queue_reminders()` fill `private.outbox`. Every minute `pg
 | `check_in_reactions` | Read, add, take back yours; 💪 🔥 👏 😂 🤨 |
 | `rpc/create_rematch` | The new challenge's id |
 | `challenges?select=challenge_results,rematch_code` | The final table, best first, and the rematch's code; null when there is none |
-| `rpc/nudge` | Nothing; queues a notification |
+| `rpc/nudge` (`p_challenge_id`, `p_user_id`, `p_line`) | Nothing; queues a notification and posts the line in the chat |
 | `rpc/register_push_token`, `rpc/remove_push_token`, `rpc/save_notification_settings` | Nothing |
 | `rpc/delete_account` | Nothing; deletes the signed-in person |
 | `profiles` | Read; update your own `display_name` and `avatar_path` |
@@ -70,7 +70,7 @@ Triggers and `private.queue_reminders()` fill `private.outbox`. Every minute `pg
 Errors to handle: `not_signed_in`, `invalid_timezone`, `too_many_attempts`, `challenge_cancelled`,
 `challenge_already_started`, `challenge_full`, `challenge_not_found`, `creator_must_cancel`,
 `photo_missing`, `no_active_challenge`, `already_checked_in_today`,
-`challenge_not_finished`, `rematch_exists`, `already_nudged_today`, `not_the_creator`,
+`challenge_not_finished`, `rematch_exists`, `already_nudged_today`, `invalid_nudge`, `not_the_creator`,
 `invalid_start_day`, `needs_a_friend`, `challenge_expired`.
 
 ## Tests

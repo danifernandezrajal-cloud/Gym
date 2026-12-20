@@ -37,7 +37,7 @@ protocol Backend {
     func registerPushToken(_ token: String, sandbox: Bool) async throws
     func removePushToken(_ token: String) async throws
     func saveNotificationSettings(_ settings: NotificationPrefs.Saved) async throws
-    func nudge(_ person: UUID, in challenge: UUID) async throws
+    func nudge(_ person: UUID, in challenge: UUID, line: NudgeLine) async throws
     func deleteAccount() async throws
 }
 
@@ -189,6 +189,7 @@ enum BackendMessage {
         case "already_checked_in_today": "You already checked in today. One visit a day counts."
         case "no_active_challenge": "None of your challenges is running right now, so this visit can't count."
         case "already_nudged_today": "You already nudged them today."
+        case "invalid_nudge": "That nudge isn't available. Update the app and try again."
         case "rematch_exists": "The rematch has already been set up."
         case "creator_must_cancel": "You created this challenge, so cancel it instead."
         case "challenge_full": "This challenge is full: 8 people are already in."
@@ -398,8 +399,10 @@ struct SupabaseBackend: Backend {
         try await client.rpc("save_notification_settings", params: settings).execute()
     }
 
-    func nudge(_ person: UUID, in challenge: UUID) async throws {
-        try await client.rpc("nudge", params: ["p_challenge_id": challenge.uuidString, "p_user_id": person.uuidString]).execute()
+    func nudge(_ person: UUID, in challenge: UUID, line: NudgeLine) async throws {
+        try await client.rpc("nudge", params: [
+            "p_challenge_id": challenge.uuidString, "p_user_id": person.uuidString, "p_line": line.rawValue
+        ]).execute()
     }
 
     func leaveChallenge(_ id: UUID) async throws {

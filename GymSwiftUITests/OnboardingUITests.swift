@@ -86,6 +86,43 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    func testTappingSomeoneInTheStandingsShowsTheirStats() {
+        let app = XCUIApplication()
+        joinSample(in: app)
+        XCTAssertTrue(app.staticTexts["Leading the race"].waitForExistence(timeout: 5))
+
+        let leader = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1. '")).firstMatch
+        XCTAssertTrue(leader.waitForExistence(timeout: 5))
+        XCTAssertTrue(leader.label.contains("this week"))
+        tap(leader, until: app.staticTexts["Week by week"])
+        XCTAssertTrue(app.staticTexts["Total"].exists)
+        XCTAssertTrue(app.staticTexts["Weeks on goal"].exists)
+        tap(app.buttons["Done"], until: app.staticTexts["Leading the race"])
+        // The last-place line and its nudge left the page: nudging is in each friend's card.
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nudge '")).firstMatch.exists)
+
+        // A friend's card offers the nudge lines; with example data nothing is sent.
+        let friend = app.buttons.matching(NSPredicate(format: "label CONTAINS 'this week' AND NOT label CONTAINS '. You,'")).firstMatch
+        tap(friend, until: app.staticTexts["Week by week"])
+        let line = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nudge ' AND label CONTAINS 'dinner bill'")).firstMatch
+        for _ in 0..<3 where !line.isHittable { app.swipeUp() }
+        tap(line, until: app.alerts["Nudges aren't available yet"])
+    }
+
+    func testNudgingAFriendFromTheirCard() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-fake-backend", "-fake-running"]
+        app.launch()
+        let lucas = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lucas' AND label CONTAINS 'this week'")).firstMatch
+        XCTAssertTrue(lucas.waitForExistence(timeout: 10))
+        tap(lucas, until: app.staticTexts["Nudge Lucas"])
+        let line = app.buttons["Nudge Lucas: The dinner bill is getting closer 🍽️"]
+        for _ in 0..<3 where !line.isHittable { app.swipeUp() }
+        let sent = app.descendants(matching: .any)["Nudged Lucas. Posted in the chat."]
+        tap(line, until: sent)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     func testTheNameSwitchesChallengeAndOpensTheVerdict() {
         let app = XCUIApplication()
         joinSample(in: app)

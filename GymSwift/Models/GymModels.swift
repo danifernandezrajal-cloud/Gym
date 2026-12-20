@@ -76,6 +76,30 @@ struct DemoChatItem: Identifiable {
     var photo: PhotoRef?
     var avatarPath: String?
     var isMine = false
+    /// Whose check-in this is, so a person's card can show their photos.
+    var memberID: String? = nil
+}
+
+/// The ready-made lines a nudge can carry. The server knows them by key and posts them in the chat.
+enum NudgeLine: String, CaseIterable, Identifiable {
+    case membership, dinner, sneakers, treadmill, losers, now
+
+    var id: String { rawValue }
+
+    /// Read after the friend's name: "Carla, your gym membership misses you 🥲".
+    var text: String {
+        switch self {
+        case .membership: "your gym membership misses you 🥲"
+        case .dinner: "the dinner bill is getting closer 🍽️"
+        case .sneakers: "your sneakers filed a missing person report 👟"
+        case .treadmill: "even the treadmill is asking about you"
+        case .losers: "we're saving you a seat at the losers' table 😂"
+        case .now: "gym. Now. No excuses 💪"
+        }
+    }
+
+    /// On its own, as a choice.
+    var label: String { text.prefix(1).uppercased() + text.dropFirst() }
 }
 
 struct DemoReaction: Identifiable {
@@ -528,6 +552,25 @@ enum GymRules {
     }
 
     /// The crew's combined visits for each week played so far, capped per person at the target.
+    /// One person's round so far, for their card: visits per week, capped at the goal like the score.
+    struct MemberStats: Equatable {
+        /// Visits each week so far, oldest first; the last one is the current week.
+        let weeks: [Int]
+        let total: Int
+        let bestWeek: Int
+        /// Weeks that reached the goal, the current one included once it's reached. Nil without a goal.
+        let weeksOnGoal: Int?
+    }
+
+    static func memberStats(_ member: DemoMember, target: Int, currentWeek: Int) -> MemberStats {
+        let weeks = (0..<max(currentWeek, 0)).map { $0 < member.history.count ? member.history[$0] : 0 }
+        return MemberStats(
+            weeks: weeks,
+            total: member.verifiedTotal,
+            bestWeek: weeks.max() ?? 0,
+            weeksOnGoal: hasGoal(target) ? weeks.filter { $0 >= target }.count : nil)
+    }
+
     static func teamWeeks(_ challenge: DemoChallenge) -> [TeamWeek] {
         guard challenge.currentWeek > 0 else { return [] }
         return (0..<challenge.currentWeek).map { week in

@@ -169,9 +169,11 @@ final class Account: ObservableObject {
         try await backend?.saveNotificationSettings(NotificationPrefs.saved())
     }
 
-    func nudge(_ member: DemoMember, in challenge: DemoChallenge) async throws {
+    /// Also posted in the crew's chat, so it shows there after the refresh.
+    func nudge(_ member: DemoMember, in challenge: DemoChallenge, line: NudgeLine) async throws {
         guard let backend, let person = UUID(uuidString: member.id), let id = UUID(uuidString: challenge.id) else { return }
-        try await backend.nudge(person, in: id)
+        try await backend.nudge(person, in: id, line: line)
+        await refresh()
     }
 
     /// Leaves a challenge that hasn't started, or cancels it for everyone if this person created it.
@@ -346,7 +348,7 @@ extension DemoChallenge {
                     id: checkIn.id.uuidString, time: time,
                     kind: .checkIn(person: person.name, visit: label, caption: checkIn.caption ?? "",
                                    reactions: Self.reactions(to: checkIn.id, in: server, me: me)),
-                    photo: photo, avatarPath: person.avatarPath)))
+                    photo: photo, avatarPath: person.avatarPath, memberID: person.id)))
                 posts.append((checkIn.checkedInAt, DemoPost(
                     id: checkIn.id.uuidString, person: person.name, visit: label, time: time, reactions: "",
                     caption: checkIn.caption ?? "", photo: photo, avatarPath: person.avatarPath, date: checkIn.checkedInAt)))

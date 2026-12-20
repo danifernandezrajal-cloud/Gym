@@ -188,4 +188,23 @@ final class GymRulesTests: XCTestCase {
         XCTAssertNil(GymRules.mostUrgent([free]))
         XCTAssertEqual(GymRules.mostUrgent([free, .madrid])?.id, DemoChallenge.madrid.id)
     }
+
+    func testAPersonsStatsCoverEveryWeekSoFar() {
+        let santi = DemoMember(id: "santi", name: "Santi", weekCount: 2, verifiedTotal: 9, history: [4, 3, 2])
+        let stats = GymRules.memberStats(santi, target: 4, currentWeek: 3)
+        XCTAssertEqual(stats.weeks, [4, 3, 2])
+        XCTAssertEqual(stats.total, 9)
+        XCTAssertEqual(stats.bestWeek, 4)
+        // Only the first week reached the goal; the current one hasn't yet.
+        XCTAssertEqual(stats.weeksOnGoal, 1)
+
+        // A week with no visits still shows, as zero.
+        let late = DemoMember(id: "late", name: "Late", weekCount: 0, verifiedTotal: 1, history: [1])
+        XCTAssertEqual(GymRules.memberStats(late, target: 3, currentWeek: 2).weeks, [1, 0])
+
+        // Without a goal there are no weeks "on goal".
+        XCTAssertNil(GymRules.memberStats(santi, target: GymRules.noGoal, currentWeek: 3).weeksOnGoal)
+        // Before the first week, nothing to show.
+        XCTAssertEqual(GymRules.memberStats(santi, target: 4, currentWeek: 0).weeks, [])
+    }
 }

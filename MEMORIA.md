@@ -40,8 +40,10 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 El rediseño de navegación ya está en `main`, compila en el Mac y los tests (también los de interfaz, ya
 adaptados a la página única del reto) pasan. Preparar TestFlight para que los amigos
 instalen la app. Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los
-métodos de acceso de Supabase. El primer reto real (creado para el lunes 21) ya no empieza solo: espera a que entre
-un amigo, y entonces se puede empezar ese mismo día con «Start today».
+métodos de acceso de Supabase. Los retos de prueba de Daniel («Viva Espana», «Va») esperan a que entre un amigo;
+con uno dentro se pueden empezar ese mismo día con «Start today». Hay un reto de práctica temporal, «Practice Crew»
+(código PRACTCRW), con tres amigos inventados (Ana, Beto y Carla, cuentas marcadas `practice` en el servidor) para
+verlo en marcha en el iPhone: borrarlo, con esos tres, cuando Daniel lo diga.
 
 Para activar los avisos: crear en la web de Apple Developer una clave de tipo APNs y ponerla en Supabase (Edge Functions >
 Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Luego, probarlos en un iPhone real.
@@ -74,7 +76,8 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
 - Gana quien más visitas tenga y paga quien menos. Los empates comparten puesto; si empatan todos, nadie gana ni paga.
 - La revancha repite las reglas con una apuesta nueva. Solo puede haber una a la vez. Empieza en cuanto se crea
   (no el lunes siguiente), así que arranca el día que entra el primer amigo: una ronda detrás de otra, sin hueco.
-- Los avisos van agrupados y respetan las horas de silencio. Un toque al día por amigo y reto.
+- Los avisos van agrupados y respetan las horas de silencio. Un toque al día por amigo y reto. Las frases del toque
+  las guarda el servidor (por clave); la app solo elige una, para que nadie mande cualquier texto como toque.
 - El servidor calcula horas, recuentos y ganadores; la app nunca.
 - Al borrar una cuenta, los amigos conservan los retos ya empezados y esa persona queda como anónima.
 
@@ -82,7 +85,12 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
 - Formato tranquilo: tarjetas sin borde, sin líneas discontinuas, el rojo solo para hoy, el último puesto y avisos.
 - Navegación: menú abajo a la izquierda con Challenge y You, y botón de cámara aparte a la derecha, siempre visible.
   No hay pantalla de lista de retos: se abre uno por defecto y el nombre del reto es el título y el selector.
-- Página del reto: solo dos cosas, la cuenta atrás hasta el final (con la apuesta) y quién va ganando. El chat se abre
+- Página del reto: solo dos cosas, la cuenta atrás hasta el final (con la apuesta) y quién va ganando. Cada fila de la
+  clasificación enseña también esta semana (puntos del objetivo, o «N this week» sin objetivo) y un tic verde si fue
+  hoy; al tocarla se abre la ficha de esa persona: esta semana, total, semanas con el objetivo cumplido (o mejor
+  semana), una barra por semana y sus últimas fotos. Ya no hay franja «X is last · Nudge» bajo la clasificación: el
+  toque está en la ficha de cada amigo, con seis frases hechas y graciosas. El toque le llega a esa persona y además
+  se publica en el chat del grupo con el nombre de quien lo manda. Uno al día por amigo y reto. El chat se abre
   con un botón en su propia pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera
   (quien lo creó la cambia desde Rules & history).
 - Estilo: limpio tipo shadcn, fondo blanco con color (cada amigo el suyo, dorado quien gana, rojo el último), cristal

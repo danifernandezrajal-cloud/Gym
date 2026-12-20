@@ -16,11 +16,11 @@ struct RoundView: View {
     @Binding var mode: RoundMode
     /// Room the floating menu takes at the bottom.
     let barHeight: CGFloat
-    @State private var showingNudgeNotice = false
-    @State private var nudgeAnswer: String?
     @State private var showingVerdict = false
     @State private var showingInvite = false
     @State private var showingRules = false
+    /// The person whose card is open, from the standings.
+    @State private var viewing: DemoMember?
     @State private var adding: AddChallenge?
     @State private var problem: String?
     /// Reading older messages: a new one must not pull the person down.
@@ -86,6 +86,11 @@ struct RoundView: View {
         .fullScreenCover(isPresented: $showingVerdict) {
             VerdictView(round: .october)
         }
+        .sheet(item: $viewing) { member in
+            MemberCard(member: member,
+                       place: (ranked.firstIndex { $0.id == member.id } ?? 0) + 1,
+                       challenge: challenge)
+        }
         .sheet(isPresented: $showingInvite) {
             InviteSheet(challenge: challenge, me: name)
         }
@@ -116,14 +121,6 @@ struct RoundView: View {
                     Text(problem ?? "")
                 }
             }
-        }
-        .alert(nudgeAnswer ?? "", isPresented: Binding(get: { nudgeAnswer != nil }, set: { if !$0 { nudgeAnswer = nil } })) {
-            Button("OK", role: .cancel) {}
-        }
-        .alert("Nudges aren't available yet", isPresented: $showingNudgeNotice) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("No notification was sent.")
         }
     }
 
@@ -267,57 +264,19 @@ struct RoundView: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 12) {
                     ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
-                        LeaderRow(member: member,
-                                  place: index + 1,
-                                  // Without a weekly goal the visits say it all.
-                                  percent: challenge.hasGoal
-                                      ? member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek) : nil,
-                                  leads: index == 0 && !nobodyYet,
-                                  inDanger: danger.contains { $0.id == member.id })
+                        Button { viewing = member } label: {
+                            LeaderRow(member: member,
+                                      place: index + 1,
+                                      // Without a weekly goal the visits say it all.
+                                      percent: challenge.hasGoal
+                                          ? member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek) : nil,
+                                      target: challenge.hasGoal ? challenge.weeklyTarget : nil,
+                                      leads: index == 0 && !nobodyYet,
+                                      inDanger: danger.contains { $0.id == member.id })
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(member.isMe ? "Shows your stats" : "Shows their stats and a way to nudge them")
                     }
-            }
-            if !nobodyYet, !danger.isEmpty {
-                HStack(spacing: 10) {
-                    Text(dangerText(danger))
-                        .font(.footnote)
-                        .foregroundStyle(GymPalette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    if let friend = danger.first(where: { !$0.isMe && !$0.id.hasPrefix("former-") }) {
-                        Button("Nudge") { nudge(friend) }
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(GymPalette.ink)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 38)
-                            .gymGlass(in: Capsule())
-                            .accessibilityLabel("Nudge \(friend.name)")
-                    }
-                }
-                .padding(.horizontal, 4)
-            }
-        }
-    }
-
-    /// "Santi is last · 3 to go this week"
-    private func dangerText(_ danger: [DemoMember]) -> String {
-        guard danger.count == 1 else { return "\(danger.count) tied for last" }
-        guard challenge.hasGoal else { return danger[0].isMe ? "You're last" : "\(danger[0].name) is last" }
-        let missing = GymRules.remaining(weekCount: danger[0].weekCount, target: challenge.weeklyTarget)
-        let who = danger[0].isMe ? "You're last" : "\(danger[0].name) is last"
-        return missing == 0 ? who : "\(who) · \(missing) to go this week"
-    }
-
-    private func nudge(_ member: DemoMember) {
-        guard account.isLive else {
-            showingNudgeNotice = true
-            return
-        }
-        Task {
-            do {
-                try await account.nudge(member, in: challenge)
-                nudgeAnswer = "You nudged \(member.name)."
-            } catch {
-                nudgeAnswer = BackendMessage.text(for: error)
             }
         }
     }
@@ -397,6 +356,8 @@ private struct LeaderRow: View {
     let place: Int
     /// Nil without a weekly goal.
     let percent: Int?
+    /// The weekly goal, for this week's dots. Nil without one.
+    let target: Int?
     let leads: Bool
     let inDanger: Bool
 
@@ -418,14 +379,24 @@ private struct LeaderRow: View {
                     PersonAvatar(name: member.name, size: 46, photoPath: member.avatarPath)
                 }
             }
-            VStack(alignment: .leading, spacing: 1) {
+            .overlay(alignment: .bottomTrailing) {
+                if member.wentToday { WentTodayBadge().offset(x: 3, y: 3) }
+            }
+            VStack(alignment: .leading, spacing: 3) {
                 Text((member.isMe ? "You" : member.name).uppercased())
                     .font(BrandType.display(27))
                     .foregroundStyle(GymPalette.ink)
                     .lineLimit(1)
-                Text(member.verifiedTotal == 1 ? "1 visit" : "\(member.verifiedTotal) visits")
-                    .font(.subheadline)
-                    .foregroundStyle(GymPalette.muted)
+                HStack(spacing: 8) {
+                    Text(member.verifiedTotal == 1 ? "1 visit" : "\(member.verifiedTotal) visits")
+                    if let target {
+                        WeekDots(done: member.weekCount, target: target)
+                    } else {
+                        Text("· \(member.weekCount) this week")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(GymPalette.muted)
             }
             Spacer(minLength: 8)
             if let percent {
@@ -443,7 +414,265 @@ private struct LeaderRow: View {
         .gymGlass(in: shape)
         .overlay(shape.strokeBorder(border, lineWidth: leads ? 2 : 1))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(place). \(member.isMe ? "You" : member.name), \(percent.map { "\($0)%" } ?? "\(member.verifiedTotal) visits")\(inDanger ? ", last" : "")")
+        .accessibilityLabel("\(place). \(member.isMe ? "You" : member.name), \(percent.map { "\($0)%" } ?? "\(member.verifiedTotal) visits"), \(weekText)\(member.wentToday ? ", went today" : "")\(inDanger ? ", last" : "")")
+    }
+
+    private var weekText: String {
+        target.map { "\(min(member.weekCount, $0)) of \($0) this week" } ?? "\(member.weekCount) this week"
+    }
+}
+
+/// This week against the goal: one dot per visit the goal asks for, filled as they happen.
+private struct WeekDots: View {
+    let done: Int
+    let target: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<target, id: \.self) { index in
+                Circle()
+                    .fill(index < done ? (done >= target ? GymPalette.good : GymPalette.ink) : GymPalette.soft)
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A small green tick on someone's photo: they went today.
+private struct WentTodayBadge: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 9, weight: .heavy))
+            .foregroundStyle(.white)
+            .frame(width: 18, height: 18)
+            .background(GymPalette.good, in: Circle())
+            .overlay(Circle().strokeBorder(GymPalette.background, lineWidth: 2))
+            .accessibilityHidden(true)
+    }
+}
+
+/// One person's round, from the standings: this week, totals, every week so far and their latest photos.
+private struct MemberCard: View {
+    let member: DemoMember
+    let place: Int
+    let challenge: DemoChallenge
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var account: Account
+    @State private var sending: NudgeLine?
+    @State private var sent: NudgeLine?
+    @State private var problem: String?
+    @State private var showingNotice = false
+
+    /// Friends can be nudged while the race is on; never yourself or someone who left.
+    private var canNudge: Bool {
+        !member.isMe && !member.id.hasPrefix("former-") && challenge.result == nil && !challenge.isUpcoming
+    }
+
+    private var stats: GymRules.MemberStats {
+        GymRules.memberStats(member, target: challenge.weeklyTarget, currentWeek: challenge.currentWeek)
+    }
+
+    private var photos: [DemoChatItem] {
+        Array(challenge.chat.reversed().filter { $0.memberID == member.id && $0.photo != nil }.prefix(6))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    header
+                    numbers
+                    if canNudge { nudge }
+                    if !stats.weeks.isEmpty { weeks }
+                    if !photos.isEmpty { latest }
+                }
+                .padding(20)
+            }
+            .background(GymBackground())
+            .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(problem ?? "")
+            }
+            .alert("Nudges aren't available yet", isPresented: $showingNotice) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Nothing was sent.")
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Group {
+                if member.isMe {
+                    MyAvatar(name: member.name, size: 60)
+                } else {
+                    PersonAvatar(name: member.name, size: 60, photoPath: member.avatarPath)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text((member.isMe ? "You" : member.name).uppercased())
+                    .font(BrandType.display(32))
+                    .foregroundStyle(GymPalette.ink)
+                    .lineLimit(1)
+                Text(member.wentToday ? "Place \(place) · went today" : "Place \(place)")
+                    .font(.subheadline)
+                    .foregroundStyle(member.wentToday ? GymPalette.good : GymPalette.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var numbers: some View {
+        HStack(spacing: 10) {
+            tile(challenge.hasGoal ? "\(min(member.weekCount, challenge.weeklyTarget))/\(challenge.weeklyTarget)" : "\(member.weekCount)",
+                 "This week")
+            tile("\(stats.total)", "Total")
+            if let onGoal = stats.weeksOnGoal {
+                tile("\(onGoal)/\(stats.weeks.count)", "Weeks on goal")
+            } else {
+                tile("\(stats.bestWeek)", "Best week")
+            }
+        }
+    }
+
+    /// Pick a line: it goes to them and into the crew's chat. Once a day per friend.
+    private var nudge: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Nudge \(member.name)")
+            if let sent {
+                Label("\(member.name), \(sent.text)", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(GymPalette.good)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .gymGlass(in: RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel("Nudged \(member.name). Posted in the chat.")
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(NudgeLine.allCases) { line in
+                        Button { send(line) } label: {
+                            HStack {
+                                Text(line.label)
+                                    .font(.subheadline)
+                                    .foregroundStyle(GymPalette.ink)
+                                    .multilineTextAlignment(.leading)
+                                Spacer(minLength: 8)
+                                if sending == line {
+                                    ProgressView()
+                                } else {
+                                    Image(systemName: "paperplane")
+                                        .foregroundStyle(GymPalette.muted)
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 46)
+                            .gymGlass(in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(sending != nil)
+                        .accessibilityLabel("Nudge \(member.name): \(line.label)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func send(_ line: NudgeLine) {
+        guard account.isLive else {
+            showingNotice = true
+            return
+        }
+        sending = line
+        Task {
+            do {
+                try await account.nudge(member, in: challenge, line: line)
+                withAnimation(.snappy) { sent = line }
+            } catch {
+                problem = BackendMessage.text(for: error)
+            }
+            sending = nil
+        }
+    }
+
+    private func tile(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(BrandType.display(30))
+                .foregroundStyle(GymPalette.ink)
+                .monospacedDigit()
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(GymPalette.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .gymGlass(in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var weeks: some View {
+        let top = max(stats.bestWeek, challenge.hasGoal ? challenge.weeklyTarget : 1, 1)
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Week by week")
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(Array(stats.weeks.enumerated()), id: \.offset) { index, count in
+                    let current = index == stats.weeks.count - 1
+                    let reached = challenge.hasGoal && count >= challenge.weeklyTarget
+                    VStack(spacing: 6) {
+                        Text("\(count)")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(GymPalette.ink)
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(reached ? GymPalette.good : current ? GymPalette.ink : GymPalette.soft)
+                            .frame(height: max(6, 110 * CGFloat(count) / CGFloat(top)))
+                        Text("W\(index + 1)")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(current ? GymPalette.ink : GymPalette.muted)
+                    }
+                    .frame(maxWidth: 44)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Week \(index + 1): \(count) \(count == 1 ? "visit" : "visits")")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16)
+        .gymGlass(in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var latest: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Latest check-ins")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(photos) { item in
+                    GymPalette.raised
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            if let photo = item.photo { RemotePhoto(ref: photo) { Color.clear } }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(alignment: .bottomLeading) {
+                            Text(item.time)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .shadow(radius: 2)
+                                .padding(6)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Check-in photo, \(item.time)")
+                }
+            }
+        }
     }
 }
 

@@ -110,7 +110,7 @@ final class FakeBackend: Backend {
     func registerPushToken(_ token: String, sandbox: Bool) async throws {}
     func removePushToken(_ token: String) async throws {}
     func saveNotificationSettings(_ settings: NotificationPrefs.Saved) async throws {}
-    func nudge(_ person: UUID, in challenge: UUID) async throws {}
+    func nudge(_ person: UUID, in challenge: UUID, line: NudgeLine) async throws {}
 
     func leaveChallenge(_ id: UUID) async throws { mine.removeAll { $0.id == id } }
     func cancelChallenge(_ id: UUID) async throws { mine.removeAll { $0.id == id } }

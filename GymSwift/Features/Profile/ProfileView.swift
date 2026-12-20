@@ -121,7 +121,8 @@ struct ProfileView: View {
     private var myChallenges: some View {
         GymCard {
             VStack(spacing: 0) {
-                ForEach(Array((DemoChallenge.all + DemoChallenge.upcoming + DemoChallenge.finished).enumerated()), id: \.element.id) { index, challenge in
+                let challenges = DemoChallenge.all + DemoChallenge.upcoming + DemoChallenge.finished
+                ForEach(Array(challenges.enumerated()), id: \.element.id) { index, challenge in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(challenge.name)
@@ -137,7 +138,9 @@ struct ProfileView: View {
                             .font(.caption)
                             .foregroundStyle(GymPalette.muted)
                     }
-                    .padding(.vertical, index == 0 ? 0 : 12)
+                    // The same space around every line; the card already pads its top and bottom.
+                    .padding(.top, index == 0 ? 0 : 12)
+                    .padding(.bottom, index == challenges.count - 1 ? 0 : 12)
                     .overlay(alignment: .top) { if index > 0 { divider } }
                     .accessibilityElement(children: .combine)
                 }

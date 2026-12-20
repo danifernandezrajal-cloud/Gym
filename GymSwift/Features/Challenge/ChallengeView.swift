@@ -516,6 +516,8 @@ struct ChallengeChat: View {
     @EnvironmentObject private var account: Account
     @State private var problem: String?
     @State private var showingNotice = false
+    /// The check-in whose reaction choices are open, if any.
+    @State private var picking: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -590,7 +592,8 @@ struct ChallengeChat: View {
                     .foregroundStyle(GymPalette.ink)
             }
             HStack(spacing: 8) {
-                ForEach(reactions) { reaction in
+                // While the choices are open they take the whole row, so five counts never squeeze it.
+                ForEach(picking == id ? [] : reactions) { reaction in
                     Button {
                         react(reaction.emoji, to: id, on: !reaction.mine)
                     } label: {
@@ -606,18 +609,47 @@ struct ChallengeChat: View {
                     .accessibilityLabel("\(reaction.emoji) \(reaction.count)")
                     .accessibilityAddTraits(reaction.mine ? .isSelected : [])
                 }
-                Menu {
-                    ForEach(DemoReaction.choices, id: \.self) { emoji in
-                        Button(emoji) { react(emoji, to: id, on: true) }
+                if picking == id {
+                    // The choices open in a row where the button was; picking one or tapping × closes it.
+                    HStack(spacing: 2) {
+                        ForEach(DemoReaction.choices, id: \.self) { emoji in
+                            Button {
+                                withAnimation(.snappy(duration: 0.2)) { picking = nil }
+                                react(emoji, to: id, on: true)
+                            } label: {
+                                Text(emoji)
+                                    .font(.title3)
+                                    .frame(width: 38, height: 36)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(emoji)
+                        }
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) { picking = nil }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(GymPalette.muted)
+                                .frame(width: 30, height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Close reactions")
                     }
-                } label: {
-                    Image(systemName: "face.smiling")
-                        .foregroundStyle(GymPalette.muted)
-                        .frame(width: 36, height: 36)
-                        .background(GymPalette.raised, in: Circle())
+                    .padding(.horizontal, 4)
+                    .gymGlass(in: Capsule())
+                    .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
+                } else {
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) { picking = id }
+                    } label: {
+                        Image(systemName: "face.smiling")
+                            .foregroundStyle(GymPalette.muted)
+                            .frame(width: 36, height: 36)
+                            .background(GymPalette.raised, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add a reaction")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Add a reaction")
             }
         }
         .padding(14)

@@ -117,6 +117,17 @@ final class OnboardingUITests: XCTestCase {
         tap(app.buttons.matching(identifier: "nudge-line").firstMatch, until: app.alerts["Nudges aren't available yet"])
     }
 
+    func testACancelledChallengeIsExplainedOnce() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-fake-backend", "-fake-running", "-fake-cancelled"]
+        app.launch()
+        let notice = app.alerts["\u{201C}Beach Crew\u{201D} was cancelled"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        notice.buttons["OK"].tap()
+        XCTAssertTrue(app.buttons["Nudge Lucas"].exists || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lucas' AND label CONTAINS 'this week'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     func testNudgingAFriendFromTheirCard() {
         let app = XCUIApplication()
         app.launchArguments += ["-fake-backend", "-fake-running"]

@@ -31,6 +31,9 @@ final class Account: ObservableObject {
     /// What `shown` was made from, to leave the screens alone when nothing changed.
     private var loaded: (challenges: [ServerChallenge], day: Date)?
 
+    /// Challenges that went away without the person doing it, to tell them once.
+    @Published private(set) var gone: [GoneChallenge] = []
+
     var isLive: Bool { backend != nil }
     var hasChallenges: Bool { !shown.isEmpty }
     /// False while `name` is only a suggestion from Apple.
@@ -278,8 +281,15 @@ final class Account: ObservableObject {
         if loaded?.challenges != challenges || loaded?.day != today {
             loaded = (challenges, today)
             shown = challenges.compactMap { DemoChallenge(server: $0, me: me) }
+            gone = GoneChallenge.find(in: challenges, me: me, seen: GoneChallenge.seen)
         }
         Task { await syncProfilePhoto() }
+    }
+
+    /// The person saw the notice: it doesn't come back.
+    func dismissGone(_ id: UUID) {
+        GoneChallenge.seen.insert(id.uuidString)
+        gone.removeAll { $0.id == id }
     }
 
     private func keepName(_ newName: String) {
@@ -292,6 +302,7 @@ final class Account: ObservableObject {
         name = ""
         hasSavedName = false
         shown = []
+        gone = []
         created = nil
         avatarPath = nil
         loaded = nil
@@ -454,5 +465,34 @@ struct AppleSignIn {
         request.requestedScopes = [.fullName, .email]
         request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
         return request
+    }
+}
+
+/// A challenge that went away without the person doing it: cancelled by whoever made it, or
+/// never started because nobody else joined in time.
+struct GoneChallenge: Identifiable, Equatable {
+    let id: UUID
+    let name: String
+    let expired: Bool
+
+    var title: String { expired ? "\u{201C}\(name)\u{201D} never started" : "\u{201C}\(name)\u{201D} was cancelled" }
+    var message: String { expired ? "Nobody else joined in time." : "Whoever created it called it off." }
+
+    /// The ones already told, kept on this iPhone.
+    static var seen: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "gone_challenges_seen") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: "gone_challenges_seen") }
+    }
+
+    /// Whoever cancelled a challenge already knows, so only the others are told.
+    static func find(in challenges: [ServerChallenge], me: UUID, seen: Set<String>) -> [GoneChallenge] {
+        challenges.compactMap { c in
+            guard !seen.contains(c.id.uuidString) else { return nil }
+            switch c.status {
+            case .notStarted: return GoneChallenge(id: c.id, name: c.name, expired: true)
+            case .cancelled where c.creatorID != me: return GoneChallenge(id: c.id, name: c.name, expired: false)
+            default: return nil
+            }
+        }
     }
 }

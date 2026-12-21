@@ -112,8 +112,10 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
   cierra y el toque se pierde. Es cosa del test, no de la app; al repetirlos pasan.
 - Una vez, en el simulador, la app se quedó colgada (al 98% de procesador) al abrir y tocar varias veces seguidas
   el desplegable del nombre del reto y luego «Rules & history». Al repetirlo con calma no pasó. Vigilarlo en un iPhone real.
-- Un reto terminado se ve durante 30 días; el que no llegó a empezar o se canceló desaparece sin explicación.
-- La foto que demuestra que se pagó la apuesta y compartir el resultado siguen siendo solo de ejemplo.
+- Un reto terminado se ve durante 30 días. El que se canceló o caducó sin empezar desaparece, pero la app lo avisa
+  una vez («“X” was cancelled» / «“X” never started»); a quien lo canceló no se le avisa.
+- La foto que demuestra que se pagó la apuesta y compartir el resultado siguen siendo solo de ejemplo: salen
+  únicamente con los datos de ejemplo, nunca en un reto real.
 - Al borrar una cuenta hecha con Apple, la app pide a Apple confirmar y el servidor (función `revoke-apple`) quita el
   acceso de allin a ese Apple ID, como exige Apple. Si falla, la cuenta se borra igual. Necesita una segunda clave de
   Apple, con «Sign in with Apple», en Supabase como `APPLE_SIGNIN_KEY` y `APPLE_SIGNIN_KEY_ID`; sin ella no se revoca.

@@ -3,7 +3,8 @@ import Foundation
 
 /// A server in memory, so UI tests can walk the real sign-in, create and join flows.
 /// The invite code FR2END22 exists. With -fake-running the person is signed in, in a challenge
-/// that started this Monday; with -fake-finished, in one that just ended.
+/// that started this Monday; with -fake-finished, in one that just ended. -fake-cancelled adds
+/// one that Lucas called off.
 final class FakeBackend: Backend {
     private let me = UUID()
     private var signedIn = false
@@ -18,6 +19,12 @@ final class FakeBackend: Backend {
         signedIn = true
         name = "Dani"
         add(name: "Real Crew", target: 4, weeks: 8, stake: "Loser buys dinner", code: "FR2END22", others: ["Lucas"], running: true)
+        if arguments.contains("-fake-cancelled") {
+            // A new one each launch, so the notice shows every time.
+            mine.append(ServerChallenge(id: UUID(), name: "Beach Crew", weeklyGoal: 3, durationWeeks: 4, stake: "Coffee",
+                timezone: TimeZone.current.identifier, startsOn: Self.day(.now), code: "BEACH234", status: .cancelled,
+                creatorID: UUID(), members: []))
+        }
         if finished {
             mine[0] = ServerChallenge(id: mine[0].id, name: "Real Crew", weeklyGoal: 4, durationWeeks: 4, stake: "Loser buys dinner",
                 timezone: TimeZone.current.identifier, startsOn: Self.day(.now.addingTimeInterval(-29 * 86_400)),

@@ -33,6 +33,13 @@ struct GymSwiftApp: App {
                 }
             }
             .environmentObject(account)
+            .alert(account.gone.first?.title ?? "",
+                   isPresented: Binding(get: { account.gone.first != nil },
+                                        set: { if !$0, let gone = account.gone.first { account.dismissGone(gone.id) } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(account.gone.first?.message ?? "")
+            }
             .preferredColorScheme(appearance.scheme)
         }
     }

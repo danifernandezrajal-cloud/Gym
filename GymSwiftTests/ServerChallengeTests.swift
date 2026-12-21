@@ -26,6 +26,20 @@ final class ServerChallengeTests: XCTestCase {
 
     private func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
 
+    func testAChallengeThatWentAwayIsToldOnce() throws {
+        let friend = UUID()
+        var cancelled = try challenge(status: "cancelled")
+        XCTAssertEqual(GoneChallenge.find(in: [cancelled], me: me, seen: []), [], "whoever cancelled it knows")
+        cancelled.creatorID = friend
+        XCTAssertEqual(GoneChallenge.find(in: [cancelled], me: me, seen: []).map(\.title), ["\u{201C}Madrid Grind\u{201D} was cancelled"])
+        XCTAssertEqual(GoneChallenge.find(in: [cancelled], me: me, seen: [cancelled.id.uuidString]), [], "only once")
+        let expired = try challenge(status: "not_started")
+        XCTAssertEqual(GoneChallenge.find(in: [expired], me: me, seen: []).map(\.expired), [true], "the creator is told too")
+        for status in ["upcoming", "active", "finished"] {
+            XCTAssertEqual(GoneChallenge.find(in: [try challenge(status: status)], me: me, seen: []), [])
+        }
+    }
+
     func testUpcomingChallengeCountsDaysInItsOwnTimezone() throws {
         let server = try challenge(status: "upcoming")
         // 23:30 UTC on the 19th is already the 20th in Madrid.

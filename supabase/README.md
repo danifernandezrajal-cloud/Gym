@@ -36,7 +36,7 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 - Results exist once a round is over. Each week counts at most its target; without one, every visit counts. Most visits wins, fewest pays, ties share the place, and if everyone ties nobody does. Deleted accounts can't win or pay.
 - A rematch keeps the name, target, length and timezone, with a new stake, and only one can be waiting or running.
   It starts today (not next Monday), so it begins the day the first friend joins. Friends join with its code.
-- Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge. A nudge carries one of 20 ready-made lines, by key (see `private.nudge_line`; the app's `NudgeLine` must match), and is also posted in the crew's chat by whoever sent it.
+- Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge. A nudge carries one of 20 ready-made lines, by key (see `private.nudge_line`; the app's `NudgeLine` must match), and reaches only that friend, as a notification: it is not posted in the chat.
 
 ## Notifications
 
@@ -61,7 +61,7 @@ Deleting an account made with Sign in with Apple first revokes allin's access to
 | `check_in_reactions` | Read, add, take back yours; 💪 🔥 👏 😂 🤨 |
 | `rpc/create_rematch` | The new challenge's id |
 | `challenges?select=challenge_results,rematch_code` | The final table, best first, and the rematch's code; null when there is none |
-| `rpc/nudge` (`p_challenge_id`, `p_user_id`, `p_line`) | Nothing; queues a notification and posts the line in the chat |
+| `rpc/nudge` (`p_challenge_id`, `p_user_id`, `p_line`) | Nothing; queues a notification for that friend only |
 | `rpc/register_push_token`, `rpc/remove_push_token`, `rpc/save_notification_settings` | Nothing |
 | `rpc/delete_account` | Nothing; deletes the signed-in person |
 | `profiles` | Read; update your own `display_name` and `avatar_path` |

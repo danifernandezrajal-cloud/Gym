@@ -237,8 +237,7 @@ struct DemoChallenge: Identifiable {
                                                           reactions: [.init(emoji: "💪", count: 4), .init(emoji: "🔥", count: 2),
                                                                       .init(emoji: "🤨", count: 1)])),
             .init(id: "m5", time: "15 min ago", kind: .system(text: "Santi is in the danger zone: 3 visits to go", symbol: "exclamationmark.triangle", alert: true)),
-            .init(id: "m6", time: "12 min ago", kind: .message(person: "Lucas", text: "Santi, see you there at 7?")),
-            .init(id: "m7", time: "5 min ago", kind: .message(person: "Lucas", text: "👀 Santi, the dinner bill is getting closer 🍽️"))
+            .init(id: "m6", time: "12 min ago", kind: .message(person: "Lucas", text: "Santi, see you there at 7?"))
         ],
         pastRounds: [
             .init(id: "2025-10", month: "October", winner: "Willy", payer: "Santi", stake: "Loser buys dinner", paid: false, hasVerdict: true),

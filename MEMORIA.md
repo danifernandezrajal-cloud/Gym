@@ -93,10 +93,10 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
   ficha de esa persona, gris y ya a su tamaño (sin tener que subirla): nombre con puesto y visitas, sus 7 días de esta
   semana (✓ los que fue, hoy marcado y cuántas le faltan), el botón del toque y una barra pequeña por semana. Se
   quitaron las casillas de números y las últimas fotos para que fuera corta. El toque está en la ficha
-  de cada amigo: un botón «Nudge NAME» que convierte la ficha en la lista de 20 frases hechas y graciosas, con «Surprise
-  me» (una al azar) arriba y «Back» para volver; un desplegable salía en medio de la pantalla y iOS no abre un segundo
-  panel encima de la ficha. El toque le llega a esa persona y además se publica en el chat del grupo como una tarjeta
-  dorada propia («Lucas nudged Santi»). Uno al día por amigo y reto. El chat se abre con un botón en su propia
+  de cada amigo: el botón «Nudge NAME» abre dentro de la misma ficha 5 frases de las 20, y «Other lines» reparte
+  otras 5 (la ficha no sube a pantalla completa; antes había una lista entera y un desplegable, y no gustaron). El
+  toque solo le llega a esa persona, como notificación: desde el 21 de diciembre ya no se publica en el chat del grupo
+  (los que ya estaban se siguen viendo como tarjeta dorada). Uno al día por amigo y reto. El chat se abre con un botón en su propia
   pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera (quien lo creó la
   cambia desde Rules & history).
 - Estilo: limpio tipo shadcn, fondo blanco con color (cada amigo el suyo, dorado quien gana, rojo el último), cristal

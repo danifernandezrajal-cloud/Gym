@@ -1,4 +1,4 @@
--- Every line the app offers exists on the server, and a new one reads well in the chat.
+-- Every line the app offers exists on the server, and a new one reads well in the notification.
 -- "ALL_PASSED" is success; nothing is kept.
 do $$
 declare
@@ -24,8 +24,6 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', beto, 'role', 'authenticated')::text, true);
 
   perform public.nudge(c.id, ana, 'grandma');
-  select m.body into body from public.challenge_messages m where m.challenge_id = c.id;
-  assert body = '👀 Ana, my grandma has more visits than you 👵', 'chat: ' || coalesce(body, 'none');
   perform set_config('role', 'postgres', true);
   select o.body into body from private.outbox o where o.user_id = ana and o.kind = 'nudges' and o.challenge_id = c.id;
   assert body = 'Beto 👀 My grandma has more visits than you 👵', 'notification: ' || coalesce(body, 'none');

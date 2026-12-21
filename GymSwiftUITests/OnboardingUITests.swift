@@ -105,14 +105,16 @@ final class OnboardingUITests: XCTestCase {
         // A friend's card offers the nudge lines; with example data nothing is sent.
         let friend = app.buttons.matching(NSPredicate(format: "label CONTAINS 'this week' AND NOT label CONTAINS '. You,'")).firstMatch
         tap(friend, until: app.staticTexts["Week by week"])
-        // One button opens a panel with the lines and "Surprise me".
+        // One button opens five lines inside the card, and "Other lines" deals five more.
         let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nudge '")).firstMatch
-        // The card opens at half height: scroll until the button is fully in view.
         for _ in 0..<4 where !menu.isHittable || menu.frame.maxY > app.frame.maxY - 120 { app.swipeUp() }
-        let line = app.buttons["The dinner bill is getting closer 🍽️"]
-        tap(menu, until: line)
-        XCTAssertTrue(app.buttons["Surprise me"].exists)
-        tap(line, until: app.alerts["Nudges aren't available yet"])
+        let other = app.buttons["Other lines"]
+        tap(menu, until: other)
+        XCTAssertEqual(app.buttons.matching(identifier: "nudge-line").count, 5)
+        let before = app.buttons.matching(identifier: "nudge-line").firstMatch.label
+        other.tap()
+        XCTAssertNotEqual(app.buttons.matching(identifier: "nudge-line").firstMatch.label, before)
+        tap(app.buttons.matching(identifier: "nudge-line").firstMatch, until: app.alerts["Nudges aren't available yet"])
     }
 
     func testNudgingAFriendFromTheirCard() {
@@ -123,11 +125,10 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(lucas.waitForExistence(timeout: 10))
         let menu = app.buttons["Nudge Lucas"]
         tap(lucas, until: menu)
-        // The card opens at half height: scroll until the button is fully in view.
         for _ in 0..<4 where !menu.isHittable || menu.frame.maxY > app.frame.maxY - 120 { app.swipeUp() }
-        let line = app.buttons["The dinner bill is getting closer 🍽️"]
+        let line = app.buttons.matching(identifier: "nudge-line").firstMatch
         tap(menu, until: line)
-        let sent = app.descendants(matching: .any)["Nudged Lucas. Posted in the chat."]
+        let sent = app.descendants(matching: .any)["Nudged Lucas."]
         tap(line, until: sent)
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }

@@ -1,4 +1,5 @@
--- A nudge with a ready-made line: queued for the friend, posted in the chat, once a day.
+-- A nudge with a ready-made line: queued for the friend, once a day. (Since nudge_is_private
+-- it is no longer posted in the chat.)
 -- "ALL_PASSED" is success; nothing is kept.
 do $$
 declare
@@ -41,9 +42,6 @@ begin
   exception when others then assert sqlerrm = 'challenge_not_found', sqlerrm; end;
 
   perform public.nudge(c.id, ana, 'dinner');
-  select m.body into body from public.challenge_messages m where m.challenge_id = c.id;
-  assert body = '👀 Ana, the dinner bill is getting closer 🍽️', 'chat: ' || coalesce(body, 'none');
-  assert (select user_id from public.challenge_messages where challenge_id = c.id) = beto, 'posted by Beto';
 
   perform set_config('role', 'postgres', true);
   select o.body into body from private.outbox o where o.user_id = ana and o.kind = 'nudges' and o.challenge_id = c.id;
@@ -60,7 +58,7 @@ begin
     raise exception 'SHOULD_HAVE_FAILED: old nudge the same day';
   exception when others then assert sqlerrm = 'already_nudged_today', sqlerrm; end;
   select count(*) into n from public.challenge_messages where challenge_id = c.id;
-  assert n = 1, 'a refused nudge posts nothing, got ' || n;
+  assert n = 0, 'nudges post nothing in the chat, got ' || n;
 
   -- Every line exists
   perform set_config('role', 'postgres', true);

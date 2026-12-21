@@ -441,65 +441,6 @@ private struct DoneButton: View {
     }
 }
 
-/// The ready-made nudge lines, shown in place of the friend's card. "Surprise me" picks one at random.
-private struct NudgePicker: View {
-    let name: String
-    let back: () -> Void
-    let pick: (NudgeLine) -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    Button(action: back) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(GymPalette.ink)
-                            .frame(width: 40, height: 40)
-                            .gymGlass(in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Back")
-                    Text("Nudge \(name)")
-                        .font(BrandType.title(22))
-                        .foregroundStyle(GymPalette.ink)
-                }
-                .padding(.bottom, 6)
-                row("🎲", "Surprise me", bold: true) { pick(NudgeLine.allCases.randomElement() ?? .now) }
-                ForEach(NudgeLine.allCases) { line in
-                    row(nil, line.label) { pick(line) }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-            .padding(.bottom, 20)
-        }
-    }
-
-    private func row(_ emoji: String?, _ text: String, bold: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                if let emoji { Text(emoji) }
-                Text(text)
-                    .font(bold ? .headline : .subheadline)
-                    .foregroundStyle(GymPalette.ink)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
-                Image(systemName: "paperplane")
-                    .font(.footnote)
-                    .foregroundStyle(GymPalette.muted)
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 48)
-            .gymGlass(in: RoundedRectangle(cornerRadius: 14))
-            .contentShape(RoundedRectangle(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(text)
-    }
-}
-
 /// One person's week in the challenge: a tick on each day they went, today marked, and what is left.
 private struct MemberWeek: View {
     let member: DemoMember
@@ -569,6 +510,8 @@ private struct MemberCard: View {
     @State private var sending: NudgeLine?
     @State private var sent: NudgeLine?
     @State private var picking = false
+    /// The five lines on offer; "Other lines" deals five more.
+    @State private var options: [NudgeLine] = []
     /// The card opens just as tall as what it shows.
     @State private var cardHeight: CGFloat = 460
     @State private var problem: String?
@@ -584,19 +527,7 @@ private struct MemberCard: View {
     }
 
     var body: some View {
-        Group {
-            // The card itself turns into the list of lines and grows, rather than a second
-            // panel on top: iOS won't open one over this card.
-            if picking {
-                NudgePicker(name: member.name, back: close) { line in
-                    close()
-                    send(line)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else {
-                card
-            }
-        }
+        card
         .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -607,7 +538,7 @@ private struct MemberCard: View {
         } message: {
             Text("Nothing was sent.")
         }
-        .presentationDetents(picking ? [.large] : [.height(cardHeight)])
+        .presentationDetents([.height(cardHeight)])
         .presentationBackground(GymPalette.sheet)
     }
 
@@ -619,7 +550,8 @@ private struct MemberCard: View {
                     MemberWeek(member: member, challenge: challenge)
                 }
                 if canNudge { nudge }
-                if !stats.weeks.isEmpty { weeks }
+                // While choosing a line the card stays about the same height.
+                if !stats.weeks.isEmpty, !picking { weeks }
             }
             .padding(.horizontal, 20)
             .padding(.top, 24)
@@ -629,7 +561,17 @@ private struct MemberCard: View {
     }
 
     private func open() {
-        withAnimation(.snappy) { picking = true }
+        withAnimation(.snappy) {
+            options = Self.deal(after: [])
+            picking = true
+        }
+    }
+
+    /// Five lines at random, none of the ones just shown when there are enough left.
+    static func deal(after shown: [NudgeLine]) -> [NudgeLine] {
+        let fresh = NudgeLine.allCases.filter { !shown.contains($0) }.shuffled()
+        let rest = NudgeLine.allCases.filter { shown.contains($0) }.shuffled()
+        return Array((fresh + rest).prefix(5))
     }
 
     private func close() {
@@ -661,7 +603,7 @@ private struct MemberCard: View {
         }
     }
 
-    /// Pick a line: it goes to them and into the crew's chat. Once a day per friend.
+    /// Pick a line: it reaches only them, as a notification. Once a day per friend.
     private var nudge: some View {
         Group {
             if let sent {
@@ -671,9 +613,11 @@ private struct MemberCard: View {
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .gymGlass(in: RoundedRectangle(cornerRadius: 14))
-                    .accessibilityLabel("Nudged \(member.name). Posted in the chat.")
+                    .accessibilityLabel("Nudged \(member.name).")
+            } else if picking {
+                lines
             } else {
-                // One button; the lines open in a panel from the bottom, so the card stays short.
+                // One button; five lines open in its place, so the card stays short.
                 Button { open() } label: {
                     HStack(spacing: 10) {
                         Text("👀")
@@ -684,7 +628,7 @@ private struct MemberCard: View {
                         if sending != nil {
                             ProgressView()
                         } else {
-                            Image(systemName: "chevron.up")
+                            Image(systemName: "chevron.down")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GymPalette.muted)
                         }
@@ -699,6 +643,59 @@ private struct MemberCard: View {
                 .disabled(sending != nil)
                 .accessibilityLabel("Nudge \(member.name)")
             }
+        }
+    }
+
+    private var lines: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text("👀 Nudge \(member.name)")
+                    .font(.headline)
+                    .foregroundStyle(GymPalette.ink)
+                Spacer()
+                Button("Close", systemImage: "xmark") { close() }
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(GymPalette.muted)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Circle())
+                    .buttonStyle(.plain)
+            }
+            ForEach(options) { line in
+                Button {
+                    close()
+                    send(line)
+                } label: {
+                    HStack(spacing: 10) {
+                        Text(line.label)
+                            .font(.subheadline)
+                            .foregroundStyle(GymPalette.ink)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        Image(systemName: "paperplane")
+                            .font(.footnote)
+                            .foregroundStyle(GymPalette.muted)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .gymGlass(in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(line.label)
+                .accessibilityIdentifier("nudge-line")
+            }
+            Button {
+                withAnimation(.snappy) { options = Self.deal(after: options) }
+            } label: {
+                Label("Other lines", systemImage: "dice")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GymPalette.muted)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Other lines")
         }
     }
 
@@ -829,6 +826,7 @@ struct ChallengeChat: View {
                 case let .checkIn(person, visit, caption, reactions):
                     checkInPost(id: item.id, person: person, visit: visit, caption: caption, reactions: reactions, time: item.time,
                                 photo: item.photo, avatarPath: item.avatarPath)
+                // Nudges were posted in the chat until 21 December 2026; old ones still look like this.
                 case let .message(person, text) where text.hasPrefix("👀 ") && text.contains(", "):
                     nudgeNote(person: person, text: text, time: item.time, isMine: item.isMine)
                 case let .message(person, text):

@@ -426,25 +426,53 @@ private struct TrackLane: View {
     }
 }
 
+/// Closes a card, beside its title rather than in a bar above it.
+private struct DoneButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button("Done", action: action)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(GymPalette.ink)
+            .padding(.horizontal, 16)
+            .frame(height: 40)
+            .gymGlass(in: Capsule())
+            .contentShape(Capsule())
+            .buttonStyle(.plain)
+    }
+}
+
 /// The ready-made nudge lines, shown in place of the friend's card. "Surprise me" picks one at random.
 private struct NudgePicker: View {
     let name: String
+    let back: () -> Void
     let pick: (NudgeLine) -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Nudge \(name)")
-                    .font(BrandType.title(22))
-                    .foregroundStyle(GymPalette.ink)
-                    .padding(.bottom, 6)
+                HStack(spacing: 12) {
+                    Button(action: back) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(GymPalette.ink)
+                            .frame(width: 40, height: 40)
+                            .gymGlass(in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back")
+                    Text("Nudge \(name)")
+                        .font(BrandType.title(22))
+                        .foregroundStyle(GymPalette.ink)
+                }
+                .padding(.bottom, 6)
                 row("🎲", "Surprise me", bold: true) { pick(NudgeLine.allCases.randomElement() ?? .now) }
                 ForEach(NudgeLine.allCases) { line in
                     row(nil, line.label) { pick(line) }
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 8)
+            .padding(.top, 24)
             .padding(.bottom, 20)
         }
     }
@@ -556,40 +584,28 @@ private struct MemberCard: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                // The card itself turns into the list of lines and grows, rather than a second
-                // panel on top: iOS won't open one over this card.
-                if picking {
-                    NudgePicker(name: member.name) { line in
-                        close()
-                        send(line)
-                    }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else {
-                    card
+        Group {
+            // The card itself turns into the list of lines and grows, rather than a second
+            // panel on top: iOS won't open one over this card.
+            if picking {
+                NudgePicker(name: member.name, back: close) { line in
+                    close()
+                    send(line)
                 }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else {
+                card
             }
-            .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(problem ?? "")
-            }
-            .alert("Nudges aren't available yet", isPresented: $showingNotice) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Nothing was sent.")
-            }
-            .toolbar {
-                if picking {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Back", systemImage: "chevron.left") { close() }
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+        }
+        .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
+        .alert("Nudges aren't available yet", isPresented: $showingNotice) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Nothing was sent.")
         }
         .presentationDetents(picking ? [.large] : [.height(cardHeight)])
         .presentationBackground(GymPalette.sheet)
@@ -606,9 +622,9 @@ private struct MemberCard: View {
                 if !stats.weeks.isEmpty { weeks }
             }
             .padding(.horizontal, 20)
+            .padding(.top, 24)
             .padding(.bottom, 20)
-            // Plus the bar with Done above it.
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 + 64 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
         }
     }
 
@@ -638,9 +654,11 @@ private struct MemberCard: View {
                     .font(.subheadline)
                     .foregroundStyle(member.wentToday ? GymPalette.good : GymPalette.muted)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            DoneButton { dismiss() }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 
     /// Pick a line: it goes to them and into the crew's chat. Once a day per friend.

@@ -283,6 +283,52 @@ struct RoundView: View {
 
 }
 
+/// The ready-made nudge lines, shown in place of the friend's card. "Surprise me" picks one at random.
+private struct NudgePicker: View {
+    let name: String
+    let pick: (NudgeLine) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Nudge \(name)")
+                    .font(BrandType.title(22))
+                    .foregroundStyle(GymPalette.ink)
+                    .padding(.bottom, 6)
+                row("🎲", "Surprise me", bold: true) { pick(NudgeLine.allCases.randomElement() ?? .now) }
+                ForEach(NudgeLine.allCases) { line in
+                    row(nil, line.label) { pick(line) }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 20)
+        }
+    }
+
+    private func row(_ emoji: String?, _ text: String, bold: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let emoji { Text(emoji) }
+                Text(text)
+                    .font(bold ? .headline : .subheadline)
+                    .foregroundStyle(GymPalette.ink)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: "paperplane")
+                    .font(.footnote)
+                    .foregroundStyle(GymPalette.muted)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 48)
+            .gymGlass(in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(text)
+    }
+}
+
 /// One person's week in the challenge: a tick on each day they went, today marked, and what is left.
 private struct MemberWeek: View {
     let member: DemoMember
@@ -520,6 +566,8 @@ private struct MemberCard: View {
     @EnvironmentObject private var account: Account
     @State private var sending: NudgeLine?
     @State private var sent: NudgeLine?
+    @State private var picking = false
+    @State private var detent: PresentationDetent = .medium
     @State private var problem: String?
     @State private var showingNotice = false
 
@@ -538,18 +586,18 @@ private struct MemberCard: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    header
-                    numbers
-                    if challenge.currentWeek > 0, challenge.result == nil {
-                        MemberWeek(member: member, challenge: challenge)
+            Group {
+                // The card itself turns into the list of lines and grows, rather than a second
+                // panel on top: iOS won't open one over this card.
+                if picking {
+                    NudgePicker(name: member.name) { line in
+                        close()
+                        send(line)
                     }
-                    if canNudge { nudge }
-                    if !stats.weeks.isEmpty { weeks }
-                    if !photos.isEmpty { latest }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    card
                 }
-                .padding(20)
             }
             .background(GymBackground())
             .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
@@ -563,12 +611,44 @@ private struct MemberCard: View {
                 Text("Nothing was sent.")
             }
             .toolbar {
+                if picking {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Back", systemImage: "chevron.left") { close() }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
+    }
+
+    private var card: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                header
+                numbers
+                if challenge.currentWeek > 0, challenge.result == nil {
+                    MemberWeek(member: member, challenge: challenge)
+                }
+                if canNudge { nudge }
+                if !stats.weeks.isEmpty { weeks }
+                if !photos.isEmpty { latest }
+            }
+            .padding(20)
+        }
+    }
+
+    private func open() {
+        withAnimation(.snappy) {
+            picking = true
+            detent = .large
+        }
+    }
+
+    private func close() {
+        withAnimation(.snappy) { picking = false }
     }
 
     private var header: some View {
@@ -619,12 +699,8 @@ private struct MemberCard: View {
                     .gymGlass(in: RoundedRectangle(cornerRadius: 14))
                     .accessibilityLabel("Nudged \(member.name). Posted in the chat.")
             } else {
-                // One button; the lines open in a menu, so the card stays short.
-                Menu {
-                    ForEach(NudgeLine.allCases) { line in
-                        Button(line.label) { send(line) }
-                    }
-                } label: {
+                // One button; the lines open in a panel from the bottom, so the card stays short.
+                Button { open() } label: {
                     HStack(spacing: 10) {
                         Text("👀")
                         Text("Nudge \(member.name)")
@@ -634,7 +710,7 @@ private struct MemberCard: View {
                         if sending != nil {
                             ProgressView()
                         } else {
-                            Image(systemName: "chevron.up.chevron.down")
+                            Image(systemName: "chevron.up")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GymPalette.muted)
                         }
@@ -642,7 +718,10 @@ private struct MemberCard: View {
                     .padding(.horizontal, 16)
                     .frame(minHeight: 52)
                     .gymGlass(in: RoundedRectangle(cornerRadius: 14))
+                    // The whole button takes the tap, not only its text.
+                    .contentShape(RoundedRectangle(cornerRadius: 14))
                 }
+                .buttonStyle(.plain)
                 .disabled(sending != nil)
                 .accessibilityLabel("Nudge \(member.name)")
             }

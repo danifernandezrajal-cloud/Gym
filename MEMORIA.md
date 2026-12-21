@@ -91,7 +91,7 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
   semana), sus 7 días de esta semana (✓ los que fue, hoy marcado y cuántas le faltan), una barra por semana y sus
   últimas fotos. La cuenta atrás grande se queda en la página (algo más pequeña); se probó una versión compacta con
   «Your week» en la página y Daniel prefirió la grande, con la semana solo en la ficha. Ya no hay franja «X is last · Nudge» bajo la clasificación: el
-  toque está en la ficha de cada amigo: un botón «Nudge NAME» que abre un desplegable con 20 frases hechas y graciosas. El toque le llega a esa persona y además
+  toque está en la ficha de cada amigo: un botón «Nudge NAME» que convierte la ficha en la lista de 20 frases hechas y graciosas, con «Surprise me» (una al azar) arriba y «Back» para volver. Se probó un desplegable y salía en medio de la pantalla; un segundo panel encima de la ficha iOS no lo abre. El toque le llega a esa persona y además
   se publica en el chat del grupo con el nombre de quien lo manda, como una tarjeta dorada propia («Lucas nudged
   Santi»), no como un mensaje normal. Uno al día por amigo y reto. El chat se abre
   con un botón en su propia pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera

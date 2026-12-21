@@ -85,17 +85,19 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
 - Formato tranquilo: tarjetas sin borde, sin líneas discontinuas, el rojo solo para hoy, el último puesto y avisos.
 - Navegación: menú abajo a la izquierda con Challenge y You, y botón de cámara aparte a la derecha, siempre visible.
   No hay pantalla de lista de retos: se abre uno por defecto y el nombre del reto es el título y el selector.
-- Página del reto: solo dos cosas, la cuenta atrás hasta el final (con la apuesta) y quién va ganando. Cada fila de la
-  clasificación enseña también esta semana (puntos del objetivo, o «N this week» sin objetivo) y un tic verde si fue
-  hoy; al tocarla se abre la ficha de esa persona: esta semana, total, semanas con el objetivo cumplido (o mejor
-  semana), sus 7 días de esta semana (✓ los que fue, hoy marcado y cuántas le faltan), una barra por semana y sus
-  últimas fotos. La cuenta atrás grande se queda en la página (algo más pequeña); se probó una versión compacta con
-  «Your week» en la página y Daniel prefirió la grande, con la semana solo en la ficha. Ya no hay franja «X is last · Nudge» bajo la clasificación: el
-  toque está en la ficha de cada amigo: un botón «Nudge NAME» que convierte la ficha en la lista de 20 frases hechas y graciosas, con «Surprise me» (una al azar) arriba y «Back» para volver. Se probó un desplegable y salía en medio de la pantalla; un segundo panel encima de la ficha iOS no lo abre. El toque le llega a esa persona y además
-  se publica en el chat del grupo con el nombre de quien lo manda, como una tarjeta dorada propia («Lucas nudged
-  Santi»), no como un mensaje normal. Uno al día por amigo y reto. El chat se abre
-  con un botón en su propia pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera
-  (quien lo creó la cambia desde Rules & history).
+- Página del reto: solo dos cosas, la cuenta atrás hasta el final (con la apuesta) y quién va ganando. Arriba, una
+  tarjeta pequeña en horizontal: un círculo con los días que quedan y, al lado, la apuesta, la semana y el reloj; debajo,
+  «Open chat». La clasificación es un gráfico de carrera: un carril por persona con su foto avanzando hacia la meta (la
+  ronda perfecta, o el que va primero si no hay objetivo), dorado y 👑 el primero, rojo el último, ✓ verde si fue hoy.
+  Daniel eligió esta versión entre tres (el círculo grande ocupaba casi toda la pantalla). Al tocar un carril se abre la
+  ficha de esa persona: esta semana, total, semanas con el objetivo cumplido (o mejor semana), sus 7 días de esta semana
+  (✓ los que fue, hoy marcado y cuántas le faltan), una barra por semana y sus últimas fotos. El toque está en la ficha
+  de cada amigo: un botón «Nudge NAME» que convierte la ficha en la lista de 20 frases hechas y graciosas, con «Surprise
+  me» (una al azar) arriba y «Back» para volver; un desplegable salía en medio de la pantalla y iOS no abre un segundo
+  panel encima de la ficha. El toque le llega a esa persona y además se publica en el chat del grupo como una tarjeta
+  dorada propia («Lucas nudged Santi»). Uno al día por amigo y reto. El chat se abre con un botón en su propia
+  pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera (quien lo creó la
+  cambia desde Rules & history).
 - Estilo: limpio tipo shadcn, fondo blanco con color (cada amigo el suyo, dorado quien gana, rojo el último), cristal
   (Liquid Glass) en menú, tarjetas y botones, y botón de cámara negro (blanco en modo oscuro). Confeti al completar la semana y al ver quién ganó.
 - You no enseña estadísticas a cero.

@@ -155,13 +155,12 @@ struct RoundView: View {
                         }
                     } else {
                         GymCard {
-                            VStack(spacing: 22) {
-                                CountdownRing(challenge: challenge)
+                            VStack(spacing: 16) {
+                                CountdownSide(challenge: challenge)
                                 chatButton
                             }
-                            .padding(.top, 8)
                         }
-                        leaderboard
+                        raceTrack
                     }
                 }
                 .padding(.horizontal, 20)
@@ -174,17 +173,54 @@ struct RoundView: View {
 
     private var chatButton: some View {
         Button { mode = .chat } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Image(systemName: "bubble.left.and.bubble.right.fill")
                 Text("Open chat")
             }
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(GymPalette.background)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .gymGlass(in: RoundedRectangle(cornerRadius: 16), tint: GymPalette.ink)
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .gymGlass(in: RoundedRectangle(cornerRadius: 12), tint: GymPalette.ink)
+            .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .accessibilityLabel("Chat")
+    }
+
+    /// The race as lanes: each person runs towards the finish line, a perfect round
+    /// (or the leader, without a weekly goal).
+    private var raceTrack: some View {
+        let members = ranked
+        let danger = GymRules.inDanger(members)
+        let nobodyYet = members.allSatisfy { $0.verifiedTotal == 0 }
+        let finish = challenge.hasGoal
+            ? challenge.weeklyTarget * challenge.durationWeeks
+            : max(1, members.map(\.verifiedTotal).max() ?? 1)
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(nobodyYet ? "The first photo takes the lead" : "Leading the race")
+                .font(BrandType.display(36))
+                .foregroundStyle(GymPalette.ink)
+                .accessibilityAddTraits(.isHeader)
+            GymCard {
+                VStack(spacing: 18) {
+                    ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+                        Button { viewing = member } label: {
+                            TrackLane(member: member, place: index + 1, finish: finish,
+                                     target: challenge.hasGoal ? challenge.weeklyTarget : nil,
+                                     leads: index == 0 && !nobodyYet,
+                                     last: danger.contains { $0.id == member.id })
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    HStack {
+                        Spacer()
+                        Label(challenge.hasGoal ? "\(finish) visits = perfect round" : "The leader sets the line",
+                              systemImage: "flag.checkered")
+                            .font(.caption)
+                            .foregroundStyle(GymPalette.muted)
+                    }
+                }
+            }
+        }
     }
 
     private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -253,34 +289,141 @@ struct RoundView: View {
         GymRules.ranked(challenge.members, target: challenge.weeklyTarget, weeks: challenge.currentWeek)
     }
 
-    private var leaderboard: some View {
-        let members = ranked
-        let danger = GymRules.inDanger(members)
-        let nobodyYet = members.allSatisfy { $0.verifiedTotal == 0 }
-        return VStack(alignment: .leading, spacing: 14) {
-            Text(nobodyYet ? "The first photo takes the lead" : "Leading the race")
-                .font(BrandType.display(36))
-                .foregroundStyle(GymPalette.ink)
-                .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 12) {
-                    ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
-                        Button { viewing = member } label: {
-                            LeaderRow(member: member,
-                                      place: index + 1,
-                                      // Without a weekly goal the visits say it all.
-                                      percent: challenge.hasGoal
-                                          ? member.rate(target: challenge.weeklyTarget, weeks: challenge.currentWeek) : nil,
-                                      target: challenge.hasGoal ? challenge.weeklyTarget : nil,
-                                      leads: index == 0 && !nobodyYet,
-                                      inDanger: danger.contains { $0.id == member.id })
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(member.isMe ? "Shows your stats" : "Shows their stats and a way to nudge them")
-                    }
-            }
+}
+
+/// Shared countdown numbers.
+private struct Countdown {
+    let left: Int
+    let progress: Double
+    var days: Int { left / 86_400 }
+    var clock: String { String(format: "%02d:%02d:%02d", left / 3600 % 24, left / 60 % 60, left % 60) }
+
+    init(_ challenge: DemoChallenge, at date: Date) {
+        left = max(0, Int(challenge.countdownEnd.timeIntervalSince(date)))
+        let total = Double(challenge.durationWeeks * 7 * 86_400)
+        progress = min(1, max(0.02, 1 - Double(left) / total))
+    }
+}
+
+private struct Ring: View {
+    let progress: Double
+    let width: CGFloat
+    var body: some View {
+        ZStack {
+            Circle().stroke(GymPalette.raised, lineWidth: width)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(GymPalette.ink, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
         }
     }
+}
 
+/// How long is left to win the stake: a small ring with the days, and the stake beside it.
+private struct CountdownSide: View {
+    let challenge: DemoChallenge
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let c = Countdown(challenge, at: context.date)
+            HStack(spacing: 18) {
+                ZStack {
+                    Ring(progress: c.progress, width: 9)
+                    VStack(spacing: -2) {
+                        Text("\(c.days)")
+                            .font(BrandType.display(46))
+                            .foregroundStyle(GymPalette.ink)
+                            .contentTransition(.numericText())
+                        Text(c.days == 1 ? "day" : "days")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(GymPalette.muted)
+                    }
+                }
+                .frame(width: 112, height: 112)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(challenge.stake)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(GymPalette.ink)
+                        .lineLimit(2)
+                    Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(GymRules.perWeek(challenge.weeklyTarget))")
+                        .font(.subheadline)
+                        .foregroundStyle(GymPalette.muted)
+                    Text(c.clock)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(GymPalette.muted)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(GymPalette.raised, in: Capsule())
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(c.days) \(c.days == 1 ? "day" : "days") left. \(challenge.stake)")
+        }
+    }
+}
+
+/// One lane of the race. The bar is how far they've got to the finish line.
+private struct TrackLane: View {
+    let member: DemoMember
+    let place: Int
+    let finish: Int
+    let target: Int?
+    let leads: Bool
+    let last: Bool
+
+    private var color: Color {
+        leads ? GymPalette.gold : last ? GymPalette.accent : GymPalette.color(for: member.name, isMe: member.isMe)
+    }
+
+    var body: some View {
+        let share = min(1, Double(member.verifiedTotal) / Double(max(1, finish)))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("\(place)")
+                    .font(.system(size: 15, weight: .bold).monospacedDigit())
+                    .foregroundStyle(leads ? GymPalette.gold : GymPalette.muted)
+                Text((member.isMe ? "You" : member.name).uppercased())
+                    .font(BrandType.display(20))
+                    .foregroundStyle(GymPalette.ink)
+                if leads { Text("👑") }
+                if member.wentToday {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(GymPalette.good)
+                }
+                Spacer()
+                Text(member.verifiedTotal == 1 ? "1 visit" : "\(member.verifiedTotal) visits")
+                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(last ? GymPalette.accent : GymPalette.muted)
+            }
+            GeometryReader { geo in
+                let avatar: CGFloat = 30
+                let x = max(0, (geo.size.width - avatar) * share)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(GymPalette.raised).frame(height: 10)
+                    Capsule().fill(color).frame(width: x + avatar / 2, height: 10)
+                    Group {
+                        if member.isMe {
+                            MyAvatar(name: member.name, size: avatar)
+                        } else {
+                            PersonAvatar(name: member.name, size: avatar, photoPath: member.avatarPath)
+                        }
+                    }
+                    .overlay(Circle().strokeBorder(color, lineWidth: 2))
+                    .offset(x: x)
+                }
+                .frame(height: avatar)
+            }
+            .frame(height: 30)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(place). \(member.isMe ? "You" : member.name), \(member.verifiedTotal) visits, \(weekText)\(member.wentToday ? ", went today" : "")\(last ? ", last" : "")")
+    }
+
+    private var weekText: String {
+        target.map { "\(min(member.weekCount, $0)) of \($0) this week" } ?? "\(member.weekCount) this week"
+    }
 }
 
 /// The ready-made nudge lines, shown in place of the friend's card. "Surprise me" picks one at random.
@@ -385,175 +528,6 @@ private struct MemberWeek: View {
         case .upcoming:
             Circle().strokeBorder(GymPalette.soft, lineWidth: 1.5).frame(width: 30, height: 30)
         }
-    }
-}
-
-/// How long is left to win the stake: a ring that fills as the challenge goes, ticking to the second.
-private struct CountdownRing: View {
-    let challenge: DemoChallenge
-
-    var body: some View {
-        let end = challenge.countdownEnd
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let left = max(0, Int(end.timeIntervalSince(context.date)))
-            let total = Double(challenge.durationWeeks * 7 * 86_400)
-            let progress = min(1, max(0.02, 1 - Double(left) / total))
-            let days = left / 86_400
-            VStack(spacing: 18) {
-                ZStack {
-                    Circle()
-                        .stroke(GymPalette.raised, lineWidth: 14)
-                    Circle()
-                        .trim(from: 0, to: progress)
-                        .stroke(GymPalette.ink,
-                                style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    VStack(spacing: 0) {
-                        Text("\(days)")
-                            .font(BrandType.display(112))
-                            .foregroundStyle(GymPalette.ink)
-                            .contentTransition(.numericText())
-                        Text(days == 1 ? "day left" : "days left")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(GymPalette.muted)
-                        Text(String(format: "%02d:%02d:%02d", left / 3600 % 24, left / 60 % 60, left % 60))
-                            .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(GymPalette.muted)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(GymPalette.raised, in: Capsule())
-                            .padding(.top, 12)
-                    }
-                }
-                .frame(width: 224, height: 224)
-                HStack(spacing: 14) {
-                    Image(systemName: "trophy")
-                        .font(.system(size: 18))
-                        .foregroundStyle(GymPalette.ink)
-                        .frame(width: 46, height: 46)
-                        .background(GymPalette.ink.opacity(0.05), in: Circle())
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(challenge.stake)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(GymPalette.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("Week \(challenge.currentWeek) of \(challenge.durationWeeks) · \(GymRules.perWeek(challenge.weeklyTarget))")
-                            .font(.subheadline)
-                            .foregroundStyle(GymPalette.muted)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity)
-                .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 10)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(days) \(days == 1 ? "day" : "days") left. \(challenge.stake)")
-        }
-    }
-}
-
-/// One person in the race, as an outlined card. Only the leader gets the accent border.
-private struct LeaderRow: View {
-    let member: DemoMember
-    let place: Int
-    /// Nil without a weekly goal.
-    let percent: Int?
-    /// The weekly goal, for this week's dots. Nil without one.
-    let target: Int?
-    let leads: Bool
-    let inDanger: Bool
-
-    private var border: Color {
-        leads ? Color(light: 0xA238FF, dark: 0xB35CFF) : GymPalette.line
-    }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14)
-        HStack(spacing: 14) {
-            Text("\(place)")
-                .font(BrandType.display(30))
-                .foregroundStyle(leads ? border : GymPalette.muted)
-                .frame(width: 18)
-            Group {
-                if member.isMe {
-                    MyAvatar(name: member.name, size: 46)
-                } else {
-                    PersonAvatar(name: member.name, size: 46, photoPath: member.avatarPath)
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if member.wentToday { WentTodayBadge().offset(x: 3, y: 3) }
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                Text((member.isMe ? "You" : member.name).uppercased())
-                    .font(BrandType.display(27))
-                    .foregroundStyle(GymPalette.ink)
-                    .lineLimit(1)
-                HStack(spacing: 8) {
-                    Text(member.verifiedTotal == 1 ? "1 visit" : "\(member.verifiedTotal) visits")
-                    if let target {
-                        WeekDots(done: member.weekCount, target: target)
-                    } else {
-                        Text("· \(member.weekCount) this week")
-                    }
-                }
-                .font(.subheadline)
-                .foregroundStyle(GymPalette.muted)
-            }
-            Spacer(minLength: 8)
-            if let percent {
-                Text(verbatim: "\(percent)%")
-                    .font(.system(size: 15, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(leads ? GymPalette.background : inDanger ? GymPalette.accent : GymPalette.ink)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(leads ? GymPalette.ink : inDanger ? GymPalette.accent.opacity(0.1) : GymPalette.raised,
-                                in: RoundedRectangle(cornerRadius: 6))
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .gymGlass(in: shape)
-        .overlay(shape.strokeBorder(border, lineWidth: leads ? 2 : 1))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(place). \(member.isMe ? "You" : member.name), \(percent.map { "\($0)%" } ?? "\(member.verifiedTotal) visits"), \(weekText)\(member.wentToday ? ", went today" : "")\(inDanger ? ", last" : "")")
-    }
-
-    private var weekText: String {
-        target.map { "\(min(member.weekCount, $0)) of \($0) this week" } ?? "\(member.weekCount) this week"
-    }
-}
-
-/// This week against the goal: one dot per visit the goal asks for, filled as they happen.
-private struct WeekDots: View {
-    let done: Int
-    let target: Int
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<target, id: \.self) { index in
-                Circle()
-                    .fill(index < done ? (done >= target ? GymPalette.good : GymPalette.ink) : GymPalette.soft)
-                    .frame(width: 7, height: 7)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// A small green tick on someone's photo: they went today.
-private struct WentTodayBadge: View {
-    var body: some View {
-        Image(systemName: "checkmark")
-            .font(.system(size: 9, weight: .heavy))
-            .foregroundStyle(.white)
-            .frame(width: 18, height: 18)
-            .background(GymPalette.good, in: Circle())
-            .overlay(Circle().strokeBorder(GymPalette.background, lineWidth: 2))
-            .accessibilityHidden(true)
     }
 }
 

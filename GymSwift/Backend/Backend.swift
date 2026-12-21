@@ -38,6 +38,12 @@ protocol Backend {
     func removePushToken(_ token: String) async throws
     func saveNotificationSettings(_ settings: NotificationPrefs.Saved) async throws
     func nudge(_ person: UUID, in challenge: UUID, line: NudgeLine) async throws
+    /// Kept for review, and hidden from whoever reported it.
+    func report(_ kind: ReportKind, _ target: UUID, reason: ReportReason) async throws
+    /// The people this person blocked: their messages and photos are hidden, their visits still count.
+    func blocked() async throws -> [UUID]
+    func block(_ person: UUID) async throws
+    func unblock(_ person: UUID) async throws
     /// True when the account was made with Sign in with Apple.
     var usesApple: Bool { get }
     /// Takes away allin's access to the person's Apple ID, with a fresh code from Apple.
@@ -193,6 +199,8 @@ enum BackendMessage {
         case "already_checked_in_today": "You already checked in today. One visit a day counts."
         case "no_active_challenge": "None of your challenges is running right now, so this visit can't count."
         case "already_nudged_today": "You already nudged them today."
+        case "not_found": "That's no longer there."
+        case "invalid_report": "That report isn't available. Update the app and try again."
         case "invalid_nudge": "That nudge isn't available. Update the app and try again."
         case "rematch_exists": "The rematch has already been set up."
         case "creator_must_cancel": "You created this challenge, so cancel it instead."
@@ -407,6 +415,26 @@ struct SupabaseBackend: Backend {
         try await client.rpc("nudge", params: [
             "p_challenge_id": challenge.uuidString, "p_user_id": person.uuidString, "p_line": line.rawValue
         ]).execute()
+    }
+
+    func report(_ kind: ReportKind, _ target: UUID, reason: ReportReason) async throws {
+        try await client.rpc("report", params: [
+            "p_kind": kind.rawValue, "p_target": target.uuidString, "p_reason": reason.rawValue
+        ]).execute()
+    }
+
+    func blocked() async throws -> [UUID] {
+        struct Row: Decodable { let blocked_id: UUID }
+        let rows: [Row] = try await client.from("blocks").select("blocked_id").execute().value
+        return rows.map(\.blocked_id)
+    }
+
+    func block(_ person: UUID) async throws {
+        try await client.from("blocks").insert(["blocked_id": person.uuidString]).execute()
+    }
+
+    func unblock(_ person: UUID) async throws {
+        try await client.from("blocks").delete().eq("blocked_id", value: person.uuidString).execute()
     }
 
     func leaveChallenge(_ id: UUID) async throws {

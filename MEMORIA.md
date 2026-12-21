@@ -33,6 +33,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Elegir el día de empiece, empezar ya, y crear o unirse a más retos desde dentro | Hecho; ya funciona en un iPhone real. «Start today» sin probar (hace falta un amigo dentro) |
 | Foto de grupo de cada reto | Hecho; solo la pone quien crea el reto y solo la ve el grupo. Se ve en un iPhone real |
 | Reto sin objetivo semanal («No goal · most visits wins») | Hecho; base de datos probada y aplicada en GymShift, la app compila y pasan los tests. Falta probarlo en un iPhone real |
+| Denunciar y bloquear (lo pide Apple) | Hecho; base de datos probada y aplicada en GymShift (21-dic), la app compila y pasan los tests. Falta probarlo en iPhones reales |
 | Avisos y toques ("nudges") | Hecho y activado (20-dic): llegan al iPhone de Daniel. Falta probar un toque entre dos iPhones reales |
 
 ## Siguiente paso
@@ -79,6 +80,10 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
 - Los avisos van agrupados y respetan las horas de silencio. Un toque al día por amigo y reto. Las frases del toque
   las guarda el servidor (por clave); la app solo elige una, para que nadie mande cualquier texto como toque.
 - El servidor calcula horas, recuentos y ganadores; la app nunca.
+- Denunciar: se mantiene pulsado un mensaje o una foto de otro, o se usa el menú «…» de su ficha. Se elige un motivo, se
+  guarda en `private.reports` y deja de verse para quien denuncia. Daniel debe revisarlas en 24 horas (cómo, en
+  supabase/README.md). Bloquear (también desde el «…» de la ficha o manteniendo pulsado): no ves sus mensajes ni fotos,
+  no te llega ningún aviso suyo ni se le puede dar un toque; sus visitas siguen contando. Se desbloquea en la misma ficha.
 - Al borrar una cuenta, los amigos conservan los retos ya empezados y esa persona queda como anónima.
 
 - Poco texto en pantalla: cada dato una sola vez y sin párrafos explicativos. El onboarding gusta como está.

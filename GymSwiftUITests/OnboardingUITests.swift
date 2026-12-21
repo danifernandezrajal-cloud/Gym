@@ -249,6 +249,42 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Join with an invite"].waitForExistence(timeout: 5))
     }
 
+    func testHoldingAMessageReportsIt() {
+        let app = XCUIApplication()
+        joinSample(in: app)
+        pick("Madrid Grind", in: app)
+        tap(app.buttons["Chat"], until: app.textFields["Message Madrid Grind"])
+        let message = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'see you there at 7'")).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        // To the end of the chat, so the message isn't under the box for typing.
+        for _ in 0..<3 { app.swipeUp() }
+        message.press(forDuration: 1.2)
+        let report = app.buttons["Report"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        report.tap()
+        tap(app.buttons["Spam"], until: app.alerts["Reporting and blocking aren't available yet"])
+    }
+
+    func testBlockingAFriendFromTheirCard() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-fake-backend", "-fake-running"]
+        app.launch()
+        let lucas = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lucas' AND label CONTAINS 'this week'")).firstMatch
+        XCTAssertTrue(lucas.waitForExistence(timeout: 10))
+        let more = app.buttons["More for Lucas"]
+        tap(lucas, until: more)
+        XCTAssertTrue(app.buttons["Nudge Lucas"].exists)
+        tap(more, until: app.buttons["Block Lucas"])
+        tap(app.buttons["Block Lucas"], until: app.buttons["Block"])
+        app.buttons["Block"].tap()
+        let blocked = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'blocked'")).firstMatch
+        XCTAssertTrue(blocked.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Nudge Lucas"].exists, "no nudging someone you blocked")
+        tap(more, until: app.buttons["Unblock Lucas"])
+        app.buttons["Unblock Lucas"].tap()
+        XCTAssertTrue(app.buttons["Nudge Lucas"].waitForExistence(timeout: 5))
+    }
+
     func testTheChatOpensOnItsOwnScreen() {
         let app = XCUIApplication()
         joinSample(in: app)

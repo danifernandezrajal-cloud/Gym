@@ -31,6 +31,8 @@ final class Account: ObservableObject {
     /// What `shown` was made from, to leave the screens alone when nothing changed.
     private var loaded: (challenges: [ServerChallenge], day: Date)?
 
+    /// Member ids of the people this person blocked.
+    @Published private(set) var blocked: Set<String> = []
     /// Challenges that went away without the person doing it, to tell them once.
     @Published private(set) var gone: [GoneChallenge] = []
 
@@ -179,6 +181,25 @@ final class Account: ObservableObject {
         await refresh()
     }
 
+    /// The server hides it from this person straight away, so the reload takes it off the screen.
+    func report(_ kind: ReportKind, target: String, reason: ReportReason) async throws {
+        guard let backend, let id = UUID(uuidString: target) else { return }
+        try await backend.report(kind, id, reason: reason)
+        try? await load()
+    }
+
+    func block(_ person: String) async throws {
+        guard let backend, let id = UUID(uuidString: person) else { return }
+        if !blocked.contains(person) { try await backend.block(id) }
+        try? await load()
+    }
+
+    func unblock(_ person: String) async throws {
+        guard let backend, let id = UUID(uuidString: person) else { return }
+        try await backend.unblock(id)
+        try? await load()
+    }
+
     /// Leaves a challenge that hasn't started, or cancels it for everyone if this person created it.
     func leave(_ challenge: DemoChallenge) async throws {
         guard let backend, let id = UUID(uuidString: challenge.id) else { return }
@@ -271,12 +292,15 @@ final class Account: ObservableObject {
         let number = loadsStarted
         async let loadedProfile = backend.profile()
         async let loadedChallenges = backend.challenges()
-        let (profile, challenges) = try await (loadedProfile, loadedChallenges)
+        async let loadedBlocked = backend.blocked()
+        let (profile, challenges, blockedIDs) = try await (loadedProfile, loadedChallenges, loadedBlocked)
         // Signed out meanwhile, or a later load already arrived.
         guard backend.currentUserID == me, number > newestLoad else { return }
         newestLoad = number
         avatarPath = profile.avatarPath
         keepName(profile.displayName)
+        let nowBlocked = Set(blockedIDs.map(\.uuidString))
+        if blocked != nowBlocked { blocked = nowBlocked }
         let today = Calendar.current.startOfDay(for: .now)
         if loaded?.challenges != challenges || loaded?.day != today {
             loaded = (challenges, today)
@@ -303,6 +327,7 @@ final class Account: ObservableObject {
         hasSavedName = false
         shown = []
         gone = []
+        blocked = []
         created = nil
         avatarPath = nil
         loaded = nil
@@ -388,7 +413,7 @@ extension DemoChallenge {
             dated.append((message.createdAt, DemoChatItem(
                 id: message.id.uuidString, time: Self.time(message.createdAt),
                 kind: .message(person: author?.name ?? "Former member", text: message.body),
-                avatarPath: author?.avatarPath, isMine: message.userID == me)))
+                avatarPath: author?.avatarPath, isMine: message.userID == me, memberID: author?.id)))
         }
         dated.sort { $0.date < $1.date }
         posts.sort { $0.date > $1.date }

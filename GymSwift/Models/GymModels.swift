@@ -82,6 +82,25 @@ struct DemoChatItem: Identifiable {
     var memberID: String? = nil
 }
 
+/// What can be reported; the server knows them by these names.
+enum ReportKind: String {
+    case message, photo, person
+}
+
+enum ReportReason: String, CaseIterable, Identifiable {
+    case abusive, sexual, spam, other
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .abusive: "Abusive or hateful"
+        case .sexual: "Nudity or sexual"
+        case .spam: "Spam"
+        case .other: "Something else"
+        }
+    }
+}
+
 /// The ready-made lines a nudge can carry. The server knows them by key and posts them in the chat.
 enum NudgeLine: String, CaseIterable, Identifiable {
     case membership, dinner, sneakers, treadmill, losers, now

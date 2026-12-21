@@ -426,6 +426,110 @@ private struct TrackLane: View {
     }
 }
 
+/// What someone asked to report or block, waiting for a reason or a yes.
+struct SafetyRequest: Identifiable {
+    enum Action {
+        case report(ReportKind, target: String)
+        case block, unblock
+    }
+    let id = UUID()
+    let action: Action
+    /// The member it's about; empty for a message from someone who left.
+    let personID: String
+    let name: String
+
+    var asks: Bool { if case .unblock = action { false } else { true } }
+
+    var title: String {
+        switch action {
+        case .report(.message, _): "Report this message?"
+        case .report(.photo, _): "Report this photo?"
+        case .report(.person, _): "Report \(name)?"
+        case .block: "Block \(name)?"
+        case .unblock: "Unblock \(name)?"
+        }
+    }
+}
+
+extension View {
+    /// The questions and answers for reporting and blocking, shared by the chat and a person's card.
+    func safetyPrompts(_ request: Binding<SafetyRequest?>) -> some View {
+        modifier(SafetyPrompts(request: request))
+    }
+}
+
+private struct SafetyPrompts: ViewModifier {
+    @Binding var request: SafetyRequest?
+    @EnvironmentObject private var account: Account
+    @State private var reported = false
+    @State private var problem: String?
+    @State private var showingNotice = false
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(request?.title ?? "",
+                                isPresented: Binding(get: { request?.asks == true }, set: { if !$0 { request = nil } }),
+                                titleVisibility: .visible, presenting: request) { request in
+                switch request.action {
+                case .report:
+                    ForEach(ReportReason.allCases) { reason in
+                        Button(reason.label) { run(request, reason: reason) }
+                    }
+                case .block:
+                    Button("Block", role: .destructive) { run(request, reason: nil) }
+                case .unblock:
+                    EmptyView()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { request in
+                if case .block = request.action {
+                    Text("You won't see their messages or photos, or get their notifications. Their visits still count.")
+                }
+            }
+            .onChange(of: request?.id) {
+                if let request, case .unblock = request.action {
+                    self.request = nil
+                    run(request, reason: nil)
+                }
+            }
+            .alert("Thanks for reporting", isPresented: $reported) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("We'll review it within 24 hours.")
+            }
+            .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(problem ?? "")
+            }
+            .alert("Reporting and blocking aren't available yet", isPresented: $showingNotice) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Nothing was sent.")
+            }
+    }
+
+    private func run(_ request: SafetyRequest, reason: ReportReason?) {
+        guard account.isLive else {
+            showingNotice = true
+            return
+        }
+        Task {
+            do {
+                switch request.action {
+                case let .report(kind, target):
+                    try await account.report(kind, target: target, reason: reason ?? .other)
+                    reported = true
+                case .block: try await account.block(request.personID)
+                case .unblock: try await account.unblock(request.personID)
+                }
+            } catch {
+                problem = BackendMessage.text(for: error)
+            }
+        }
+    }
+}
+
 /// Closes a card, beside its title rather than in a bar above it.
 private struct DoneButton: View {
     let action: () -> Void
@@ -516,10 +620,15 @@ private struct MemberCard: View {
     @State private var cardHeight: CGFloat = 460
     @State private var problem: String?
     @State private var showingNotice = false
+    @State private var safety: SafetyRequest?
 
-    /// Friends can be nudged while the race is on; never yourself or someone who left.
+    /// Someone else who is still here: they can be reported or blocked.
+    private var isFriend: Bool { !member.isMe && !member.id.hasPrefix("former-") }
+    private var isBlocked: Bool { account.blocked.contains(member.id) }
+
+    /// Friends can be nudged while the race is on; never yourself, someone who left or someone blocked.
     private var canNudge: Bool {
-        !member.isMe && !member.id.hasPrefix("former-") && challenge.result == nil && !challenge.isUpcoming
+        isFriend && !isBlocked && challenge.result == nil && !challenge.isUpcoming
     }
 
     private var stats: GymRules.MemberStats {
@@ -538,6 +647,7 @@ private struct MemberCard: View {
         } message: {
             Text("Nothing was sent.")
         }
+        .safetyPrompts($safety)
         .presentationDetents([.height(cardHeight)])
         .presentationBackground(GymPalette.sheet)
     }
@@ -592,15 +702,41 @@ private struct MemberCard: View {
                     .font(BrandType.display(28))
                     .foregroundStyle(GymPalette.ink)
                     .lineLimit(1)
-                Text("Place \(place) · \(stats.total == 1 ? "1 visit" : "\(stats.total) visits")\(member.wentToday ? " · went today" : "")")
+                Text("Place \(place) · \(stats.total == 1 ? "1 visit" : "\(stats.total) visits")\(member.wentToday ? " · went today" : "")\(isBlocked ? " · blocked" : "")")
                     .font(.subheadline)
                     .foregroundStyle(member.wentToday ? GymPalette.good : GymPalette.muted)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
+            if isFriend { moreMenu }
             DoneButton { dismiss() }
         }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button("Report \(member.name)", systemImage: "flag") {
+                safety = SafetyRequest(action: .report(.person, target: member.id), personID: member.id, name: member.name)
+            }
+            if isBlocked {
+                Button("Unblock \(member.name)", systemImage: "hand.raised.slash") {
+                    safety = SafetyRequest(action: .unblock, personID: member.id, name: member.name)
+                }
+            } else {
+                Button("Block \(member.name)", systemImage: "hand.raised", role: .destructive) {
+                    safety = SafetyRequest(action: .block, personID: member.id, name: member.name)
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(GymPalette.ink)
+                .frame(width: 40, height: 40)
+                .gymGlass(in: Circle())
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("More for \(member.name)")
     }
 
     /// Pick a line: it reaches only them, as a notification. Once a day per friend.
@@ -818,19 +954,22 @@ struct ChallengeChat: View {
     @State private var showingNotice = false
     /// The check-in whose reaction choices are open, if any.
     @State private var picking: String?
+    @State private var safety: SafetyRequest?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(challenge.chat) { item in
                 switch item.kind {
                 case let .checkIn(person, visit, caption, reactions):
-                    checkInPost(id: item.id, person: person, visit: visit, caption: caption, reactions: reactions, time: item.time,
-                                photo: item.photo, avatarPath: item.avatarPath)
+                    reportable(checkInPost(id: item.id, person: person, visit: visit, caption: caption, reactions: reactions, time: item.time,
+                                           photo: item.photo, avatarPath: item.avatarPath),
+                               kind: .photo, item: item, person: person, mine: item.memberID == DemoChallenge.meID)
                 // Nudges were posted in the chat until 21 December 2026; old ones still look like this.
                 case let .message(person, text) where text.hasPrefix("👀 ") && text.contains(", "):
                     nudgeNote(person: person, text: text, time: item.time, isMine: item.isMine)
                 case let .message(person, text):
-                    message(person: person, text: text, time: item.time, isMine: item.isMine, avatarPath: item.avatarPath)
+                    reportable(message(person: person, text: text, time: item.time, isMine: item.isMine, avatarPath: item.avatarPath),
+                               kind: .message, item: item, person: person, mine: item.isMine)
                 case let .system(text, symbol, alert):
                     systemNote(text: text, symbol: symbol, alert: alert)
                 }
@@ -857,6 +996,26 @@ struct ChallengeChat: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Nothing was posted or sent.")
+        }
+        .safetyPrompts($safety)
+    }
+
+    /// Someone else's message or photo: hold it to report it or block whoever sent it.
+    @ViewBuilder
+    private func reportable(_ view: some View, kind: ReportKind, item: DemoChatItem, person: String, mine: Bool) -> some View {
+        if mine {
+            view
+        } else {
+            view.contextMenu {
+                Button("Report", systemImage: "flag") {
+                    safety = SafetyRequest(action: .report(kind, target: item.id), personID: item.memberID ?? "", name: person)
+                }
+                if let memberID = item.memberID, !memberID.hasPrefix("former-") {
+                    Button("Block \(person)", systemImage: "hand.raised", role: .destructive) {
+                        safety = SafetyRequest(action: .block, personID: memberID, name: person)
+                    }
+                }
+            }
         }
     }
 

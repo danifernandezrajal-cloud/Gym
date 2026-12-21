@@ -6,7 +6,7 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 
 1. **Accounts and challenges**: database done and the app uses it, through `GymSwift/Backend`.
 2. **Check-ins**: private photo, server time, one visit counts in every challenge. Done and used by the app.
-3. **Crew**: chat, reactions, nudges. Done and used by the app.
+3. **Crew**: chat, reactions, nudges, reporting and blocking. Done and used by the app.
 4. **Results**: ranking, winner, who pays, rematch, all computed on the server. Done and used by the app.
 5. **Notifications**: built; nothing is sent until the Apple key is added (see below). Account deletion works; still missing: revoking the Apple token.
 
@@ -37,6 +37,8 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 - A rematch keeps the name, target, length and timezone, with a new stake, and only one can be waiting or running.
   It starts today (not next Monday), so it begins the day the first friend joins. Friends join with its code.
 - Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge. A nudge carries one of 20 ready-made lines, by key (see `private.nudge_line`; the app's `NudgeLine` must match), and reaches only that friend, as a notification: it is not posted in the chat.
+- Reports (a message, a photo or a person, with a reason) go to `private.reports` for review and hide that message or photo from whoever reported it. To review them: `select * from private.reports where reviewed_at is null order by created_at`; delete the message or check-in if needed and set `reviewed_at`. Apple expects a look within 24 hours.
+- Blocking (`blocks`) hides that person's messages and photos from whoever blocked them and stops every notification from them, nudges included. Their visits still count. Only people who share a challenge can be blocked, and nobody can see who blocked them.
 
 ## Notifications
 
@@ -62,6 +64,8 @@ Deleting an account made with Sign in with Apple first revokes allin's access to
 | `rpc/create_rematch` | The new challenge's id |
 | `challenges?select=challenge_results,rematch_code` | The final table, best first, and the rematch's code; null when there is none |
 | `rpc/nudge` (`p_challenge_id`, `p_user_id`, `p_line`) | Nothing; queues a notification for that friend only |
+| `rpc/report` (`p_kind`: message, photo or person; `p_target`; `p_reason`: abusive, sexual, spam or other) | Nothing |
+| `blocks` (select, insert `blocked_id`, delete) | Who this person blocked |
 | `rpc/register_push_token`, `rpc/remove_push_token`, `rpc/save_notification_settings` | Nothing |
 | `rpc/delete_account` | Nothing; deletes the signed-in person |
 | `profiles` | Read; update your own `display_name` and `avatar_path` |
@@ -72,7 +76,7 @@ Deleting an account made with Sign in with Apple first revokes allin's access to
 Errors to handle: `not_signed_in`, `invalid_timezone`, `too_many_attempts`, `challenge_cancelled`,
 `challenge_already_started`, `challenge_full`, `challenge_not_found`, `creator_must_cancel`,
 `photo_missing`, `no_active_challenge`, `already_checked_in_today`,
-`challenge_not_finished`, `rematch_exists`, `already_nudged_today`, `invalid_nudge`, `not_the_creator`,
+`challenge_not_finished`, `rematch_exists`, `already_nudged_today`, `invalid_nudge`, `invalid_report`, `not_found`, `not_the_creator`,
 `invalid_start_day`, `needs_a_friend`, `challenge_expired`.
 
 ## Tests

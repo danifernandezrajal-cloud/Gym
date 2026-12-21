@@ -119,6 +119,12 @@ final class FakeBackend: Backend {
     func saveNotificationSettings(_ settings: NotificationPrefs.Saved) async throws {}
     func nudge(_ person: UUID, in challenge: UUID, line: NudgeLine) async throws {}
 
+    private var blockedPeople: Set<UUID> = []
+    func report(_ kind: ReportKind, _ target: UUID, reason: ReportReason) async throws {}
+    func blocked() async throws -> [UUID] { Array(blockedPeople) }
+    func block(_ person: UUID) async throws { blockedPeople.insert(person) }
+    func unblock(_ person: UUID) async throws { blockedPeople.remove(person) }
+
     func leaveChallenge(_ id: UUID) async throws { mine.removeAll { $0.id == id } }
     func cancelChallenge(_ id: UUID) async throws { mine.removeAll { $0.id == id } }
 

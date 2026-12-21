@@ -541,7 +541,8 @@ private struct MemberCard: View {
     @State private var sending: NudgeLine?
     @State private var sent: NudgeLine?
     @State private var picking = false
-    @State private var detent: PresentationDetent = .medium
+    /// The card opens just as tall as what it shows.
+    @State private var cardHeight: CGFloat = 460
     @State private var problem: String?
     @State private var showingNotice = false
 
@@ -552,10 +553,6 @@ private struct MemberCard: View {
 
     private var stats: GymRules.MemberStats {
         GymRules.memberStats(member, target: challenge.weeklyTarget, currentWeek: challenge.currentWeek)
-    }
-
-    private var photos: [DemoChatItem] {
-        Array(challenge.chat.reversed().filter { $0.memberID == member.id && $0.photo != nil }.prefix(6))
     }
 
     var body: some View {
@@ -573,7 +570,6 @@ private struct MemberCard: View {
                     card
                 }
             }
-            .background(GymBackground())
             .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -595,30 +591,29 @@ private struct MemberCard: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDetents(picking ? [.large] : [.height(cardHeight)])
+        .presentationBackground(GymPalette.sheet)
     }
 
     private var card: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
                 header
-                numbers
                 if challenge.currentWeek > 0, challenge.result == nil {
                     MemberWeek(member: member, challenge: challenge)
                 }
                 if canNudge { nudge }
                 if !stats.weeks.isEmpty { weeks }
-                if !photos.isEmpty { latest }
             }
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+            // Plus the bar with Done above it.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 + 64 }
         }
     }
 
     private func open() {
-        withAnimation(.snappy) {
-            picking = true
-            detent = .large
-        }
+        withAnimation(.snappy) { picking = true }
     }
 
     private func close() {
@@ -629,36 +624,23 @@ private struct MemberCard: View {
         HStack(spacing: 14) {
             Group {
                 if member.isMe {
-                    MyAvatar(name: member.name, size: 60)
+                    MyAvatar(name: member.name, size: 48)
                 } else {
-                    PersonAvatar(name: member.name, size: 60, photoPath: member.avatarPath)
+                    PersonAvatar(name: member.name, size: 48, photoPath: member.avatarPath)
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text((member.isMe ? "You" : member.name).uppercased())
-                    .font(BrandType.display(32))
+                    .font(BrandType.display(28))
                     .foregroundStyle(GymPalette.ink)
                     .lineLimit(1)
-                Text(member.wentToday ? "Place \(place) · went today" : "Place \(place)")
+                Text("Place \(place) · \(stats.total == 1 ? "1 visit" : "\(stats.total) visits")\(member.wentToday ? " · went today" : "")")
                     .font(.subheadline)
                     .foregroundStyle(member.wentToday ? GymPalette.good : GymPalette.muted)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-    }
-
-    private var numbers: some View {
-        HStack(spacing: 10) {
-            tile(challenge.hasGoal ? "\(min(member.weekCount, challenge.weeklyTarget))/\(challenge.weeklyTarget)" : "\(member.weekCount)",
-                 "This week")
-            tile("\(stats.total)", "Total")
-            if let onGoal = stats.weeksOnGoal {
-                tile("\(onGoal)/\(stats.weeks.count)", "Weeks on goal")
-            } else {
-                tile("\(stats.bestWeek)", "Best week")
-            }
-        }
     }
 
     /// Pick a line: it goes to them and into the crew's chat. Once a day per friend.
@@ -719,75 +701,34 @@ private struct MemberCard: View {
         }
     }
 
-    private func tile(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value)
-                .font(BrandType.display(30))
-                .foregroundStyle(GymPalette.ink)
-                .monospacedDigit()
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(GymPalette.muted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .gymGlass(in: RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .combine)
-    }
-
     private var weeks: some View {
         let top = max(stats.bestWeek, challenge.hasGoal ? challenge.weeklyTarget : 1, 1)
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Week by week")
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(Array(stats.weeks.enumerated()), id: \.offset) { index, count in
                     let current = index == stats.weeks.count - 1
                     let reached = challenge.hasGoal && count >= challenge.weeklyTarget
-                    VStack(spacing: 6) {
+                    VStack(spacing: 4) {
                         Text("\(count)")
-                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .font(.caption2.weight(.semibold).monospacedDigit())
                             .foregroundStyle(GymPalette.ink)
-                        RoundedRectangle(cornerRadius: 6)
+                        RoundedRectangle(cornerRadius: 4)
                             .fill(reached ? GymPalette.good : current ? GymPalette.ink : GymPalette.soft)
-                            .frame(height: max(6, 110 * CGFloat(count) / CGFloat(top)))
+                            .frame(height: max(4, 40 * CGFloat(count) / CGFloat(top)))
                         Text("W\(index + 1)")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(current ? GymPalette.ink : GymPalette.muted)
                     }
-                    .frame(maxWidth: 44)
+                    .frame(maxWidth: 36)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Week \(index + 1): \(count) \(count == 1 ? "visit" : "visits")")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16)
+        .padding(14)
         .gymGlass(in: RoundedRectangle(cornerRadius: 14))
-    }
-
-    private var latest: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Latest check-ins")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(photos) { item in
-                    GymPalette.raised
-                        .aspectRatio(1, contentMode: .fit)
-                        .overlay {
-                            if let photo = item.photo { RemotePhoto(ref: photo) { Color.clear } }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(alignment: .bottomLeading) {
-                            Text(item.time)
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .shadow(radius: 2)
-                                .padding(6)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Check-in photo, \(item.time)")
-                }
-            }
-        }
     }
 }
 

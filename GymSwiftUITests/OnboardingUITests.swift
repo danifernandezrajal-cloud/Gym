@@ -95,8 +95,9 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(leader.waitForExistence(timeout: 5))
         XCTAssertTrue(leader.label.contains("this week"))
         tap(leader, until: app.staticTexts["Week by week"])
-        XCTAssertTrue(app.staticTexts["Total"].exists)
-        XCTAssertTrue(app.staticTexts["Weeks on goal"].exists)
+        // A short card: who, this week and week by week; no tiles or photos.
+        XCTAssertTrue(app.staticTexts["This week"].exists)
+        XCTAssertFalse(app.staticTexts["Latest check-ins"].exists)
         tap(app.buttons["Done"], until: app.staticTexts["Leading the race"])
         // The last-place line and its nudge left the page: nudging is in each friend's card.
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nudge '")).firstMatch.exists)

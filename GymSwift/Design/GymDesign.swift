@@ -10,6 +10,8 @@ struct GymPalette {
     static let background = Color(light: 0xFFFFFF, dark: 0x09090B)
     static let surface = Color(light: 0xFFFFFF, dark: 0x09090B)
     static let raised = Color(light: 0xF4F4F5, dark: 0x27272A)
+    /// Cards that slide up, like a friend's stats: grey, so they stand apart from the page.
+    static let sheet = Color(light: 0xF4F4F5, dark: 0x18181B)
     static let ink = Color(light: 0x09090B, dark: 0xFAFAFA)
     static let muted = Color(light: 0x71717A, dark: 0xA1A1AA)
     static let line = Color(light: 0xE4E4E7, dark: 0x27272A)

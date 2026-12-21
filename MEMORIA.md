@@ -90,8 +90,9 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
   «Open chat». La clasificación es un gráfico de carrera: un carril por persona con su foto avanzando hacia la meta (la
   ronda perfecta, o el que va primero si no hay objetivo), dorado y 👑 el primero, rojo el último, ✓ verde si fue hoy.
   Daniel eligió esta versión entre tres (el círculo grande ocupaba casi toda la pantalla). Al tocar un carril se abre la
-  ficha de esa persona: esta semana, total, semanas con el objetivo cumplido (o mejor semana), sus 7 días de esta semana
-  (✓ los que fue, hoy marcado y cuántas le faltan), una barra por semana y sus últimas fotos. El toque está en la ficha
+  ficha de esa persona, gris y ya a su tamaño (sin tener que subirla): nombre con puesto y visitas, sus 7 días de esta
+  semana (✓ los que fue, hoy marcado y cuántas le faltan), el botón del toque y una barra pequeña por semana. Se
+  quitaron las casillas de números y las últimas fotos para que fuera corta. El toque está en la ficha
   de cada amigo: un botón «Nudge NAME» que convierte la ficha en la lista de 20 frases hechas y graciosas, con «Surprise
   me» (una al azar) arriba y «Back» para volver; un desplegable salía en medio de la pantalla y iOS no abre un segundo
   panel encima de la ficha. El toque le llega a esa persona y además se publica en el chat del grupo como una tarjeta

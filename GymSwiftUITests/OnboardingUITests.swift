@@ -359,6 +359,36 @@ final class OnboardingUITests: XCTestCase {
         tap(app.buttons["Sign out"], until: app.buttons["Join with an invite"])
     }
 
+    func testAnInviteLinkAsksForANameThenShowsTheRules() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-fake-backend", "-open-link", "https://allingym.github.io/join/#FR2END22"]
+        app.launch()
+        XCTAssertTrue(app.textFields["Your name"].waitForExistence(timeout: 10))
+        let invited = app.staticTexts["LUCAS INVITED YOU"]
+        nameForReal(in: app, until: invited)
+        XCTAssertFalse(app.textFields["Challenge code"].exists, "nothing to type")
+        app.buttons["I'm in"].tap()
+        XCTAssertTrue(app.buttons["Invite friends"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["You're invited."].exists)
+    }
+
+    func testAnInviteLinkForMyOwnChallengeJustOpensIt() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-fake-backend", "-fake-running", "-open-link", "https://allingym.github.io/join/#FR2END22"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Challenge: Real Crew"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["You're invited."].waitForExistence(timeout: 2))
+    }
+
+    func testAnUnknownInviteLinkSaysSoInsideTheApp() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-fake-backend", "-fake-running", "-open-link", "https://allingym.github.io/join/#WRONG222"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["That code doesn't exist. Check it with your friend."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["I'm in"].isEnabled)
+        tap(app.buttons["Go back"], until: app.buttons["Challenge: Real Crew"])
+    }
+
     func testRealCreateShowsTheServersCode() {
         let app = XCUIApplication()
         app.launchArguments.append("-fake-backend")

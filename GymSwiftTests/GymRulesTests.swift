@@ -1,6 +1,23 @@
 import XCTest
 @testable import GymSwift
 
+final class InviteLinkTests: XCTestCase {
+    func testTheSharedLinkOpensTheSameInvite() throws {
+        let link = try XCTUnwrap(InviteLink(code: "FR2END22"))
+        XCTAssertEqual(link.url.absoluteString, "https://allingym.github.io/join/#FR2END22")
+        XCTAssertEqual(InviteLink(url: link.url), link)
+        XCTAssertEqual(InviteLink(url: URL(string: "https://allingym.github.io/join#fr2end22")!), link)
+    }
+
+    func testOtherLinksAreIgnored() {
+        for text in ["https://allingym.github.io/join/", "https://allingym.github.io/join/#FR2",
+                     "https://allingym.github.io/join/#FR2-ND22", "https://allingym.github.io/#FR2END22",
+                     "https://example.com/join/#FR2END22", "http://allingym.github.io/join/#FR2END22"] {
+            XCTAssertNil(InviteLink(url: URL(string: text)!), text)
+        }
+    }
+}
+
 final class GymRulesTests: XCTestCase {
     func testChallengeDraftRequiresANameAndAllowedCommitment() {
         var draft = ChallengeDraft()

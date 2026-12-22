@@ -36,6 +36,9 @@ final class Account: ObservableObject {
     /// Challenges that went away without the person doing it, to tell them once.
     @Published private(set) var gone: [GoneChallenge] = []
 
+    /// An invite link the person tapped, until they join or close it.
+    @Published var invite: InviteLink?
+
     var isLive: Bool { backend != nil }
     var hasChallenges: Bool { !shown.isEmpty }
     /// False while `name` is only a suggestion from Apple.
@@ -52,7 +55,12 @@ final class Account: ObservableObject {
     /// Example data for UI tests and for builds without a Supabase project.
     static func forLaunch(arguments: [String] = ProcessInfo.processInfo.arguments) -> Account {
         #if DEBUG
-        if arguments.contains("-fake-backend") { return Account(backend: FakeBackend()) }
+        if arguments.contains("-fake-backend") {
+            let account = Account(backend: FakeBackend())
+            // UI tests can't tap a link in another app.
+            if let link = arguments.firstIndex(of: "-open-link").flatMap({ URL(string: arguments[$0 + 1]) }) { account.open(link) }
+            return account
+        }
         #endif
         if arguments.contains("-reset-demo-for-ui-tests") { return Account(backend: nil) }
         return Account(backend: SupabaseBackend())
@@ -122,6 +130,11 @@ final class Account: ObservableObject {
         guard let backend, let id = UUID(uuidString: challenge.id) else { return }
         try await backend.startChallengeNow(id)
         try? await load()
+    }
+
+    /// Example data has no real invites, so there a link does nothing.
+    func open(_ url: URL) {
+        if isLive, let link = InviteLink(url: url) { invite = link }
     }
 
     func preview(code: String) async throws -> InvitePreview? {

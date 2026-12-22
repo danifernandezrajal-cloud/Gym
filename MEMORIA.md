@@ -4,7 +4,7 @@ Contexto compartido entre chats. Léelo antes de empezar y actualízalo al termi
 cambia lo que ya no sea cierto en vez de añadir un diario. El repo es público: nada de claves,
 contraseñas ni datos personales.
 
-_Última actualización: 20 de diciembre de 2026_
+_Última actualización: 22 de diciembre de 2026_
 
 ## Qué es
 
@@ -16,6 +16,9 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 
 - **App:** este repo, `danifernandezrajal-cloud/Gym` en GitHub, rama `main`. En el Mac: `~/Developer/GymSwift`.
 - **Backend:** proyecto **GymShift** de Supabase (`ualbbveupbppxlgviggy`). Detalle en [supabase/README.md](supabase/README.md).
+- **Página de invitación:** repositorio público `allingym/allingym.github.io` (organización gratuita de Daniel); en el Mac,
+  `~/Developer/allin-web`. Ahí se pone el enlace público de TestFlight (`testFlight` en `join/index.html`); mientras esté
+  vacío no sale el botón de instalar.
 - **No confundir:** `~/Developer/Gym` es la app antigua en Expo y su Supabase es `Prove IT`. `Recall` es otro
   producto. No se tocan desde aquí.
 
@@ -26,6 +29,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Pantallas | Hechas, con datos de ejemplo |
 | Base de datos, fase 1 (cuentas y retos) | Creada y probada en GymShift |
 | App: cuenta, crear reto, invitar, unirse y borrar cuenta | Hecho. Crear un reto, probado en un iPhone real; unirse desde otro teléfono, sin probar |
+| Unirse con un enlace (`allingym.github.io/join/#CÓDIGO`) | Hecho; página publicada y reconocida por Apple. Sale en la versión 4, sin subir. Falta probarlo en un iPhone real |
 | Entrar con Apple | Funciona, probado en un iPhone real |
 | Entrar con Google | Sin empezar; sin botón |
 | Check-in con foto (fase 2) y foto de perfil compartida | Hecho; base de datos y app probadas por separado. Falta probarlo en un iPhone real |
@@ -39,8 +43,8 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 ## Siguiente paso
 
 El rediseño de navegación ya está en `main`, compila en el Mac y los tests (también los de interfaz, ya
-adaptados a la página única del reto) pasan. Preparar TestFlight para que los amigos
-instalen la app. Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los
+adaptados a la página única del reto) pasan. La app ya está subida a App Store Connect
+(22-dic). Probar a unirse a un reto desde otro iPhone con otra cuenta de Apple, y desactivar Email en los
 métodos de acceso de Supabase. Los retos de prueba de Daniel («Viva Espana», «Va») esperan a que entre un amigo;
 con uno dentro se pueden empezar ese mismo día con «Start today». Hay un reto de práctica temporal, «Practice Crew»
 (código PRACTCRW), con tres amigos inventados (Ana, Beto y Carla, cuentas marcadas `practice` en el servidor) para
@@ -49,11 +53,10 @@ verlo en marcha en el iPhone: borrarlo, con esos tres, cuando Daniel lo diga.
 Los avisos ya se envían: la clave APNs («all in push», Sandbox & Production) está en Supabase (Edge Functions >
 Secrets) como `APNS_PRIVATE_KEY`, `APNS_KEY_ID` y `APNS_TEAM_ID`. Falta probarlos entre dos iPhones reales.
 
-TestFlight: la app ya está preparada (compila en modo publicación, lleva el aviso de que no usa cifrado propio y la
-ficha de privacidad `GymSwift/PrivacyInfo.xcprivacy`). Falta, con la cuenta de Apple: crear la app en App Store Connect
-(`com.danielfernandezrajal.gymswift`), subirla desde Xcode (Product > Archive > Distribute App) e invitar a los amigos
-como probadores externos (la primera versión pasa una revisión de Apple). Cada subida nueva necesita subir el número
-`CURRENT_PROJECT_VERSION` en `project.yml`.
+TestFlight: la versión 0.1.0 (3) se subió desde Xcode el 22 de diciembre, sin errores. Quien no sea del equipo en App
+Store Connect entra como probador externo, y la primera versión pasa antes una revisión de Apple. Cada subida nueva
+necesita subir el número `CURRENT_PROJECT_VERSION` en `project.yml` (la 4 ya está puesta en el proyecto, sin subir). Desde abril de 2027 Apple exige
+compilar con Xcode 27.
 
 ## Decisiones tomadas
 
@@ -67,6 +70,9 @@ como probadores externos (la primera versión pasa una revisión de Apple). Cada
 - Nunca empieza con una sola persona: si llega el día y nadie más ha entrado, espera y empieza el día que entra
   un amigo. Si pasan 30 días esperando, caduca. Con un amigo dentro, el creador puede empezarlo ese mismo día.
 - Se puede estar en varios retos a la vez; se crean o se unen desde el desplegable del nombre del reto.
+- Se invita con un enlace; el código queda en pequeño como alternativa. Con la app instalada abre las reglas y «I'm in»;
+  sin ella, una página explica cómo instalarla y hay que volver a tocar el enlace. Quien ya está dentro va a su reto. La
+  dirección va dentro de la app (`InviteLink.host` y `GymSwift.entitlements`): cambiarla exige otra versión.
 - Unirse es aceptar las reglas. Nadie entra, sale ni cancela una vez empezado.
 - Por ahora no se pide iniciar sesión (rama `Lucas`): la app crea una cuenta anónima por detrás. Hace falta activar
   «Anonymous sign-ins» en Supabase; si no está activado, sale Entrar con Apple. Sin probar contra Supabase.

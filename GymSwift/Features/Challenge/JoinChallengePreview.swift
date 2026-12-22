@@ -135,16 +135,12 @@ struct InviteCard: View {
                 .labelStyle(InviteStakeLabel())
             HStack {
                 Text("CODE")
-                    .font(.caption.bold())
-                    .tracking(1.3)
-                    .foregroundStyle(GymPalette.muted)
-                Spacer()
+                    .font(.caption2.bold())
+                    .tracking(1.2)
                 Text(code ?? GymRules.inviteCode(for: challengeName))
-                    .font(.system(.title3, design: .monospaced).weight(.bold))
-                    .foregroundStyle(GymPalette.ink)
+                    .font(.system(.footnote, design: .monospaced))
             }
-            .padding(14)
-            .background(GymPalette.raised, in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(GymPalette.muted)
             .accessibilityElement(children: .combine)
         }
         .padding(18)
@@ -252,14 +248,14 @@ struct InviteSheet: View {
     }
 }
 
-/// Shares the real code. Example challenges have none, so they explain that instead.
+/// Shares the link to join. Example challenges have none, so they explain that instead.
 struct ShareInviteAction: View {
     let challenge: DemoChallenge?
     let explain: () -> Void
 
     var body: some View {
-        if let challenge, let code = challenge.code {
-            ShareLink(item: "Join \u{201C}\(challenge.name)\u{201D} on allin: \(challenge.hasGoal ? "\(challenge.weeklyTarget) gym visits a week" : "whoever goes to the gym most wins") for \(challenge.durationWeeks) weeks. At stake: \(challenge.stake). Your code: \(code)") {
+        if let challenge, let link = challenge.code.flatMap(InviteLink.init(code:)) {
+            ShareLink(item: "Join \u{201C}\(challenge.name)\u{201D} on allin: \(challenge.hasGoal ? "\(challenge.weeklyTarget) gym visits a week" : "whoever goes to the gym most wins") for \(challenge.durationWeeks) weeks. At stake: \(challenge.stake). Join here: \(link.url.absoluteString)") {
                 Label("Share invite", systemImage: "square.and.arrow.up")
                     .font(BrandType.title(17))
                     .foregroundStyle(GymPalette.background)

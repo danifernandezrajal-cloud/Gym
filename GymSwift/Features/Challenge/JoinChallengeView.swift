@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Join a real challenge: type the code, see the rules and the stake, then "I'm in".
+/// Join a real challenge: open the invite link or type the code, see the rules and the stake, then "I'm in".
 /// Joining is accepting the rules shown here.
 struct JoinChallengeView: View {
     let account: Account
@@ -12,11 +12,14 @@ struct JoinChallengeView: View {
     @State private var message: String?
     @State private var busy = false
 
-    private static let codeLength = 8
+    /// From a link there is nothing to type.
+    private let hasLink: Bool
+    private static let codeLength = InviteLink.codeLength
 
     init(account: Account, code: String = "", onJoined: @escaping () -> Void) {
         self.account = account
         self.onJoined = onJoined
+        hasLink = !code.isEmpty
         _code = State(initialValue: code)
     }
 
@@ -33,26 +36,27 @@ struct JoinChallengeView: View {
                 .accessibilityLabel("Go back")
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        Text("Enter a code.")
+                        Text(hasLink ? "You're invited." : "Enter a code.")
                             .font(BrandType.title(38))
                             .foregroundStyle(GymPalette.ink)
-                        Text("Ask your friend for the code. You'll see the rules before you're in.")
-                            .font(.body)
-                            .foregroundStyle(GymPalette.muted)
-                        TextField("Challenge code", text: $code)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .submitLabel(.done)
-                            .focused($codeFocused)
-                            .font(.title3.bold().monospaced())
-                            .padding(18)
-                            .shadSurface()
-                            .accessibilityLabel("Challenge code")
-                            .onChange(of: code) { _, text in
-                                let clean = String(text.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
-                                    .prefix(Self.codeLength))
-                                if clean != text { code = clean }
-                            }
+                        if !hasLink {
+                            Text("Ask your friend for the code. You'll see the rules before you're in.")
+                                .font(.body)
+                                .foregroundStyle(GymPalette.muted)
+                            TextField("Challenge code", text: $code)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .submitLabel(.done)
+                                .focused($codeFocused)
+                                .font(.title3.bold().monospaced())
+                                .padding(18)
+                                .shadSurface()
+                                .accessibilityLabel("Challenge code")
+                                .onChange(of: code) { _, text in
+                                    let clean = String(InviteLink.clean(text).prefix(Self.codeLength))
+                                    if clean != text { code = clean }
+                                }
+                        }
                         if let invite { card(invite) }
                         if let problem = message ?? invite?.problem {
                             Label(problem, systemImage: "exclamationmark.circle")

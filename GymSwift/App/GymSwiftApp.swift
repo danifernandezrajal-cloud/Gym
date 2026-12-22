@@ -33,6 +33,7 @@ struct GymSwiftApp: App {
                 }
             }
             .environmentObject(account)
+            .onOpenURL { account.open($0) }
             .alert(account.gone.first?.title ?? "",
                    isPresented: Binding(get: { account.gone.first != nil },
                                         set: { if !$0, let gone = account.gone.first { account.dismissGone(gone.id) } })) {
@@ -100,6 +101,8 @@ private struct MainTabs: View {
     @State private var roundMode: RoundMode = .race
     @State private var challengeID = ""
     @State private var typing = false
+    @State private var joining: InviteLink?
+    @EnvironmentObject private var account: Account
 
     var body: some View {
         Group {
@@ -124,6 +127,22 @@ private struct MainTabs: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .fullScreenCover(isPresented: $showingCheckIn) {
             CheckInSheet()
+        }
+        .sheet(item: $joining) { link in
+            JoinChallengeView(account: account, code: link.code) { joining = nil }
+        }
+        .onChange(of: account.invite, initial: true) { _, link in
+            guard let link else { return }
+            account.invite = nil
+            selection = .challenge
+            // The link stays in the group chat, so people already in tap it too.
+            let mine = DemoChallenge.all + DemoChallenge.upcoming + DemoChallenge.finished
+            if let challenge = mine.first(where: { $0.code == link.code }) {
+                challengeID = challenge.id
+                roundMode = .race
+            } else {
+                joining = link
+            }
         }
     }
 

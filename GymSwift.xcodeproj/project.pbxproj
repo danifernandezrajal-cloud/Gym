@@ -11,6 +11,7 @@
 		233F8C7683BC3A13780DFC86 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = B0366127DFBEA3785E5003DF /* Supabase */; };
 		278E5777A0793BC207BD9E3F /* FakeBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0C2FAC6585162AAE53EE5F3 /* FakeBackend.swift */; };
 		27DAF52394DE196A77026A44 /* JoinChallengePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75F799EC7945DB32730EDCD6 /* JoinChallengePreview.swift */; };
+		45CCE4751C634B07E1D92671 /* InviteLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D141D7926D1A0657E728AF7 /* InviteLink.swift */; };
 		4C49953255BF0F0B183776FF /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8D69F52572D403BA20ED2DA /* HomeView.swift */; };
 		525DD032AC003F426D32235C /* OnboardingFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6732E02968BB1F9F7C2E256A /* OnboardingFlow.swift */; };
 		635A183D801829C463CC997A /* OnboardingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B98536B852B9896F73663E7 /* OnboardingUITests.swift */; };
@@ -61,6 +62,7 @@
 		6732E02968BB1F9F7C2E256A /* OnboardingFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlow.swift; sourceTree = "<group>"; };
 		7266DD075E818580ADEE9223 /* ChallengeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChallengeView.swift; sourceTree = "<group>"; };
 		75F799EC7945DB32730EDCD6 /* JoinChallengePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinChallengePreview.swift; sourceTree = "<group>"; };
+		7D141D7926D1A0657E728AF7 /* InviteLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteLink.swift; sourceTree = "<group>"; };
 		7E5C004A4363C67ECE3C122E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		8722377CA24D959435854457 /* GymModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymModels.swift; sourceTree = "<group>"; };
 		9B14B42C90AA4456C13B09ED /* GymRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymRulesTests.swift; sourceTree = "<group>"; };
@@ -100,6 +102,7 @@
 			isa = PBXGroup;
 			children = (
 				8722377CA24D959435854457 /* GymModels.swift */,
+				7D141D7926D1A0657E728AF7 /* InviteLink.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -364,6 +367,7 @@
 				B428A5AE0222727C23A7BA16 /* GymModels.swift in Sources */,
 				939F0D32F2CC2EA288F62F21 /* GymSwiftApp.swift in Sources */,
 				4C49953255BF0F0B183776FF /* HomeView.swift in Sources */,
+				45CCE4751C634B07E1D92671 /* InviteLink.swift in Sources */,
 				27DAF52394DE196A77026A44 /* JoinChallengePreview.swift in Sources */,
 				E2869F66DCB331FDD7B290EB /* JoinChallengeView.swift in Sources */,
 				525DD032AC003F426D32235C /* OnboardingFlow.swift in Sources */,
@@ -443,7 +447,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = XSRSF45KC6;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -602,7 +606,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = XSRSF45KC6;
 				ENABLE_NS_ASSERTIONS = NO;

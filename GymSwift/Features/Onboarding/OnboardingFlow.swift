@@ -84,10 +84,13 @@ struct OnboardingFlow: View {
             switch path {
             case .join:
                 if account.isLive {
-                    JoinChallengeView(account: account) {
+                    JoinChallengeView(account: account, code: account.invite?.code ?? "") {
                         sheet = nil
+                        account.invite = nil
                         account.enter()
                     }
+                    .id(account.invite)
+                    .onDisappear { account.invite = nil }
                 } else {
                     JoinChallengePreview { committed(to: .join) }
                 }
@@ -97,6 +100,13 @@ struct OnboardingFlow: View {
                     committed(to: .create)
                 }
             }
+        }
+        .onChange(of: account.invite, initial: true) { _, link in
+            // Someone inviting their own crew sees it when they get to their challenge.
+            guard link != nil, stage != .invite else { return }
+            chosenPath = .join
+            if sheet == .create { sheet = nil }
+            if stage == .welcome, sheet == nil, !busy { continueLive() }
         }
         .disabled(busy)
         .overlay { if busy { ProgressView().controlSize(.large) } }

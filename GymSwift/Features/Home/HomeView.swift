@@ -207,7 +207,7 @@ struct CheckInSheet: View {
             cameraMessage("No camera on this device.", detail: "Check in from an iPhone with a camera.", action: nil)
             #endif
         default:
-            CameraPreview(session: camera.session)
+            CameraPreview(camera: camera, device: camera.device)
         }
     }
 
@@ -512,6 +512,11 @@ final class CheckInCamera: NSObject, ObservableObject, @unchecked Sendable {
 
     @Published private(set) var state = State.starting
     @Published private(set) var usingFront = false
+    /// The camera in use, once the session is connected to it.
+    @Published private(set) var device: AVCaptureDevice?
+    /// How far to turn the picture so it's upright. Sensors aren't all mounted the same way (the
+    /// iPhone 17 selfie camera isn't), so the angle comes from the system. Main thread only.
+    var rotation: AVCaptureDevice.RotationCoordinator?
     let session = AVCaptureSession()
     let canFlip = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil
         && AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
@@ -543,7 +548,11 @@ final class CheckInCamera: NSObject, ObservableObject, @unchecked Sendable {
         queue.async {
             let next: AVCaptureDevice.Position = self.input?.device.position == .front ? .back : .front
             if self.use(next) {
-                DispatchQueue.main.async { self.usingFront = next == .front }
+                let device = self.input?.device
+                DispatchQueue.main.async {
+                    self.usingFront = next == .front
+                    self.device = device
+                }
             }
         }
     }
@@ -551,13 +560,19 @@ final class CheckInCamera: NSObject, ObservableObject, @unchecked Sendable {
     /// Takes one photo with the current camera. `done` runs on the main thread.
     func capture(_ done: @escaping (UIImage?) -> Void) {
         publish(.capturing)
+        let rotation = rotation
         queue.async {
             guard self.session.isRunning, let connection = self.output.connection(with: .video) else {
                 self.publish(.ready)
                 DispatchQueue.main.async { done(nil) }
                 return
             }
-            if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+            if let device = self.input?.device {
+                // Right after a flip, the preview may still be following the other camera.
+                let level = rotation?.device == device ? rotation : nil
+                let angle = (level ?? .init(device: device, previewLayer: nil)).videoRotationAngleForHorizonLevelCapture
+                if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
+            }
             if connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
                 connection.isVideoMirrored = self.input?.device.position == .front
@@ -579,8 +594,11 @@ final class CheckInCamera: NSObject, ObservableObject, @unchecked Sendable {
             if session.canAddOutput(output) { session.addOutput(output) }
             session.commitConfiguration()
             guard use(.back) || use(.front) else { publish(.unavailable); return }
-            let front = input?.device.position == .front
-            DispatchQueue.main.async { self.usingFront = front }
+            let device = input?.device
+            DispatchQueue.main.async {
+                self.usingFront = device?.position == .front
+                self.device = device
+            }
         }
         if !session.isRunning { session.startRunning() }
         publish(.ready)
@@ -618,32 +636,62 @@ extension CheckInCamera: AVCapturePhotoCaptureDelegate {
     }
 }
 
-/// Live camera preview, filling its frame.
+/// Live camera preview, filling its frame and kept upright for whichever camera is in use.
 private struct CameraPreview: UIViewRepresentable {
-    let session: AVCaptureSession
+    let camera: CheckInCamera
+    let device: AVCaptureDevice?
 
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+        weak var camera: CheckInCamera?
+        var device: AVCaptureDevice? { didSet { if device != oldValue { follow() } } }
+        private var rotation: AVCaptureDevice.RotationCoordinator?
+        private var observation: NSKeyValueObservation?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            follow()
+        }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            if let connection = previewLayer.connection, connection.isVideoRotationAngleSupported(90) {
-                connection.videoRotationAngle = 90
+            level()
+        }
+
+        /// The system only knows the preview's angle once it is on screen.
+        private func follow() {
+            observation = nil
+            rotation = nil
+            guard window != nil, let device else { return }
+            let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)
+            self.rotation = rotation
+            camera?.rotation = rotation
+            observation = rotation.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] _, _ in
+                // Apple delivers these on the main queue.
+                MainActor.assumeIsolated { self?.level() }
             }
+        }
+
+        private func level() {
+            guard let angle = rotation?.videoRotationAngleForHorizonLevelPreview,
+                  let connection = previewLayer.connection, connection.isVideoRotationAngleSupported(angle) else { return }
+            connection.videoRotationAngle = angle
         }
     }
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
         view.backgroundColor = .black
-        view.previewLayer.session = session
+        view.previewLayer.session = camera.session
         view.previewLayer.videoGravity = .resizeAspectFill
+        view.camera = camera
+        view.device = device
         return view
     }
 
     func updateUIView(_ view: PreviewView, context: Context) {
-        view.setNeedsLayout()
+        view.device = device
     }
 }
 

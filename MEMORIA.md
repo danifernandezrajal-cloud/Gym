@@ -37,6 +37,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Elegir el día de empiece, empezar ya, y crear o unirse a más retos desde dentro | Hecho; ya funciona en un iPhone real. «Start today» sin probar (hace falta un amigo dentro) |
 | Foto de grupo de cada reto | Hecho; solo la pone quien crea el reto y solo la ve el grupo. Se ve en un iPhone real |
 | Reto sin objetivo semanal («No goal · most visits wins») | Hecho; base de datos probada y aplicada en GymShift, la app compila y pasan los tests. Falta probarlo en un iPhone real |
+| Apuesta en dos partes, ganador y último | Hecho; base de datos probada y aplicada en GymShift (22-dic), la app compila. Sale en la versión 4, sin subir. Falta probarlo en un iPhone real |
 | Denunciar y bloquear (lo pide Apple) | Hecho; base de datos probada y aplicada en GymShift (21-dic), la app compila y pasan los tests. Falta probarlo en iPhones reales |
 | Avisos y toques ("nudges") | Hecho y activado (20-dic): llegan al iPhone de Daniel. Falta probar un toque entre dos iPhones reales |
 
@@ -79,6 +80,11 @@ compilar con Xcode 27.
 - Los comodines y el mínimo del 90% no se muestran en los retos reales: el servidor aún no los tiene.
 - Una visita cuenta en todos los retos de la persona, como mucho una al día. La foto no se puede cambiar después.
 - Los empates en el último puesto se muestran como empate; si todos van igual, nadie va último.
+- La apuesta son dos huecos libres, «👑 Winner…» y «🔴 Last place…»; basta con rellenar uno. Hay ideas para tocar, que se
+  pueden cambiar, y el grupo decide a quién se paga (al ganador, a todos…) escribiéndolo. Al terminar, cada parte sale
+  junto a su persona. Ya no se elige entre «Reward» y «Forfeit». Los retos anteriores solo tienen la frase entera.
+- Idea para después, sin empezar: una foto de todos juntos el día que se paga, que marque el reto como pagado. Hay que
+  decidir dónde se conserva, porque un reto terminado desaparece a los 30 días.
 - Las visitas de más no pasan a otra semana.
 - Gana quien más visitas tenga y paga quien menos. Los empates comparten puesto; si empatan todos, nadie gana ni paga.
 - La revancha repite las reglas con una apuesta nueva. Solo puede haber una a la vez. Empieza en cuanto se crea

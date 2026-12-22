@@ -31,7 +31,7 @@ protocol Backend {
     func react(_ emoji: String, to checkIn: UUID, in challenge: UUID, on: Bool) async throws
     func leaveChallenge(_ id: UUID) async throws
     func cancelChallenge(_ id: UUID) async throws
-    func createRematch(of id: UUID, stake: String, stakeKind: String) async throws
+    func createRematch(of id: UUID, stake: Stake) async throws
     /// False for servers that can't send notifications.
     var sendsNotifications: Bool { get }
     func registerPushToken(_ token: String, sandbox: Bool) async throws
@@ -126,7 +126,9 @@ struct ServerChallenge: Decodable, Equatable {
     let status: Status
     /// Nil once the creator deleted their account.
     var creatorID: UUID?
-    var stakeKind = "forfeit"
+    /// Nil when that part wasn't set, or the challenge is older than the two parts.
+    var winnerStake: String?
+    var loserStake: String?
     var members: [Member]
     var messages: [Message] = []
     var reactions: [Reaction] = []
@@ -139,7 +141,7 @@ struct ServerChallenge: Decodable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, stake, timezone, code
-        case creatorID = "creator_id", stakeKind = "stake_kind", messages = "challenge_messages"
+        case creatorID = "creator_id", winnerStake = "winner_stake", loserStake = "loser_stake", messages = "challenge_messages"
         case reactions = "check_in_reactions", results = "challenge_results", rematchCode = "rematch_code"
         case photoPath = "photo_path"
         case weeklyGoal = "weekly_target", durationWeeks = "duration_weeks", startsOn = "starts_on"
@@ -150,7 +152,7 @@ struct ServerChallenge: Decodable, Equatable {
     var weeklyTarget: Int { weeklyGoal ?? GymRules.noGoal }
 
     static let columns = """
-        id,creator_id,name,weekly_target,duration_weeks,stake,stake_kind,timezone,starts_on,code,photo_path,\
+        id,creator_id,name,weekly_target,duration_weeks,stake,winner_stake,loser_stake,timezone,starts_on,code,photo_path,\
         challenge_status,challenge_results,rematch_code,\
         challenge_messages(id,user_id,body,created_at),check_in_reactions(check_in_id,user_id,emoji),\
         challenge_members(id,user_id,accepted_rules_at,profiles(display_name,avatar_path),\
@@ -267,13 +269,14 @@ struct SupabaseBackend: Backend {
 
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws {
         struct Params: Encodable {
-            let p_name, p_stake, p_stake_kind, p_timezone, p_starts_on: String
+            let p_name, p_stake, p_stake_kind, p_winner_stake, p_loser_stake, p_timezone, p_starts_on: String
             /// Sent as null for no weekly goal: the server needs the key either way.
             let p_weekly_target: Int?
             let p_duration_weeks: Int
 
             enum CodingKeys: CodingKey {
-                case p_name, p_stake, p_stake_kind, p_timezone, p_starts_on, p_weekly_target, p_duration_weeks
+                case p_name, p_stake, p_stake_kind, p_winner_stake, p_loser_stake, p_timezone, p_starts_on
+                case p_weekly_target, p_duration_weeks
             }
 
             func encode(to encoder: Encoder) throws {
@@ -281,6 +284,8 @@ struct SupabaseBackend: Backend {
                 try c.encode(p_name, forKey: .p_name)
                 try c.encode(p_stake, forKey: .p_stake)
                 try c.encode(p_stake_kind, forKey: .p_stake_kind)
+                try c.encode(p_winner_stake, forKey: .p_winner_stake)
+                try c.encode(p_loser_stake, forKey: .p_loser_stake)
                 try c.encode(p_timezone, forKey: .p_timezone)
                 try c.encode(p_starts_on, forKey: .p_starts_on)
                 try c.encode(p_weekly_target, forKey: .p_weekly_target)
@@ -288,7 +293,8 @@ struct SupabaseBackend: Backend {
             }
         }
         try await client.rpc("create_challenge", params: Params(
-            p_name: draft.name, p_stake: draft.stake, p_stake_kind: draft.stakeKind == .reward ? "reward" : "forfeit",
+            p_name: draft.name, p_stake: draft.stake.text, p_stake_kind: draft.stake.serverKind,
+            p_winner_stake: draft.stake.winner, p_loser_stake: draft.stake.loser,
             p_timezone: timezone, p_starts_on: draft.startDayText,
             p_weekly_target: GymRules.hasGoal(draft.weeklyTarget) ? draft.weeklyTarget : nil,
             p_duration_weeks: draft.durationWeeks
@@ -445,9 +451,10 @@ struct SupabaseBackend: Backend {
         try await client.rpc("cancel_challenge", params: ["p_challenge_id": id.uuidString]).execute()
     }
 
-    func createRematch(of id: UUID, stake: String, stakeKind: String) async throws {
+    func createRematch(of id: UUID, stake: Stake) async throws {
         try await client.rpc("create_rematch", params: [
-            "p_challenge_id": id.uuidString, "p_stake": stake, "p_stake_kind": stakeKind
+            "p_challenge_id": id.uuidString, "p_stake": stake.text, "p_stake_kind": stake.serverKind,
+            "p_winner_stake": stake.winner, "p_loser_stake": stake.loser
         ]).execute()
     }
 
@@ -472,4 +479,9 @@ struct SupabaseBackend: Backend {
         guard let id = currentUserID else { throw URLError(.userAuthenticationRequired) }
         return id
     }
+}
+
+private extension Stake {
+    /// The server still asks for one; no screen shows it.
+    var serverKind: String { trimmed.loser.isEmpty ? "reward" : "forfeit" }
 }

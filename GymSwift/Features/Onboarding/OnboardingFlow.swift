@@ -196,7 +196,7 @@ struct OnboardingFlow: View {
                 .fixedSize(horizontal: false, vertical: true)
             InviteCard(challengeName: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
                        host: myName, weeklyTarget: draft.weeklyTarget,
-                       weeks: draft.durationWeeks, stake: draft.stake, code: account.created?.code)
+                       weeks: draft.durationWeeks, stake: draft.stake.text, code: account.created?.code)
             CrewLobby(me: myName, others: [], openSeats: 3)
         }
         .inviteNotice(isPresented: $showingInviteNotice)

@@ -5,8 +5,7 @@ struct ChallengeDraft: Equatable {
     /// 3 to 6 visits a week, or `GymRules.noGoal`: no weekly goal, whoever goes most wins.
     var weeklyTarget = 4
     var durationWeeks = 4
-    var stake = ""
-    var stakeKind: StakeKind = .forfeit
+    var stake = Stake()
     /// The day it starts, at midnight on this iPhone: today up to 60 days ahead. If nobody else
     /// is in by then, it waits and starts the day a friend joins.
     var startDay = Calendar.current.startOfDay(for: .now)
@@ -19,17 +18,29 @@ struct ChallengeDraft: Equatable {
 
     var isValid: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !stake.isEmpty
             && ((3...6).contains(weeklyTarget) || weeklyTarget == GymRules.noGoal)
             && [4, 6, 8, 12].contains(durationWeeks)
     }
 }
 
-enum StakeKind: String, CaseIterable, Identifiable {
-    case reward = "Reward"
-    case forfeit = "Forfeit"
+/// What the winner gets, what last place owes, or both.
+struct Stake: Equatable {
+    var winner = ""
+    var loser = ""
 
-    var id: String { rawValue }
+    var trimmed: Stake {
+        Stake(winner: winner.trimmingCharacters(in: .whitespacesAndNewlines),
+              loser: loser.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+    var isEmpty: Bool { trimmed == Stake() }
+
+    /// As one sentence, the same the server writes in `create_challenge`.
+    var text: String {
+        let clean = trimmed
+        return [clean.winner.isEmpty ? nil : "Winner: \(clean.winner)",
+                clean.loser.isEmpty ? nil : "Last place: \(clean.loser)"].compactMap { $0 }.joined(separator: " · ")
+    }
 }
 
 struct DemoMember: Identifiable {
@@ -159,7 +170,14 @@ struct DemoResult {
     let rows: [Row]
     /// Visits a perfect round adds up to.
     let goal: Int
-    let stakeKind: String
+    /// Empty for challenges made before the stake had two parts: those only have its sentence.
+    var stake = Stake()
+
+    /// What this row's person gets or owes.
+    func stake(for row: Row) -> String? {
+        let text = row.won ? stake.winner : row.pays ? stake.loser : ""
+        return text.isEmpty ? nil : text
+    }
 
     var winners: [DemoMember] { rows.filter(\.won).map(\.member) }
     var headline: String {
@@ -349,7 +367,7 @@ struct LocalChallenge: Codable, Equatable {
         name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         weeklyTarget = draft.weeklyTarget
         durationWeeks = draft.durationWeeks
-        stake = draft.stake.trimmingCharacters(in: .whitespacesAndNewlines)
+        stake = draft.stake.text
         self.createdAt = createdAt
     }
 

@@ -17,6 +17,7 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 - It never starts alone: if the day comes with only its creator, it stays `upcoming` and starts the day a friend joins. 30 days past its day with nobody else, it is `not_started` and can't be joined.
 - Once a friend is in, the creator can start it today with `start_challenge_now`.
 - 2 to 8 people.
+- The stake has two optional parts, what the winner gets (`winner_stake`) and what last place owes (`loser_stake`), and needs at least one. `stake` is the whole sentence, written by the server from them; challenges from before only have the sentence.
 - A weekly goal of 3 to 6 visits, or none (`weekly_target` null): then whoever goes most wins.
 - Joining is accepting the rules. Nobody joins, leaves or cancels after the start.
 - Seeing an invite requires being signed in; 20 code lookups per person every 15 minutes.
@@ -34,7 +35,7 @@ Supabase project **GymShift** (`ualbbveupbppxlgviggy`, eu-west-1). It shares not
 
 - Messages and reactions are only for the crew of that challenge. Nobody edits them or deletes other people's.
 - Results exist once a round is over. Each week counts at most its target; without one, every visit counts. Most visits wins, fewest pays, ties share the place, and if everyone ties nobody does. Deleted accounts can't win or pay.
-- A rematch keeps the name, target, length and timezone, with a new stake, and only one can be waiting or running.
+- A rematch keeps the name, target, length and timezone, with a new stake (`p_winner_stake`, `p_loser_stake`), and only one can be waiting or running.
   It starts today (not next Monday), so it begins the day the first friend joins. Friends join with its code.
 - Notifications are grouped by person, challenge and kind; the chat at most every 10 minutes. Quiet hours hold them back, up to 18 hours. A nudge is once a day per friend and challenge. A nudge carries one of 20 ready-made lines, by key (see `private.nudge_line`; the app's `NudgeLine` must match), and reaches only that friend, as a notification: it is not posted in the chat.
 - Reports (a message, a photo or a person, with a reason) go to `private.reports` for review and hide that message or photo from whoever reported it. To review them: `select * from private.reports where reviewed_at is null order by created_at`; delete the message or check-in if needed and set `reviewed_at`. Apple expects a look within 24 hours.

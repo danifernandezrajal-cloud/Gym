@@ -9,16 +9,18 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["5 times per week"].tap()
         tap(app.buttons["Continue"], until: app.buttons["6 weeks"])
         app.buttons["6 weeks"].tap()
-        let stake = app.textFields["Reward or forfeit description"]
+        let stake = app.textFields["What last place does"]
         tap(app.buttons["Continue"], until: stake)
         XCTAssertTrue(app.staticTexts["What's on the line?"].exists)
+        app.buttons["Picks the plan"].tap()
         stake.tap()
-        stake.typeText("Loser buys dinner\n")
+        stake.typeText("Buys everyone dinner\n")
         let challengeName = app.textFields["Challenge name"]
         tap(app.buttons["Continue"], until: challengeName)
         challengeName.tap()
         challengeName.typeText("Morning Crew\n")
         XCTAssertTrue(app.staticTexts["5 visits per week"].exists)
+        XCTAssertTrue(app.staticTexts["Winner: Picks the plan · Last place: Buys everyone dinner"].exists)
         tap(app.buttons["Create challenge"], until: app.textFields["Your name"])
         enterName(in: app)
 
@@ -46,10 +48,10 @@ final class OnboardingUITests: XCTestCase {
         tap(app.buttons["Start a challenge"], until: app.staticTexts["How often will you show up?"])
         app.buttons["No goal · most visits wins"].tap()
         tap(app.buttons["Continue"], until: app.buttons["4 weeks"])
-        let stake = app.textFields["Reward or forfeit description"]
+        let stake = app.textFields["What last place does"]
         tap(app.buttons["Continue"], until: stake)
         stake.tap()
-        stake.typeText("Loser buys dinner\n")
+        stake.typeText("Buys everyone dinner\n")
         let challengeName = app.textFields["Challenge name"]
         tap(app.buttons["Continue"], until: challengeName)
         challengeName.tap()
@@ -395,10 +397,10 @@ final class OnboardingUITests: XCTestCase {
         app.launch()
         tap(app.buttons["Start a challenge"], until: app.staticTexts["How often will you show up?"])
         tap(app.buttons["Continue"], until: app.staticTexts["How long is the challenge?"])
-        let stake = app.textFields["Reward or forfeit description"]
+        let stake = app.textFields["What last place does"]
         tap(app.buttons["Continue"], until: stake)
         stake.tap()
-        stake.typeText("Loser buys dinner\n")
+        stake.typeText("Buys everyone dinner\n")
         let name = app.textFields["Challenge name"]
         tap(app.buttons["Continue"], until: name)
         name.tap()
@@ -474,6 +476,9 @@ final class OnboardingUITests: XCTestCase {
         app.launchArguments += ["-fake-backend", "-fake-finished"]
         app.launch()
         XCTAssertTrue(app.staticTexts["You win."].waitForExistence(timeout: 20))
+        // What each one gets or owes is next to their name.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Last place' AND label CONTAINS 'Buys everyone dinner'")).firstMatch.exists
+                      || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Last place' AND label CONTAINS 'Buys everyone dinner'")).firstMatch.exists)
         let rematch = app.buttons["Start a rematch"]
         XCTAssertTrue(rematch.waitForExistence(timeout: 10))
         for _ in 0..<4 where !rematch.isHittable { app.swipeUp() }

@@ -5,7 +5,7 @@ struct ResultView: View {
     let challenge: DemoChallenge
     let result: DemoResult
     @EnvironmentObject private var account: Account
-    @State private var stake = ""
+    @State private var stake = Stake()
     @State private var joining = false
     @State private var sending = false
     @State private var problem: String?
@@ -30,9 +30,13 @@ struct ResultView: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(GymPalette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(challenge.stake)
-                    .font(.headline)
-                    .foregroundStyle(GymPalette.muted)
+                // Otherwise each part is next to whoever it's for, below.
+                if result.stake.isEmpty || result.winners.isEmpty {
+                    Text(challenge.stake)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(GymPalette.muted)
+                }
             }
             .frame(maxWidth: .infinity)
 
@@ -49,6 +53,12 @@ struct ResultView: View {
                                     Text(row.won ? "Winner" : "Last place")
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(row.won ? GymPalette.gold : GymPalette.accent)
+                                }
+                                if let stake = result.stake(for: row) {
+                                    Text(stake)
+                                        .font(.subheadline)
+                                        .foregroundStyle(GymPalette.ink)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                             Spacer()
@@ -98,17 +108,10 @@ struct ResultView: View {
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: "Same crew, new stake")
-                TextField("What's on the line?", text: $stake)
-                    .submitLabel(.done)
-                    .foregroundStyle(GymPalette.ink)
-                    .padding(15)
-                    .shadSurface()
-                    .accessibilityLabel("Rematch stake")
-                    .onChange(of: stake) { _, text in
-                        if text.count > 120 { stake = String(text.prefix(120)) }
-                    }
+                StakeFields(winner: $stake.winner, loser: $stake.loser)
+                    .padding(.bottom, 8)
                 PrimaryAction(title: "Start a rematch", symbol: "arrow.triangle.2.circlepath",
-                              enabled: !sending && !stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                              enabled: !sending && !stake.isEmpty) {
                     sending = true
                     Task {
                         do { try await account.rematch(challenge, stake: stake) } catch { problem = BackendMessage.text(for: error) }
@@ -116,7 +119,7 @@ struct ResultView: View {
                     }
                 }
             }
-            .onAppear { if stake.isEmpty { stake = challenge.stake } }
+            .onAppear { if stake.isEmpty { stake = result.stake } }
         }
     }
 }

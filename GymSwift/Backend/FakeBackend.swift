@@ -18,7 +18,8 @@ final class FakeBackend: Backend {
         guard finished || arguments.contains("-fake-running") else { return }
         signedIn = true
         name = "Dani"
-        add(name: "Real Crew", target: 4, weeks: 8, stake: "Loser buys dinner", code: "FR2END22", others: ["Lucas"], running: true)
+        add(name: "Real Crew", target: 4, weeks: 8, stake: "Winner: Picks the plan · Last place: Buys everyone dinner",
+            code: "FR2END22", others: ["Lucas"], running: true)
         if arguments.contains("-fake-cancelled") {
             // A new one each launch, so the notice shows every time.
             mine.append(ServerChallenge(id: UUID(), name: "Beach Crew", weeklyGoal: 3, durationWeeks: 4, stake: "Coffee",
@@ -26,9 +27,10 @@ final class FakeBackend: Backend {
                 creatorID: UUID(), members: []))
         }
         if finished {
-            mine[0] = ServerChallenge(id: mine[0].id, name: "Real Crew", weeklyGoal: 4, durationWeeks: 4, stake: "Loser buys dinner",
+            mine[0] = ServerChallenge(id: mine[0].id, name: "Real Crew", weeklyGoal: 4, durationWeeks: 4,
+                stake: "Winner: Picks the plan · Last place: Buys everyone dinner",
                 timezone: TimeZone.current.identifier, startsOn: Self.day(.now.addingTimeInterval(-29 * 86_400)),
-                code: "FR2END22", status: .finished, members: mine[0].members,
+                code: "FR2END22", status: .finished, winnerStake: "Picks the plan", loserStake: "Buys everyone dinner", members: mine[0].members,
                 results: [.init(memberID: mine[0].members[1].id, visits: 15, won: true, pays: false),
                           .init(memberID: mine[0].members[0].id, visits: 9, won: false, pays: true)])
         }
@@ -43,7 +45,7 @@ final class FakeBackend: Backend {
     func challenges() async throws -> [ServerChallenge] { mine }
 
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws {
-        add(name: draft.name, target: draft.weeklyTarget, weeks: draft.durationWeeks, stake: draft.stake,
+        add(name: draft.name, target: draft.weeklyTarget, weeks: draft.durationWeeks, stake: draft.stake.text,
             code: "NEWC2DE3", others: [], createdByMe: true, startsOn: draft.startDay)
     }
 
@@ -128,11 +130,11 @@ final class FakeBackend: Backend {
     func leaveChallenge(_ id: UUID) async throws { mine.removeAll { $0.id == id } }
     func cancelChallenge(_ id: UUID) async throws { mine.removeAll { $0.id == id } }
 
-    func createRematch(of id: UUID, stake: String, stakeKind: String) async throws {
+    func createRematch(of id: UUID, stake: Stake) async throws {
         guard let c = mine.firstIndex(where: { $0.id == id }) else { return }
         mine[c].rematchCode = "REMATCH2"
         // Like the server: same rules, starting today, waiting for a friend.
-        add(name: mine[c].name, target: mine[c].weeklyTarget, weeks: mine[c].durationWeeks, stake: stake,
+        add(name: mine[c].name, target: mine[c].weeklyTarget, weeks: mine[c].durationWeeks, stake: stake.text,
             code: "REMATCH2", others: [], createdByMe: true, startsOn: .now)
     }
 

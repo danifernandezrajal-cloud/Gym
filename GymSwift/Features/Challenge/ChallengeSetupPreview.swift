@@ -9,7 +9,6 @@ struct ChallengeSetupPreview: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var nameFocused: Bool
-    @FocusState private var stakeFocused: Bool
     @State private var step: SetupStep = .frequency
     @State private var draft = ChallengeDraft()
 
@@ -54,7 +53,7 @@ struct ChallengeSetupPreview: View {
 
                 PrimaryAction(title: step == .review ? "Create challenge" : "Continue",
                               symbol: "arrow.right",
-                              enabled: step == .stakes ? !draft.stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              enabled: step == .stakes ? !draft.stake.isEmpty
                                   : step != .review || draft.isValid) {
                     if step == .review { onCreate(draft) }
                     else { move(1) }
@@ -95,38 +94,7 @@ struct ChallengeSetupPreview: View {
     private var stakes: some View {
         VStack(alignment: .leading, spacing: 18) {
             title("What's on the line?", subtitle: "A social promise, not a payment. allin never handles money.")
-            HStack(spacing: 10) {
-                ForEach(StakeKind.allCases) { kind in
-                    Button {
-                        draft.stakeKind = kind
-                    } label: {
-                        Text(kind.rawValue)
-                            .font(BrandType.title(16))
-                            .foregroundStyle(draft.stakeKind == kind ? GymPalette.background : GymPalette.ink)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 48)
-                            .background(draft.stakeKind == kind ? GymPalette.accent : GymPalette.surface,
-                                        in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(draft.stakeKind == kind ? .isSelected : [])
-                }
-            }
-            .accessibilityLabel("Stake type")
-            TextField("Loser buys dinner", text: $draft.stake)
-                .submitLabel(.done)
-                .focused($stakeFocused)
-                .onSubmit { stakeFocused = false }
-                .font(.body)
-                .padding(18)
-                .shadSurface()
-                .accessibilityLabel("Reward or forfeit description")
-                .onChange(of: draft.stake) { _, text in
-                    if text.count > 120 { draft.stake = String(text.prefix(120)) }
-                }
-            Text("Ideas: Loser buys dinner · Winner picks the next trip")
-                .font(.caption)
-                .foregroundStyle(GymPalette.muted)
+            StakeFields(winner: $draft.stake.winner, loser: $draft.stake.loser)
         }
     }
 
@@ -155,9 +123,7 @@ struct ChallengeSetupPreview: View {
                         rule("2 jokers per person", "shield")
                     }
                     rule("In-app photo proof", "camera")
-                    if !draft.stake.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        rule("\(draft.stakeKind.rawValue): \(draft.stake)", "trophy")
-                    }
+                    rule(draft.stake.text, "trophy")
                 }
             }
             Text("Friends see these rules before they join. \(DemoChallenge.live == nil ? "They can't change once the round starts." : "They can't change once you create it.")")
@@ -258,7 +224,6 @@ struct ChallengeSetupPreview: View {
 
     private func move(_ amount: Int) {
         nameFocused = false
-        stakeFocused = false
         let value = min(max(step.rawValue + amount, 0), SetupStep.allCases.count - 1)
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.28)) {
             step = SetupStep(rawValue: value) ?? .review

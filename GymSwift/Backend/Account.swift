@@ -220,10 +220,10 @@ final class Account: ObservableObject {
         await refresh()
     }
 
-    func rematch(_ challenge: DemoChallenge, stake: String) async throws {
+    func rematch(_ challenge: DemoChallenge, stake: Stake) async throws {
         guard let backend, let id = UUID(uuidString: challenge.id) else { return }
         do {
-            try await backend.createRematch(of: id, stake: stake, stakeKind: challenge.result?.stakeKind ?? "forfeit")
+            try await backend.createRematch(of: id, stake: stake)
         } catch {
             // A friend may have been faster: show theirs.
             try? await load()
@@ -452,7 +452,8 @@ extension DemoChallenge {
                         zip(members, people).first { $0.0.id == row.memberID }
                             .map { .init(member: $0.1, visits: row.visits, won: row.won, pays: row.pays) }
                     },
-                    goal: server.weeklyTarget * server.durationWeeks, stakeKind: server.stakeKind)
+                    goal: server.weeklyTarget * server.durationWeeks,
+                    stake: Stake(winner: server.winnerStake ?? "", loser: server.loserStake ?? ""))
             },
             rematchCode: server.rematchCode,
             photoPath: server.photoPath,

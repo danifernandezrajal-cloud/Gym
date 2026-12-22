@@ -19,6 +19,13 @@ final class InviteLinkTests: XCTestCase {
 }
 
 final class GymRulesTests: XCTestCase {
+    func testTheStakeReadsAsTheServerWritesIt() {
+        XCTAssertEqual(Stake(winner: " Picks the plan ", loser: "Buys everyone dinner").text,
+                       "Winner: Picks the plan · Last place: Buys everyone dinner")
+        XCTAssertEqual(Stake(winner: "Picks the plan", loser: " ").text, "Winner: Picks the plan")
+        XCTAssertTrue(Stake(winner: " ", loser: "\n").isEmpty)
+    }
+
     func testChallengeDraftRequiresANameAndAllowedCommitment() {
         var draft = ChallengeDraft()
         XCTAssertEqual(draft.durationWeeks, 4)
@@ -26,11 +33,11 @@ final class GymRulesTests: XCTestCase {
         XCTAssertFalse(draft.isValid)
         draft.name = "Madrid Grind"
         XCTAssertFalse(draft.isValid)
-        draft.stake = "Loser buys dinner"
+        draft.stake.loser = "Buys everyone dinner"
         XCTAssertTrue(draft.isValid)
-        draft.stake = "   "
+        draft.stake.loser = "   "
         XCTAssertFalse(draft.isValid)
-        draft.stake = "Loser buys dinner"
+        draft.stake.loser = "Buys everyone dinner"
         draft.weeklyTarget = 2
         XCTAssertFalse(draft.isValid)
         draft.weeklyTarget = 8
@@ -128,12 +135,13 @@ final class GymRulesTests: XCTestCase {
         draft.name = "  Morning Crew "
         draft.weeklyTarget = 3
         draft.durationWeeks = 6
-        draft.stake = "Loser buys coffee"
+        draft.stake.loser = " Buys the coffees "
         let defaults = UserDefaults(suiteName: "local-challenge-test")!
         defaults.removePersistentDomain(forName: "local-challenge-test")
         LocalChallenge(draft: draft).save(to: defaults)
         let challenge = LocalChallenge.load(from: defaults)!.challenge(me: "Dani")
         XCTAssertEqual(challenge.name, "Morning Crew")
+        XCTAssertEqual(challenge.stake, "Last place: Buys the coffees")
         XCTAssertTrue(challenge.isUpcoming)
         XCTAssertEqual(challenge.members.map(\.isMe), [true])
         XCTAssertEqual(challenge.openSeats, 3)

@@ -5,6 +5,8 @@ private enum SetupStep: Int, CaseIterable {
 }
 
 struct ChallengeSetupPreview: View {
+    /// While the server makes it: a second tap would make another one.
+    var creating = false
     let onCreate: (ChallengeDraft) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -51,10 +53,10 @@ struct ChallengeSetupPreview: View {
                 }
                 .scrollIndicators(.hidden)
 
-                PrimaryAction(title: step == .review ? "Create challenge" : "Continue",
+                PrimaryAction(title: creating ? "Creating…" : step == .review ? "Create challenge" : "Continue",
                               symbol: "arrow.right",
                               enabled: step == .stakes ? !draft.stake.isEmpty
-                                  : step != .review || draft.isValid) {
+                                  : step != .review || (draft.isValid && !creating)) {
                     if step == .review { onCreate(draft) }
                     else { move(1) }
                 }
@@ -63,6 +65,8 @@ struct ChallengeSetupPreview: View {
             .padding(.top, 20)
             .padding(.bottom, 12)
         }
+        .disabled(creating)
+        .interactiveDismissDisabled(creating)
         .sensoryFeedback(.selection, trigger: step)
     }
 

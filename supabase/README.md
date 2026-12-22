@@ -61,7 +61,7 @@ Deleting an account made with Sign in with Apple first revokes allin's access to
 | `check_ins`, `challenge_visits` | Read; yours and the ones in your challenges |
 | `check-ins` bucket | Your photos go in `<your user id>/` (3 MB, JPEG); no replacing |
 | `challenge_messages` | Read, write with your own `id`, delete yours |
-| `check_in_reactions` | Read, add, take back yours; 💪 🔥 👏 😂 🤨 |
+| `check_in_reactions` | Read, add, take back yours; 💪 🔥 👏 😂 🤨, one per person and photo (a new one replaces it) |
 | `rpc/create_rematch` | The new challenge's id |
 | `challenges?select=challenge_results,rematch_code` | The final table, best first, and the rematch's code; null when there is none |
 | `rpc/nudge` (`p_challenge_id`, `p_user_id`, `p_line`) | Nothing; queues a notification for that friend only |

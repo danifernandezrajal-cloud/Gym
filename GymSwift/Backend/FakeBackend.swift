@@ -45,6 +45,8 @@ final class FakeBackend: Backend {
     func challenges() async throws -> [ServerChallenge] { mine }
 
     func createChallenge(_ draft: ChallengeDraft, timezone: String) async throws {
+        // Like a real connection, so a second tap has time to land.
+        try await Task.sleep(for: .seconds(1))
         add(name: draft.name, target: draft.weeklyTarget, weeks: draft.durationWeeks, stake: draft.stake.text,
             code: "NEWC2DE3", others: [], createdByMe: true, startsOn: draft.startDay)
     }
@@ -61,7 +63,8 @@ final class FakeBackend: Backend {
     func previewInvite(code: String) async throws -> InvitePreview? {
         guard code == "FR2END22" else { return nil }
         return InvitePreview(name: "Real Crew", inviterName: "Lucas", weeklyGoal: 4, durationWeeks: 8,
-                             stake: "Loser buys dinner", status: .upcoming, isFull: false)
+                             stake: "Loser buys dinner", status: .upcoming, isFull: false,
+                             startsOn: Self.day(.now.addingTimeInterval(86_400)), timezone: TimeZone.current.identifier)
     }
 
     func joinChallenge(code: String) async throws -> Bool {
@@ -111,7 +114,7 @@ final class FakeBackend: Backend {
 
     func react(_ emoji: String, to checkIn: UUID, in challenge: UUID, on: Bool) async throws {
         guard let c = mine.firstIndex(where: { $0.id == challenge }) else { return }
-        mine[c].reactions.removeAll { $0.checkInID == checkIn && $0.userID == me && $0.emoji == emoji }
+        mine[c].reactions.removeAll { $0.checkInID == checkIn && $0.userID == me }
         if on { mine[c].reactions.append(.init(checkInID: checkIn, userID: me, emoji: emoji)) }
     }
 

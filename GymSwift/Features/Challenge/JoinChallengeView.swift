@@ -40,7 +40,7 @@ struct JoinChallengeView: View {
                             .font(BrandType.title(38))
                             .foregroundStyle(GymPalette.ink)
                         if !hasLink {
-                            Text("Ask your friend for the code. You'll see the rules before you're in.")
+                            Text("Got a link? Tap it again and there's nothing to type. You'll see the rules before you're in.")
                                 .font(.body)
                                 .foregroundStyle(GymPalette.muted)
                             TextField("Challenge code", text: $code)
@@ -98,6 +98,10 @@ struct JoinChallengeView: View {
                 Label("\(invite.durationWeeks) weeks", systemImage: "clock")
                 Label("Photo check-ins", systemImage: "camera")
                 Label(invite.stake, systemImage: "trophy")
+                if invite.problem == nil {
+                    if let start = invite.startLabel() { Label(start, systemImage: "flag.checkered") }
+                    Label("Nobody can leave once it starts", systemImage: "lock")
+                }
             }
             .font(.subheadline)
             .foregroundStyle(GymPalette.ink)

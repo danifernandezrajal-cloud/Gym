@@ -22,6 +22,7 @@ struct RoundView: View {
     /// The person whose card is open, from the standings.
     @State private var viewing: DemoMember?
     @State private var adding: AddChallenge?
+    @State private var creating = false
     @State private var problem: String?
     /// Reading older messages: a new one must not pull the person down.
     @State private var nearChatEnd = true
@@ -99,8 +100,11 @@ struct RoundView: View {
             case .join:
                 JoinChallengeView(account: account) { adding = nil }
             case .create:
-                ChallengeSetupPreview { draft in
+                ChallengeSetupPreview(creating: creating) { draft in
+                    guard !creating else { return }
+                    creating = true
                     Task {
+                        defer { creating = false }
                         do {
                             try await account.create(draft)
                             adding = nil

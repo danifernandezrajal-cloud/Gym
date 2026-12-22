@@ -28,6 +28,7 @@ protocol Backend {
     func setChallengePhoto(_ photo: Data?, for challenge: UUID) async throws
     /// Safe to repeat with the same id: it posts once.
     func sendMessage(id: UUID, _ text: String, to challenge: UUID) async throws
+    /// One per person and photo: a new one takes the place of the last.
     func react(_ emoji: String, to checkIn: UUID, in challenge: UUID, on: Bool) async throws
     func leaveChallenge(_ id: UUID) async throws
     func cancelChallenge(_ id: UUID) async throws
@@ -169,14 +170,29 @@ struct InvitePreview: Decodable, Equatable {
     let stake: String
     let status: ServerChallenge.Status
     let isFull: Bool
+    /// The start day (2027-01-05) where the challenge was made.
+    let startsOn: String
+    let timezone: String
 
     enum CodingKeys: String, CodingKey {
-        case name, stake, status
+        case name, stake, status, timezone
+        case startsOn = "starts_on"
         case inviterName = "inviter_name", weeklyGoal = "weekly_target"
         case durationWeeks = "duration_weeks", isFull = "is_full"
     }
 
     var weeklyTarget: Int { weeklyGoal ?? GymRules.noGoal }
+
+    /// Its day may have come with nobody else in: then it starts with the first friend.
+    func startLabel(now: Date = .now) -> String? {
+        let parts = startsOn.split(separator: "-").compactMap { Int($0) }
+        var calendar = Calendar(identifier: .gregorian)
+        guard parts.count == 3, let zone = TimeZone(identifier: timezone) else { return nil }
+        calendar.timeZone = zone
+        guard let start = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+              let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: start).day else { return nil }
+        return days <= 0 ? "Starts when you join" : GymRules.startLabel(daysUntilStart: days)
+    }
 
     /// Why this invite can't be accepted, or nil when it can.
     var problem: String? {

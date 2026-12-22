@@ -92,6 +92,7 @@ compilar con Xcode 27.
 - Los avisos van agrupados y respetan las horas de silencio. Un toque al día por amigo y reto. Las frases del toque
   las guarda el servidor (por clave); la app solo elige una, para que nadie mande cualquier texto como toque.
 - El servidor calcula horas, recuentos y ganadores; la app nunca.
+- Una reacción por persona y foto en cada chat: otra sustituye a la anterior (lo hace el servidor) y no vuelve a avisar.
 - Denunciar: se mantiene pulsado un mensaje o una foto de otro, o se usa el menú «…» de su ficha. Se elige un motivo, se
   guarda en `private.reports` y deja de verse para quien denuncia. Daniel debe revisarlas en 24 horas (cómo, en
   supabase/README.md). Bloquear (también desde el «…» de la ficha o manteniendo pulsado): no ves sus mensajes ni fotos,
@@ -125,6 +126,10 @@ compilar con Xcode 27.
 
 ## Problemas conocidos
 
+- En el iPhone 17 los selfies del check-in salían girados (22-dic): el ángulo estaba fijo a 90° y ahora lo da iOS
+  (`RotationCoordinator`). Va en la versión 4. Falta comprobarlo en un iPhone 17: el simulador no tiene cámara.
+- La revisión de uso del 22-dic quedó a medias: se arregló lo encontrado (retos duplicados al tocar dos veces «Create
+  challenge», la invitación dice cuándo empieza y que luego nadie sale, portada de la web), pero no se recorrió toda la app.
 - Los tests de interfaz que usan datos de ejemplo fallan a veces: tocan un botón mientras el teclado aún se
   cierra y el toque se pierde. Es cosa del test, no de la app; al repetirlos pasan.
 - Una vez, en el simulador, la app se quedó colgada (al 98% de procesador) al abrir y tocar varias veces seguidas

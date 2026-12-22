@@ -89,6 +89,20 @@ final class ServerChallengeTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(DemoChallenge(server: server, me: me, now: at("2026-12-29T23:30:00Z"))?.me).wentToday)
     }
 
+    func testAnInviteSaysWhenItStarts() throws {
+        let json = """
+        {"name":"Crew","inviter_name":"Ana","weekly_target":4,"duration_weeks":4,"stake":"Dinner","stake_kind":"forfeit",
+         "timezone":"Europe/Madrid","starts_on":"2027-01-05","status":"upcoming","is_full":false}
+        """
+        let invite = try JSONDecoder().decode(InvitePreview.self, from: Data(json.utf8))
+        let format = ISO8601DateFormatter()
+        XCTAssertEqual(invite.startLabel(now: format.date(from: "2027-01-02T12:00:00Z")!), "Starts in 3 days")
+        // Already the 4th in Madrid.
+        XCTAssertEqual(invite.startLabel(now: format.date(from: "2027-01-03T23:30:00Z")!), "Starts tomorrow")
+        // Its day came with nobody else in: it waits for the first friend.
+        XCTAssertEqual(invite.startLabel(now: format.date(from: "2027-01-09T12:00:00Z")!), "Starts when you join")
+    }
+
     func testChatMixesMessagesAndCheckInsWithReactions() throws {
         let visit = #"{"day":"2026-12-22","week":1,"check_ins":{"id":"44444444-4444-4444-4444-444444444441","checked_in_at":"2026-12-22T18:35:00+00:00","caption":null}}"#
         let shown = try XCTUnwrap(DemoChallenge(server: try challenge(status: "active", myVisits: visit), me: me, now: at("2026-12-22T20:00:00Z")))

@@ -39,7 +39,7 @@ cena). Sin dinero, ejercicios, calorías ni datos de salud.
 | Reto sin objetivo semanal («No goal · most visits wins») | Hecho; base de datos probada y aplicada en GymShift, la app compila y pasan los tests. Falta probarlo en un iPhone real |
 | Apuesta en dos partes, ganador y último | Hecho; base de datos probada y aplicada en GymShift (22-dic), la app compila. Sale en la versión 4, sin subir. Falta probarlo en un iPhone real |
 | Denunciar y bloquear (lo pide Apple) | Hecho; base de datos probada y aplicada en GymShift (21-dic), la app compila y pasan los tests. Falta probarlo en iPhones reales |
-| Avisos y toques ("nudges") | Hecho y activado (20-dic): llegan al iPhone de Daniel. Falta probar un toque entre dos iPhones reales |
+| Avisos y toques ("nudges") | Hecho y activado (20-dic). Un toque entre dos iPhones reales (22-dic): Apple lo aceptó, pero no se vio; ver Problemas conocidos |
 
 ## Siguiente paso
 
@@ -79,7 +79,7 @@ compilar con Xcode 27.
   «Anonymous sign-ins» en Supabase; si no está activado, sale Entrar con Apple. Sin probar contra Supabase.
 - Los comodines y el mínimo del 90% no se muestran en los retos reales: el servidor aún no los tiene.
 - Una visita cuenta en todos los retos de la persona, como mucho una al día. La foto no se puede cambiar después.
-- Los empates en el último puesto se muestran como empate; si todos van igual, nadie va último.
+- Los empates comparten número en la clasificación (1, 1, 3) y corona; si todos van igual, nadie va primero ni último («All level»).
 - La apuesta son dos huecos libres, «👑 Winner…» y «🔴 Last place…»; basta con rellenar uno. Hay ideas para tocar, que se
   pueden cambiar, y el grupo decide a quién se paga (al ganador, a todos…) escribiéndolo. Al terminar, cada parte sale
   junto a su persona. Ya no se elige entre «Reward» y «Forfeit». Los retos anteriores solo tienen la frase entera.
@@ -115,7 +115,7 @@ compilar con Xcode 27.
   otras 5 (la ficha no sube a pantalla completa; antes había una lista entera y un desplegable, y no gustaron). El
   toque solo le llega a esa persona, como notificación: desde el 21 de diciembre ya no se publica en el chat del grupo
   (los que ya estaban se siguen viendo como tarjeta dorada). Uno al día por amigo y reto. El chat se abre con un botón en su propia
-  pantalla; reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera (quien lo creó la
+  pantalla (se vuelve con la flecha o deslizando desde el borde izquierdo); reglas e historial están en el desplegable del nombre. Sin foto del reto en la cabecera (quien lo creó la
   cambia desde Rules & history).
 - Estilo: limpio tipo shadcn, fondo blanco con color (cada amigo el suyo, dorado quien gana, rojo el último), cristal
   (Liquid Glass) en menú, tarjetas y botones, y botón de cámara negro (blanco en modo oscuro). Confeti al completar la semana y al ver quién ganó.
@@ -126,6 +126,11 @@ compilar con Xcode 27.
 
 ## Problemas conocidos
 
+- El nombre del reto salía cortado («hristmas») al cambiar rápido de reto (22-dic). Se sacó del botón del menú, que iOS
+  anima al cerrarse. No se pudo reproducir ni ver arreglado: comprobarlo en un iPhone real.
+- Los avisos no se veían con allin abierta (22-dic): iOS los oculta si la app no pide mostrarlos. Ahora salen, salvo los
+  mensajes del chat que se está leyendo (`PushDelegate`). Va en la versión 4. Falta comprobarlo en iPhones reales. Un
+  aviso puede tardar hasta un minuto: el servidor los envía una vez por minuto.
 - En el iPhone 17 los selfies del check-in salían girados (22-dic): el ángulo estaba fijo a 90° y ahora lo da iOS
   (`RotationCoordinator`). Va en la versión 4. Falta comprobarlo en un iPhone 17: el simulador no tiene cámara.
 - La revisión de uso del 22-dic quedó a medias: se arregló lo encontrado (retos duplicados al tocar dos veces «Create

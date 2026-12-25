@@ -89,7 +89,7 @@ struct RoundView: View {
         }
         .sheet(item: $viewing) { member in
             MemberCard(member: member,
-                       place: (ranked.firstIndex { $0.id == member.id } ?? 0) + 1,
+                       place: GymRules.place(of: member, in: challenge.members),
                        challenge: challenge)
         }
         .sheet(isPresented: $showingInvite) {
@@ -194,23 +194,24 @@ struct RoundView: View {
     /// (or the leader, without a weekly goal).
     private var raceTrack: some View {
         let members = ranked
+        let leaders = GymRules.leading(members)
         let danger = GymRules.inDanger(members)
         let nobodyYet = members.allSatisfy { $0.verifiedTotal == 0 }
         let finish = challenge.hasGoal
             ? challenge.weeklyTarget * challenge.durationWeeks
             : max(1, members.map(\.verifiedTotal).max() ?? 1)
         return VStack(alignment: .leading, spacing: 14) {
-            Text(nobodyYet ? "The first photo takes the lead" : "Leading the race")
+            Text(nobodyYet ? "The first photo takes the lead" : leaders.isEmpty ? "All level" : "Leading the race")
                 .font(BrandType.display(36))
                 .foregroundStyle(GymPalette.ink)
                 .accessibilityAddTraits(.isHeader)
             GymCard {
                 VStack(spacing: 18) {
-                    ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+                    ForEach(members) { member in
                         Button { viewing = member } label: {
-                            TrackLane(member: member, place: index + 1, finish: finish,
+                            TrackLane(member: member, place: GymRules.place(of: member, in: members), finish: finish,
                                      target: challenge.hasGoal ? challenge.weeklyTarget : nil,
-                                     leads: index == 0 && !nobodyYet,
+                                     leads: leaders.contains { $0.id == member.id },
                                      last: danger.contains { $0.id == member.id })
                         }
                         .buttonStyle(.plain)
@@ -238,7 +239,25 @@ struct RoundView: View {
         .accessibilityLabel(label)
     }
 
+    /// The name sits under the menu, not in its label: iOS animates the label as the menu closes,
+    /// and switching quickly left the new name cut to the old one's width.
     private var selector: some View {
+        HStack(spacing: 7) {
+            Text(challenge.name)
+                .font(BrandType.display(42))
+                .foregroundStyle(GymPalette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(GymPalette.muted)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityHidden(true)
+        .overlay { challengeMenu }
+    }
+
+    private var challengeMenu: some View {
         Menu {
             Picker("Challenge", selection: Binding(get: { challenge.id }, set: { selectedID = $0 })) {
                 ForEach(mine) { item in
@@ -256,18 +275,7 @@ struct RoundView: View {
                 Button("Join with a code", systemImage: "envelope.open") { adding = .join }
             }
         } label: {
-            HStack(spacing: 7) {
-                Text(challenge.name)
-                    .font(BrandType.display(42))
-                    .foregroundStyle(GymPalette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(GymPalette.muted)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
+            Color.clear.contentShape(Rectangle())
         }
         .accessibilityIdentifier("challenge-select")
         .accessibilityLabel("Challenge: \(challenge.name)")
@@ -942,7 +950,7 @@ private struct ChatScreen: View {
                 }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .hidesBarKeepingSwipeBack()
     }
 }
 
@@ -981,7 +989,11 @@ struct ChallengeChat: View {
             }
             Color.clear.frame(height: 1).id(Self.endID)
         }
-        .onAppear { if account.isLive { scrollToEnd() } }
+        .onAppear {
+            PushDelegate.openChat = challenge.id
+            if account.isLive { scrollToEnd() }
+        }
+        .onDisappear { PushDelegate.openChat = nil }
         .onChange(of: challenge.chat.last?.id) {
             if account.isLive, nearEnd || challenge.chat.last?.isMine == true { scrollToEnd() }
         }
@@ -1378,7 +1390,7 @@ struct ChallengeDetailView: View {
                 .padding(.bottom, 30)
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .hidesBarKeepingSwipeBack()
         .sensoryFeedback(.selection, trigger: section)
         .fullScreenCover(isPresented: $showingVerdict) {
             VerdictView(round: .october)

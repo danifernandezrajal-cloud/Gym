@@ -583,6 +583,18 @@ enum GymRules {
         return members.filter { $0.verifiedTotal == least }
     }
 
+    /// Who is first right now. Ties share the place; when everyone is level nobody leads.
+    static func leading(_ members: [DemoMember]) -> [DemoMember] {
+        guard let least = members.map(\.verifiedTotal).min(),
+              let most = members.map(\.verifiedTotal).max(), least < most else { return [] }
+        return members.filter { $0.verifiedTotal == most }
+    }
+
+    /// 1 for the most visits. People with the same visits get the same number: 1, 1, 3.
+    static func place(of member: DemoMember, in members: [DemoMember]) -> Int {
+        1 + members.filter { $0.verifiedTotal > member.verifiedTotal }.count
+    }
+
     /// Final table of a round: most verified visits first; ties keep a stable order by id.
     static func finalStandings(_ standings: [DemoStanding]) -> [DemoStanding] {
         standings.sorted {

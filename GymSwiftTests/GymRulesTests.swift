@@ -1,3 +1,4 @@
+import UserNotifications
 import XCTest
 @testable import GymSwift
 
@@ -18,7 +19,33 @@ final class InviteLinkTests: XCTestCase {
     }
 }
 
+final class PushTests: XCTestCase {
+    func testTheRunningAppDecidesWhatShowsWhileOpen() {
+        XCTAssertTrue(UNUserNotificationCenter.current().delegate is PushDelegate)
+    }
+
+    func testNotificationsShowWhileTheAppIsOpenExceptTheChatBeingRead() {
+        XCTAssertTrue(PushDelegate.presentation(kind: "nudges", challenge: "ab", openChat: nil).contains(.banner))
+        XCTAssertTrue(PushDelegate.presentation(kind: "nudges", challenge: "ab", openChat: "AB").contains(.banner))
+        XCTAssertTrue(PushDelegate.presentation(kind: "chat", challenge: "ab", openChat: "cd").contains(.banner))
+        XCTAssertEqual(PushDelegate.presentation(kind: "chat", challenge: "ab", openChat: "AB"), [])
+    }
+}
+
 final class GymRulesTests: XCTestCase {
+    func testTiesShareThePlaceAndNobodyLeadsWhenAllAreLevel() {
+        func member(_ id: String, _ visits: Int) -> DemoMember {
+            DemoMember(id: id, name: id, weekCount: visits, verifiedTotal: visits)
+        }
+        let level = [member("a", 1), member("b", 1)]
+        XCTAssertEqual(level.map { GymRules.place(of: $0, in: level) }, [1, 1])
+        XCTAssertTrue(GymRules.leading(level).isEmpty)
+
+        let race = [member("a", 3), member("b", 3), member("c", 1)]
+        XCTAssertEqual(race.map { GymRules.place(of: $0, in: race) }, [1, 1, 3])
+        XCTAssertEqual(GymRules.leading(race).map(\.id), ["a", "b"])
+    }
+
     func testTheStakeReadsAsTheServerWritesIt() {
         XCTAssertEqual(Stake(winner: " Picks the plan ", loser: "Buys everyone dinner").text,
                        "Winner: Picks the plan · Last place: Buys everyone dinner")

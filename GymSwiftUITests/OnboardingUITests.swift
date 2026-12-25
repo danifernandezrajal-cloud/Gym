@@ -295,6 +295,19 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.alerts["Chat isn't available yet"].waitForExistence(timeout: 5))
     }
 
+    func testSwipingFromTheLeftEdgeLeavesTheChat() {
+        let app = XCUIApplication()
+        joinSample(in: app)
+
+        pick("Madrid Grind", in: app)
+        let field = app.textFields["Message Madrid Grind"]
+        tap(app.buttons["Chat"], until: field)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(app.buttons["Check in"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(field.exists)
+    }
+
     func testCheckInIsCameraOnlyWithOnePhoto() {
         let app = XCUIApplication()
         joinSample(in: app)

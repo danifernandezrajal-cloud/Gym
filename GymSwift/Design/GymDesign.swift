@@ -658,3 +658,39 @@ struct ChallengePhotoPicker: View {
         }
     }
 }
+
+extension View {
+    /// Hides the navigation bar and keeps the swipe from the left edge that goes back, which iOS
+    /// switches off along with the bar.
+    func hidesBarKeepingSwipeBack() -> some View {
+        toolbar(.hidden, for: .navigationBar).background(SwipeBack())
+    }
+}
+
+private struct SwipeBack: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        private weak var original: UIGestureRecognizerDelegate?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard let gesture = navigationController?.interactivePopGestureRecognizer, gesture.delegate !== self else { return }
+            original = gesture.delegate
+            gesture.delegate = self
+            gesture.isEnabled = true
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            guard let gesture = navigationController?.interactivePopGestureRecognizer, gesture.delegate === self else { return }
+            gesture.delegate = original
+        }
+
+        /// On the first page there is nothing to go back to, and starting would freeze the app.
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            (navigationController?.viewControllers.count ?? 0) > 1
+        }
+    }
+}
